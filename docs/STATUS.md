@@ -4,6 +4,7 @@
 
 | 项目 | 当前状态 | 依据 |
 | --- | --- | --- |
+| 热成像（12 月 3 日） | 单机实时热图与写库已有记录，MongoDB 已切换至外置硬盘；历史时间筛选与多设备接入待验收 | [热成像交接](../project-thermal/AGENTS.md) |
 | 课程与完整范围 | SD5531；豹纹守宫视频、热阵列、存储/访问、定位/识别探索和跨组对齐 | [SCOPE](SCOPE.md) |
 | 主机与存储 | ROCK 4C+ / Debian 12 / aarch64；测试用系统 microSD；录像核对后移到 Mac 的 `recordings/`，ROCK 只暂存（D015）；SATA 仍未验收 | D002 / D012 / D015 |
 | 共用网络 | 三个数据端接独立交换机；Mac Wi-Fi 仅外网；同一私有 JSON、同一 lab-wired，自动连接/优先级 100、有线无默认路由 | [统一指南](guides/SHARED_WIRED_NETWORK_GUIDE.md) |

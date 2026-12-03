@@ -11,6 +11,7 @@
 
 | 你想做什么 | 阅读入口 |
 | --- | --- |
+| 接入热成像模块 | [固件、WebSocket 字段与 Dashboard](project-thermal/README.md) · [12 月 3 日部署与跨组交接](project-thermal/AGENTS.md) |
 | 家里/学校用同一配置，避免开机失联 | [共用有线指南](docs/guides/SHARED_WIRED_NETWORK_GUIDE.md) → [只读检查器](project-camera/src/network/README.md) |
 | 接续下一阶段工作 | [当前上下文](docs/handoffs/2026-11-05-shared-wired-baseline.md) |
 | 第一次来，了解项目与资料位置 | [文档导航](docs/INDEX.md) → [当前状态](docs/STATUS.md) |
