@@ -9,6 +9,7 @@ This repository preserves the course project, laboratory exercises, design proce
 
 | Audience / purpose | Entry point |
 | --- | --- |
+| Integrate thermal frames | [Firmware, WebSocket fields and live flow](project-thermal/README.md) · [December 3 deployment and team handoff](project-thermal/AGENTS.md) |
 | Shared home/school wired setup | [Shared guide](docs/guides/SHARED_WIRED_NETWORK_GUIDE.md) and [read-only checker](project-camera/src/network/README.md) |
 | Resume the next work stage | [Current handoff](docs/handoffs/2026-11-05-shared-wired-baseline.md) |
 | New visitor | [Document index](docs/INDEX.md) and [current status](docs/STATUS.md) |

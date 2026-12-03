@@ -4,6 +4,7 @@
 
 | 文档 | 内容 / Purpose |
 | --- | --- |
+| [热成像模块](../project-thermal/README.md) | ESP32-C3 源码、真实 WebSocket 字段、Node-RED beta 与 12 月 3 日部署交接 |
 | [共用有线指南](guides/SHARED_WIRED_NETWORK_GUIDE.md) | home/school 同一配置、旧配置去向、开机验收和恢复边界 |
 | [接续上下文](handoffs/2026-11-05-shared-wired-baseline.md) | 当前完成项、私有参数入口、下一阶段实验和发布状态 |
 | [网络检查器](../project-camera/src/network/README.md) | 加载一份私有 JSON 的只读地址/路由/身份/自动连接检查 |

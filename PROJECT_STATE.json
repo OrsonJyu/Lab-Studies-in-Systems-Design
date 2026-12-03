@@ -216,6 +216,7 @@
     "scope": "Historical imported archive baseline; counts and remote verification date do not describe later home/school experiments"
   },
   "entrypoints": {
+    "thermal_handoff_2026_12_03": "project-thermal/AGENTS.md",
     "index": "docs/INDEX.md",
     "status": "docs/STATUS.md",
     "scope": "docs/SCOPE.md",
