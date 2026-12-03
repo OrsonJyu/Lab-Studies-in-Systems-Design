@@ -6,6 +6,7 @@
 | --- | --- |
 | [ESP32-C3 sketch](firmware/thermal_data_com_WS_V2/thermal_data_com_WS_V2.ino) | December 3 local V2 source, with network settings moved to a private header. The published sketch compiled with placeholder settings. |
 | [Node-RED flow](flows/thermal-beta.json) | November 19 beta export with the database URI removed. Includes the live Dashboard and MongoDB writer. |
+| [Export the deployed ROCK flow](flows/README.md) | Download the thermal and history tabs, remove private settings and check the copy in a test editor. |
 | [Deployment and handoff](AGENTS.md) | December 3 storage cutover, evidence for the later Dashboard, remaining tests and how another group can join. |
 
 ## One frame on the wire
