@@ -1,6 +1,7 @@
 """python3 -m unittest project-camera/deploy/test_gecko_rock.py"""
-import sys, unittest
+import json, sys, unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gecko_rock
@@ -28,6 +29,23 @@ class MergedConfigTests(unittest.TestCase):
         self.assertEqual(new['motion']['trigger'], 'gecko')
         self.assertEqual(new['still_s'], 5.0)
         self.assertEqual(gecko_rock.merged_config(new, self.cfg), new)   # second run: no change
+
+
+class CameraConsoleTests(unittest.TestCase):
+    def test_wanted_flow_configures_only_first_camera(self):
+        base = 'http://127.0.0.1:18082'
+        flow = gecko_rock.wanted_flow({'base': base})
+        tab = next(n for n in flow if n['id'] == gecko_rock.TAB)
+        setting = next(e for e in tab['env'] if e['name'] == 'CAMERAS')
+        self.assertEqual(setting['type'], 'json')
+        self.assertEqual([(c['id'], c['base']) for c in json.loads(setting['value'])],
+                         [('camera01', base), ('camera02', ''), ('camera03', '')])
+
+    def test_database_counts_are_for_camera01(self):
+        context = {'camera_camera01_synced': {'event': 'v3:record', 'unsynced': None},
+                   'camera_camera01_live_written': 4, 'camera_camera02_live_written': 10}
+        with patch.object(gecko_rock, 'flow_context', return_value=context):
+            self.assertEqual(gecko_rock.database_counts({}), (1, 4))
 
 
 if __name__ == '__main__':
