@@ -1,0 +1,368 @@
+[
+  {
+    "id": "c5531ca000000001",
+    "type": "tab",
+    "label": "SD5531 · Camera recorder",
+    "disabled": false,
+    "info": "IP camera live view and event sync. Reads the recorder web service (webview.py) at CAMERA_BASE and upserts its event records into sd5531.camera_events. Video files stay on disk; the database holds only the records.\n\nSet CAMERA_BASE in this tab's environment variables, e.g. http://<camera-rock>:8080. While it is empty the flow stays idle.",
+    "env": [
+      {
+        "name": "CAMERA_BASE",
+        "value": "",
+        "type": "str"
+      }
+    ]
+  },
+  {
+    "id": "c5531ca000000002",
+    "type": "comment",
+    "z": "c5531ca000000001",
+    "name": "Set CAMERA_BASE in tab properties first (see README)",
+    "info": "",
+    "x": 250,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "c5531ca000000010",
+    "type": "inject",
+    "z": "c5531ca000000001",
+    "name": "every 2 s",
+    "props": [],
+    "repeat": "2",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "1",
+    "topic": "",
+    "x": 130,
+    "y": 120,
+    "wires": [
+      [
+        "c5531ca000000011"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000011",
+    "type": "function",
+    "z": "c5531ca000000001",
+    "name": "status request",
+    "func": "const base = (env.get('CAMERA_BASE') || '').replace(/\\/+$/, '');\nif (!base) {\n    node.status({fill: 'grey', shape: 'ring', text: 'CAMERA_BASE not set'});\n    msg.payload = {online: false, base: ''};\n    return [null, msg];\n}\n// camera offline: retry every 30 s instead of every poll, so the shared log stays quiet\nif (Date.now() < (flow.get('camera_retry_at') || 0)) return null;\nmsg.base = base;\nmsg.url = base + '/api/status';\nmsg.method = 'GET';\n// shortcut: fixed 1.5 s timeout so an unreachable camera does not pile up requests\nmsg.requestTimeout = 1500;\nnode.status({});\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 320,
+    "y": 120,
+    "wires": [
+      [
+        "c5531ca000000012"
+      ],
+      [
+        "c5531ca000000014"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000012",
+    "type": "http request",
+    "z": "c5531ca000000001",
+    "name": "GET /api/status",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 520,
+    "y": 120,
+    "wires": [
+      [
+        "c5531ca000000013"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000013",
+    "type": "function",
+    "z": "c5531ca000000001",
+    "name": "status view",
+    "func": "const p = msg.payload;\nconst ok = msg.statusCode === 200 && p !== null && typeof p === 'object';\nconst r = ok ? (p.recorder || {}) : {};\nconst view = {online: ok, base: msg.base};\nif (ok) {\n    view.recording = r.open_event ? r.open_event.event_id : null;\n    view.tracker = r.tracker ? r.tracker.state : null;\n    view.area_share = r.detector ? r.detector.area_share : null;\n    view.pending = r.pending_events || 0;\n    flow.set('camera_retry_at', 0);\n    node.status({fill: 'green', shape: 'dot', text: view.recording ? 'recording' : 'idle'});\n} else {\n    view.error = String(msg.statusCode || p || 'no response').slice(0, 120);\n    flow.set('camera_retry_at', Date.now() + 30000);\n    node.status({fill: 'red', shape: 'ring', text: 'offline, retry in 30 s'});\n}\nreturn {payload: view};",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 710,
+    "y": 120,
+    "wires": [
+      [
+        "c5531ca000000014"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000014",
+    "type": "ui-template",
+    "z": "c5531ca000000001",
+    "group": "c5531ca000000041",
+    "page": "",
+    "ui": "",
+    "name": "Live view",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "head": "",
+    "format": "<template>\n  <div style=\"padding:8px\">\n    <img v-if=\"view.online\" :src=\"view.base + '/live.mjpg'\" alt=\"Live camera view\"\n         style=\"display:block;width:100%;max-width:960px;background:#000;border-radius:4px\">\n    <p v-else-if=\"!view.base\">Camera address not set: add CAMERA_BASE to this tab's environment variables.</p>\n    <p v-else>Camera offline ({{ view.error }})</p>\n    <p v-if=\"view.online\" style=\"margin-top:8px\">\n      {{ view.recording ? 'Recording ' + view.recording : 'Idle' }}\n      · gecko: {{ view.tracker || '-' }}\n      · change in area: {{ view.area_share == null ? '-' : (view.area_share * 100).toFixed(1) + '%' }}\n      · pending: {{ view.pending }}\n    </p>\n  </div>\n</template>\n\n<script>\nexport default {\n  computed: {\n    view() { return (this.msg && this.msg.payload) || {online: false, base: ''} }\n  }\n}\n</script>\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 900,
+    "y": 120,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "c5531ca000000020",
+    "type": "inject",
+    "z": "c5531ca000000001",
+    "name": "every 15 s",
+    "props": [],
+    "repeat": "15",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "3",
+    "topic": "",
+    "x": 130,
+    "y": 240,
+    "wires": [
+      [
+        "c5531ca000000021"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000021",
+    "type": "function",
+    "z": "c5531ca000000001",
+    "name": "events request",
+    "func": "const base = (env.get('CAMERA_BASE') || '').replace(/\\/+$/, '');\nif (!base) {\n    node.status({fill: 'grey', shape: 'ring', text: 'CAMERA_BASE not set'});\n    return null;\n}\nif (flow.get('camera_retry_at')) {\n    node.status({fill: 'grey', shape: 'ring', text: 'camera offline'});\n    return null;\n}\nmsg.url = base + '/api/events';\nmsg.method = 'GET';\nmsg.requestTimeout = 5000;\nnode.status({});\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 320,
+    "y": 240,
+    "wires": [
+      [
+        "c5531ca000000022"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000022",
+    "type": "http request",
+    "z": "c5531ca000000001",
+    "name": "GET /api/events",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 520,
+    "y": 240,
+    "wires": [
+      [
+        "c5531ca000000023"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000023",
+    "type": "function",
+    "z": "c5531ca000000001",
+    "name": "new or changed events",
+    "func": "const list = msg.payload;\nif (msg.statusCode !== 200 || !Array.isArray(list)) {\n    node.status({fill: 'red', shape: 'ring', text: 'events unavailable'});\n    return null;\n}\n// camera_synced holds the last record written per event_id; it is set only after MongoDB confirms\nconst synced = flow.get('camera_synced') || {};\nconst current = {};\nconst out = [];\nfor (const e of list) {\n    if (!e || typeof e.event_id !== 'string' || !e.event_id) continue;\n    const sig = JSON.stringify(e);\n    current[e.event_id] = synced[e.event_id];\n    if (synced[e.event_id] === sig) continue;\n    const doc = Object.assign({}, e, {synced_at: new Date()});\n    if (Number.isFinite(e.first_motion)) doc.first_motion_at = new Date(e.first_motion * 1000);\n    out.push({\n        event_id: e.event_id,\n        sig: sig,\n        payload: [{event_id: e.event_id}, {$set: doc}, {upsert: true}]\n    });\n}\n// keep only events the recorder still lists, so the map stays bounded\nflow.set('camera_synced', current);\nnode.status({fill: 'green', shape: 'dot', text: list.length + ' listed, ' + out.length + ' to write'});\nreturn [out];",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 740,
+    "y": 240,
+    "wires": [
+      [
+        "c5531ca000000024"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000024",
+    "type": "mongodb4",
+    "z": "c5531ca000000001",
+    "clientNode": "c5531ca000000030",
+    "mode": "collection",
+    "collection": "camera_events",
+    "operation": "updateOne",
+    "output": "toArray",
+    "maxTimeMS": "4000",
+    "handleDocId": false,
+    "name": "upsert sd5531.camera_events",
+    "x": 990,
+    "y": 240,
+    "wires": [
+      [
+        "c5531ca000000025"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000025",
+    "type": "function",
+    "z": "c5531ca000000001",
+    "name": "mark synced",
+    "func": "const r = msg.payload;\nif (!r || r.acknowledged === false) return null;\nconst synced = flow.get('camera_synced') || {};\nsynced[msg.event_id] = msg.sig;\nflow.set('camera_synced', synced);\nconst n = (context.get('written') || 0) + 1;\ncontext.set('written', n);\nnode.status({fill: 'green', shape: 'dot', text: n + ' written since start'});\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1210,
+    "y": 240,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "c5531ca000000026",
+    "type": "catch",
+    "z": "c5531ca000000001",
+    "name": "database write failed",
+    "scope": [
+      "c5531ca000000024"
+    ],
+    "uncaught": false,
+    "x": 990,
+    "y": 300,
+    "wires": [
+      [
+        "c5531ca000000027"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000027",
+    "type": "debug",
+    "z": "c5531ca000000001",
+    "name": "write error",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "error.message",
+    "targetType": "msg",
+    "statusVal": "error.message",
+    "statusType": "msg",
+    "x": 1200,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "c5531ca000000030",
+    "type": "mongodb4-client",
+    "name": "SD5531 Camera · ROCK",
+    "protocol": "mongodb",
+    "hostname": "",
+    "port": "",
+    "dbName": "sd5531",
+    "appName": "sd5531-camera",
+    "authSource": "",
+    "authMechanism": "DEFAULT",
+    "tls": false,
+    "tlsCAFile": "",
+    "tlsCertificateKeyFile": "",
+    "tlsInsecure": false,
+    "connectTimeoutMS": "30000",
+    "socketTimeoutMS": "0",
+    "minPoolSize": "0",
+    "maxPoolSize": "10",
+    "maxIdleTimeMS": "0",
+    "uri": "mongodb://127.0.0.1:27017/?directConnection=true",
+    "advanced": "{}",
+    "uriTabActive": "tab-uri-advanced"
+  },
+  {
+    "id": "c5531ca000000040",
+    "type": "ui-page",
+    "name": "Camera",
+    "ui": "e3736a6d6bf994a8",
+    "path": "/camera",
+    "icon": "cctv",
+    "layout": "grid",
+    "theme": "59c360dc8dbec0ac",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "tabs": [],
+    "order": 5,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "c5531ca000000041",
+    "type": "ui-group",
+    "name": "IP camera",
+    "page": "c5531ca000000040",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default",
+    "keepLoaded": false,
+    "tab": ""
+  }
+]
