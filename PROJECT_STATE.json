@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository_version": "1.5.0",
-  "updated_on": "2026-11-05",
+  "updated_on": "2026-12-04",
   "timezone": "Asia/Hong_Kong",
   "course": {
     "code": "SD5531",
@@ -87,6 +87,17 @@
       "MongoDB",
       "PostgreSQL"
     ],
+    "data_platform": {
+      "decision": "D016",
+      "announced_on": "2026-12-04",
+      "host": "Radxa ROCK 4C+",
+      "node_red_port": 1880,
+      "mongodb": "4.4.18, mongodb://127.0.0.1:27017/?directConnection=true",
+      "database": "sd5531",
+      "device_discovery": "mDNS (not yet tested on ESP32)",
+      "camera_flow_status": "not_implemented",
+      "open": "Node-RED container network mode vs 127.0.0.1; camera isolated switch connectivity; whether D015 Mac storage stays"
+    },
     "unconfirmed": [
       "camera brand, actual motion-event delivery/latency and PoE compatibility; ONVIF-reported model string, firmware and event topics read in home",
       "clock persistence and drift: ROCK set from Mac on 2026-11-05 (about 10 ms residual) but no time source on the wired lab subnet; camera set from the ROCK via ONVIF to Manual time on 2026-11-05 (was about 28 days slow, 0.3 s after); persistence across power cycles and drift untested",

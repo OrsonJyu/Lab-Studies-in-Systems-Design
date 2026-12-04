@@ -19,6 +19,7 @@
 | 事件录制 | recorder 0.2：内存盘 2 秒分段缓存 + 子码流帧差运动检测（也可手动触发）；home 手挥动四个事件均自动录制，手出现前保留 3.7–4.65 秒，检测延迟约 0.5–0.65 秒；守宫场景阈值、断流恢复、长期运行未做 | [手挥动](../project-camera/experiments/2026-11-05-home-motion-hand-test/README.md) · [手动](../project-camera/experiments/2026-11-05-home-recorder-manual-trigger/README.md) · [代码](../project-camera/src/recorder/README.md) |
 | 网页 | recorder 0.3 的局域网页面：实时画面、录制状态、带时间戳标记的时间轴和片段回放；无登录，只绑定隔离实验网；2026-11-05 用户在自己浏览器中确认可用（同期 6 个运动事件均保存成功，无断流或进程退出记录） | [说明](../project-camera/src/recorder/README.md) |
 | 下一项实验 | 手部模拟运动触发、静止 n 秒结束、前段完整性和延迟；网站为后续可选，n/预录长度未定 | [接续上下文](handoffs/2026-11-05-shared-wired-baseline.md) |
+| Node-RED / MongoDB 部署（12 月 4 日） | 最终配置已公布：都在 ROCK 4C+，Node-RED :1880，MongoDB 4.4.18 / 数据库 `sd5531`，mDNS 发现；摄像头侧 flow 未实现，容器网络与 mDNS 待核 | D016 · [接入方案](guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md) |
 | 尚未验收 | 预录制、SATA、长期/异常断电恢复、所有 Wi-Fi 兼容、热阵列/行为性能和跨组接口 | [ROADMAP](ROADMAP.md) |
 
 确认了网络不自启的缺陷，同时也恢复了文件系统日志；未用单变量实验确定唯一根因。一次冷启动和一次正常重启不等于异常断电或持续服务恢复。共用配置不取消场地复测，也不等于已自动识别/切换任意 Wi-Fi。
