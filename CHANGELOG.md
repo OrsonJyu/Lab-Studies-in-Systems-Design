@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- 新增一键部署 [`project-camera/deploy/gecko_rock.py`](project-camera/deploy/README.md)：在团队网络上的电脑运行，把守宫移动触发录像部署到共享 ROCK。录像存机械硬盘 `/mnt/sd5531-data/camera/recordings`（未挂载时拒绝运行），复制 microSD 上的早期片段；校准 ROCK 与摄像头时间；安装或更新 Node-RED 标签。Node-RED 流程新增 `sd5531.camera_live`（每秒一条实时状态）和事件 `clip_url`。本机模拟测试通过，尚未在真 ROCK 上完整运行。
 - 新增可导入的摄像头 Node-RED 流程 [`project-camera/flows/camera-recorder.json`](project-camera/flows/README.md)：Dashboard 2.0 页面 `/dashboard/camera` 显示实时画面和录制状态，事件记录按 `event_id` upsert 进 `sd5531.camera_events`；摄像头离线时每 30 秒重试一次。本机用模拟接口和内存 MongoDB 测过，未接真摄像头、未在 ROCK 部署。
 - 记录 2026-12-04 课堂公布的最终部署配置（[D016](docs/DECISIONS.md)）：Node-RED 与 MongoDB 4.4.18 都在 ROCK 4C+，数据库 `sd5531`，mDNS 发现；[接入方案](docs/guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md)改为按此部署，补充 `127.0.0.1` 与 Docker 网络、mDNS、Mac 录像回放三项待核。摄像头侧 flow 仍未实现。
 - 新增 [Node-RED / MongoDB 接入方案](docs/guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md)：实时画面显示、数据入库和硬盘录像读取的建议做法与待定项；仅为方案，未实现、未测试。

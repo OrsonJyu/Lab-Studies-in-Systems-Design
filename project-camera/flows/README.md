@@ -14,12 +14,15 @@ related: [D016, guide-node-red-mongodb-integration]
 | 部分 | 做什么 |
 | --- | --- |
 | 实时画面 | Dashboard 2.0 页面 `/dashboard/camera`：浏览器直连 `CAMERA_BASE/live.mjpg`，下面一行显示是否在录、守宫状态、检测区域变化量 |
-| 状态 | 每 2 秒读 `/api/status`；读不到时显示离线，并改为每 30 秒重试一次，免得刷屏共享日志 |
-| 入库 | 每 15 秒读 `/api/events`，只把新出现或有变化的记录 upsert 进 `sd5531.camera_events`（按 `event_id` 一条），另加 `synced_at` 和 `first_motion_at`（Date）。MongoDB 确认写入后才记为已同步，写失败下一轮重试 |
+| 状态 | 每 1 秒读 `/api/status`；读不到时显示离线，并改为每 30 秒重试一次，免得刷屏共享日志 |
+| 实时数据 | 每秒一条写进 `sd5531.camera_live`：是否在录、守宫状态和位置、画面变化量、程序是否正常。数据库写失败时暂停 30 秒再试 |
+| 入库 | 每 15 秒读 `/api/events`，只把新出现或有变化的记录 upsert 进 `sd5531.camera_events`（按 `event_id` 一条），另加 `synced_at`、`first_motion_at`（Date），片段在 ROCK 上时加 `clip_url`（离开后删除）。MongoDB 确认写入后才记为已同步，写失败下一轮重试 |
 
 视频不进数据库；MP4 照样在硬盘上，记录里有文件名和 `on_board`。
 
 ## 导入到 ROCK
+
+推荐直接运行 [`project-camera/deploy/gecko_rock.py`](../deploy/README.md)，它会安装或更新这个标签并填好 `CAMERA_BASE`。手动导入：
 
 1. 打开共享 ROCK 的 Node-RED 编辑器，**☰ → Import**，选 `camera-recorder.json`，导入为新标签。不要覆盖其他组的标签。
 2. 双击标签名打开属性，在 **Environment variables** 里把 `CAMERA_BASE` 填成摄像头 ROCK 上 `webview.py` 的地址，例如 `http://<摄像头ROCK>:8080`。留空时整个流程空转，页面提示“未设置”。
