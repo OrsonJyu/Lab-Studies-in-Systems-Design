@@ -2,7 +2,7 @@
 id: guide-gecko-rock-deploy
 type: guide
 updated_on: 2026-12-04
-status: tested-locally
+status: deployed
 aliases: [gecko_rock.py, 一键部署, 守宫录像部署到 ROCK, 机械硬盘录像, camera_live]
 related: [D016, guide-demo-one-command, camera-node-red-flow, ws-preroll-recording]
 ---
@@ -58,4 +58,12 @@ python3 project-camera/deploy/gecko_rock.py stop     # 停止录制，正在录�
 - MongoDB 停止时每约 33 秒才重试一次，不刷屏；恢复后自动续写；
 - `merged_config` 单元测试：`python3 -m unittest project-camera/deploy/test_gecko_rock.py`。
 
-**还没验证**：在真 ROCK 上完整跑一次 `start`、长时间运行、ROCK 重启后自动恢复（目前重启后要再运行一次 `start`）、运行中硬盘掉线。
+2026-12-04 19:37（香港）在真 ROCK 上完整运行了一次 `start`：
+
+- 录像目录交给登录用户，`config.json` 改为存硬盘、绑定 ROCK 当前地址（原文件已备份），触发方式为守宫移动；
+- 摄像头画面时间按 ROCK 校准，之后差 0.4 秒；
+- Node-RED 标签更新，部署前的全部 flow 已备份到本机；
+- 早期片段复制到硬盘后，录制接口列出 217 条事件，`camera_events` 同步 217 条；`camera_live` 持续写入；
+- 部署后 19:40:04 守宫移动触发一段新录像：存在硬盘上，12 秒，触发前保留约 6 秒，静止后结束，状态 ok。
+
+**还没验证**：长时间运行、ROCK 重启后自动恢复（目前重启后要再运行一次 `start`）、运行中硬盘掉线。
