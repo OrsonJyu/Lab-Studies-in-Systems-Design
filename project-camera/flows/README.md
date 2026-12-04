@@ -13,7 +13,7 @@ related: [D016, guide-node-red-mongodb-integration]
 
 | 部分 | 做什么 |
 | --- | --- |
-| 控制台 | Dashboard 2.0 页面 `/dashboard/camera`，可选择摄像头、查看实时画面和时间轴、回放片段、设置检测区域、启动或停止录制。界面源码在 [`camera-console.vue`](camera-console.vue)，放在 Camera console 节点里 |
+| 控制台 | Dashboard 2.0 页面 `/dashboard/camera`，按 [前端设计规范](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/main/docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格）：左边是 camera01–03 的实时画面卡片（检测区域、运动红框、守宫绿框和轨迹、画检测区域），单独滚动；右上是控制台（选摄像头，启动录制 / 停止录制 / 录制状态，对应 `gecko_rock.py` 的 start / stop / status）；右下是各相机状态，单独滚动；底部录像时间轴常驻，每个摄像头一条泳道，点开回放，可查看全部片段。界面源码在 [`camera-console.vue`](camera-console.vue)，放在 Camera console 节点里 |
 | 转发接口 | `GET /camera-api/cameras` 返回摄像头列表。各摄像头通过 `/camera-api/<id>/` 读取 `status`、`events`、`scenes` 和 `summary`，或 POST `roi` 和 `recorder`。`summary` 合并录制进程、硬盘和该摄像头的数据库写入计数。画面、截图和片段直接从该摄像头的 `base` 加载 |
 | 状态 | 对每个已设地址的摄像头，每 1 秒读 `/api/status`。离线的摄像头每 30 秒重试，其他摄像头照常轮询 |
 | 实时数据 | 每台在线摄像头每秒写一条到 `sd5531.camera_live`，含 `camera_id`、录制状态、守宫位置、画面变化量和程序状态 |
