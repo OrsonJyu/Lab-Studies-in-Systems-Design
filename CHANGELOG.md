@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- 2026-12-04 在 ROCK 上启用摄像头 Node-RED 流程（PR #14 的版本）：recorder 配置 `web.bind` 改为板子现在的团队网络地址（改前备份），重启 recorder 与网页服务；Node-RED camera 标签填入 `CAMERA_BASE`。实时画面可取，192 条事件记录写入 `sd5531.camera_events`。未改任何网络配置。
 - 记录 2026-12-04 课堂公布的最终部署配置（[D016](docs/DECISIONS.md)）：Node-RED 与 MongoDB 4.4.18 都在 ROCK 4C+，数据库 `sd5531`，mDNS 发现；[接入方案](docs/guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md)改为按此部署，补充 `127.0.0.1` 与 Docker 网络、mDNS、Mac 录像回放三项待核。摄像头侧 flow 仍未实现。
 - 新增 [Node-RED / MongoDB 接入方案](docs/guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md)：实时画面显示、数据入库和硬盘录像读取的建议做法与待定项；仅为方案，未实现、未测试。
 - 接入 project-standards 1.3.0（模块 hardware、software）：新增 `PROJECT_STATUS.md` 入口、`.project-standard.json`、校验脚本与提交钩子、`scripts/library.py` 与被忽略的 `library/` 文件库链接、`docs/LIBRARY.md`；导入原件 `project-camera/references/Tutorial/` 的旧链接列入校验排除。文件库资料尚未归位。
