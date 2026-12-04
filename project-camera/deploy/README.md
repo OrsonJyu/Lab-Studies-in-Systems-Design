@@ -14,7 +14,7 @@ related: [D016, guide-demo-one-command, camera-node-red-flow, ws-preroll-recordi
 ```bash
 python3 project-camera/deploy/gecko_rock.py          # 部署并开始录制（可以重复运行）
 python3 project-camera/deploy/gecko_rock.py status   # 看状态、硬盘、数据库写入
-python3 project-camera/deploy/gecko_rock.py stop     # 停止录制，正在录的一段保存为 partial
+python3 project-camera/deploy/gecko_rock.py stop     # 停止录制，保留实时画面，当前片段保存为 partial
 ```
 
 ## 做完后的功能
@@ -24,10 +24,12 @@ python3 project-camera/deploy/gecko_rock.py stop     # 停止录制，正在录�
 - 画面先进 ROCK 内存里的滚动缓存；**锁定的守宫移动 0.5 秒以上才录**（手、人、开关灯不录），每段保留触发前约 4 秒，守宫静止 5 秒后结束；每段都有运动开始、结束的时间标签和 SHA-256。
 - 录像存到**机械硬盘** `/mnt/sd5531-data/camera/recordings`。硬盘没挂载时脚本直接停下，不会录到 microSD 上。早先存在 microSD `~/sd5531/events` 的片段会复制过去，原文件保留。
 - 录制网页 `http://<ROCK>:8080/`：实时画面、画检测区域、守宫绿框和轨迹、时间轴回放。
-- Node-RED 页面 `http://<ROCK>:1880/dashboard/camera`：实时画面和状态。
+- Node-RED 页面 `http://<ROCK>:1880/dashboard/camera`：选择摄像头、看实时画面和录制状态、启动或停止录制。脚本配置 `camera01`，`camera02` 和 `camera03` 预留。
 - MongoDB（库 `sd5531`）：
-  - `camera_events`：每段录像一条，按 `event_id` 更新，带 `first_motion_at`、`synced_at`，片段在 ROCK 上时有 `clip_url` 可直接播放；
-  - `camera_live`：每秒一条实时状态，含是否在录、守宫状态和位置（0–1 的相对坐标）、画面变化量、程序是否正常。
+  - `camera_events`：每段录像一条，按 `event_id` 更新，带 `camera_id`、`first_motion_at` 和 `synced_at`。片段在 ROCK 上时有 `clip_url` 可直接播放。
+  - `camera_live`：每台在线摄像头每秒一条，含 `camera_id`、录制状态、守宫位置（0–1 的相对坐标）、画面变化量和程序状态。
+
+`status` 通过网页服务读取录制进程、状态更新时间和硬盘用量，再从 Node-RED 读取 `camera01` 的入库计数。`stop` 只停止录制进程。网页、实时画面和 Dashboard 上的启动按钮在停止录制后仍可用。
 
 ## `start` 依次做什么
 

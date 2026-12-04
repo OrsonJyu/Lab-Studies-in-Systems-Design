@@ -6,6 +6,8 @@
   /live.mjpg      live substream as MJPEG; one FFmpeg process shared by all
                   viewers, started on demand and stopped when nobody watches
   /api/status     recorder state.json plus board time
+  /api/summary    recorder process and recording disk usage
+  /api/recorder   POST {"action": "start"|"stop"} controls recording
   /api/events     saved event records (newest first)
   /api/scenes     recent scene changes (lights, exposure) that were not counted as motion
   /api/roi        POST {"points": [[x, y], ...]} (frame fractions) sets the detection
@@ -14,13 +16,13 @@
   /snapshot.jpg   one current frame, for drawing the detection area
   /clips/NAME     saved MP4 with HTTP Range support for seeking
 
-Reads the same config as recorder.py. No authentication (anyone who can reach
-the page can also change the detection area): bind it only to the isolated lab
-network or to localhost.
+Reads the same config as recorder.py. The recording controls and detection
+area are unauthenticated: bind it only to the isolated lab network or localhost.
 
   webview.py --config CONFIG
 """
 import argparse, json, re, socketserver, subprocess, sys, threading, time
+import fcntl, math, os, shutil, signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -38,6 +40,101 @@ WEB_DEFAULTS = {
 }
 EVENT_NAME = re.compile(r'^\d{8}-\d{6}-[0-9a-f]{6}\.mp4$')
 PAGE = Path(__file__).resolve().parent / 'webview.html'
+RECORDER = PAGE.with_name('recorder.py')
+STOP_TIMEOUT = 30
+
+
+def find_process(config_path, script=RECORDER, subcommand=('run',), proc_dir=Path('/proc')):
+    """Match a Linux Python process by script, subcommand and resolved config path."""
+    if not proc_dir.is_dir():
+        return None
+    for path in proc_dir.iterdir():
+        if not path.name.isdecimal():
+            continue
+        try:
+            argv = os.fsdecode((path / 'cmdline').read_bytes()).rstrip('\0').split('\0')
+            if len(argv) < 2 or Path(argv[1]).name != script.name:
+                continue
+            args = argv[2:]
+            expected = list(subcommand)
+            cwd = (path / 'cwd').readlink()
+            if (cwd / argv[1]).resolve() != script:
+                continue
+            if config_path is None:
+                if args != expected:
+                    continue
+            elif (args[:-2] != expected or args[-2:-1] != ['--config']
+                  or (cwd / args[-1]).resolve() != config_path):
+                continue
+            if not re.fullmatch(r'python(?:3(?:\.\d+)?)?', (path / 'exe').readlink().name):
+                continue
+            stat = (path / 'stat').read_text().rsplit(')', 1)[1].split()
+            if stat[0] not in ('Z', 'X'):
+                return int(path.name), int(stat[19])
+        except (OSError, IndexError, ValueError, RuntimeError):
+            continue
+    return None
+
+
+def stop_process(find, proc, sig):
+    if find() != proc:
+        return
+    try:
+        os.kill(proc[0], sig)
+    except ProcessLookupError:
+        return
+    deadline = time.monotonic() + STOP_TIMEOUT
+    while find() == proc:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f'process {proc[0]} still running after {STOP_TIMEOUT} s')
+        time.sleep(min(0.1, remaining))
+
+
+def control_recorder(config_path, action):
+    # Serialize requests from the web service and the shell scripts.
+    lock_path = (config_path or RECORDER).with_suffix('.recorder.lock')
+    with lock_path.open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError('recorder transition in progress')
+        if not Path('/proc').is_dir():
+            raise RuntimeError('recorder control requires Linux /proc')
+        proc = find_process(config_path)
+        if action == 'start':
+            if proc:
+                return {'running': True, 'changed': False, 'message': 'recorder already running'}
+            command = [sys.executable, str(RECORDER), 'run']
+            if config_path is not None:
+                command += ['--config', str(config_path)]
+            with open('/tmp/recorder.out', 'a') as log:
+                child = subprocess.Popen(command, start_new_session=True,
+                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+            try:
+                child.wait(timeout=0.25)
+            except subprocess.TimeoutExpired:
+                threading.Thread(target=child.wait, daemon=True).start()
+            else:
+                raise RuntimeError('recorder failed to start (see /tmp/recorder.out)')
+            return {'running': True, 'changed': True, 'message': 'recorder started'}
+        if proc:
+            stop_process(lambda: find_process(config_path), proc, signal.SIGINT)
+        return {'running': False, 'changed': proc is not None,
+                'message': 'recorder stopped' if proc else 'recorder already stopped'}
+
+
+def recorder_summary(config_path, state, now):
+    proc = find_process(config_path)
+    if not proc:
+        return {'running': False, 'fresh': False, 'since': None, 'pid': None}
+    pid, started = proc
+    uptime = float(Path('/proc/uptime').read_text().split()[0])
+    since = now - uptime + started / os.sysconf('SC_CLK_TCK')
+    updated = state.get('t') if isinstance(state, dict) else None
+    fresh = (isinstance(updated, (int, float)) and math.isfinite(updated)
+             and since - 0.1 <= updated and 0 <= now - updated < 5)
+    return {'running': True, 'fresh': fresh, 'since': since, 'pid': pid}
 
 
 def load_config(path):
@@ -170,7 +267,7 @@ class LiveFeed:
                     self.proc = None
 
 
-def make_handler(cfg, feed):
+def make_handler(cfg, feed, config_path=None):
     out_dir = Path(cfg['output_dir'])
     state_path = Path(cfg['ring_dir']) / 'state.json'
 
@@ -180,9 +277,9 @@ def make_handler(cfg, feed):
         def log_message(self, *_):
             pass
 
-        def send_json(self, obj):
+        def send_json(self, obj, status=200):
             body = json.dumps(obj).encode()
-            self.send_response(200)
+            self.send_response(status)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(body)))
@@ -198,12 +295,25 @@ def make_handler(cfg, feed):
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
-            elif path == '/api/status':
+            elif path in ('/api/status', '/api/summary'):
                 try:
                     state = json.loads(state_path.read_text())
                 except (OSError, ValueError):
                     state = None
-                self.send_json({'board_time': time.time(), 'recorder': state})
+                now = time.time()
+                if path == '/api/status':
+                    self.send_json({'board_time': now, 'recorder': state})
+                    return
+                summary = recorder_summary(config_path, state, now)
+                try:
+                    usage = shutil.disk_usage(out_dir)
+                    free, total = usage.free, usage.total
+                except OSError:
+                    free = total = 0
+                clips = sum(1 for p in out_dir.glob('*.mp4') if p.is_file())
+                self.send_json({'recorder': summary, 'disk': {
+                    'path': str(out_dir), 'free_bytes': free, 'total_bytes': total, 'clips': clips,
+                }})
             elif path == '/api/events':
                 self.send_json(load_events(out_dir))
             elif path == '/api/scenes':
@@ -218,24 +328,28 @@ def make_handler(cfg, feed):
                 self.send_error(404)
 
         def do_POST(self):
-            if self.path.split('?', 1)[0] != '/api/roi':
+            path = self.path.split('?', 1)[0]
+            if path not in ('/api/roi', '/api/recorder'):
                 self.send_error(404)
                 return
             try:
                 length = int(self.headers.get('Content-Length') or 0)
-                if length > 4096:
+                if not 0 <= length <= 4096:
                     raise ValueError('request too large')
                 body = json.loads(self.rfile.read(length) or b'{}')
-                roi = save_roi(cfg['motion']['roi_file'], body.get('points'))
+                if path == '/api/roi':
+                    self.send_json({'points': save_roi(cfg['motion']['roi_file'], body.get('points'))})
+                else:
+                    action = body.get('action')
+                    if action not in ('start', 'stop'):
+                        raise ValueError('action must be start or stop')
+                    self.send_json(control_recorder(config_path, action))
             except (ValueError, AttributeError) as e:
-                self.send_response(400)
-                msg = json.dumps({'error': str(e)}).encode()
-                self.send_header('Content-Type', 'application/json')
-                self.send_header('Content-Length', str(len(msg)))
-                self.end_headers()
-                self.wfile.write(msg)
-                return
-            self.send_json({'points': roi})
+                self.send_json({'error': str(e)}, 400)
+            except (OSError, RuntimeError) as e:
+                if path != '/api/recorder':
+                    raise
+                self.send_json({'error': str(e)}, 409)
 
         def snapshot(self):
             feed.join()
@@ -310,10 +424,10 @@ class Server(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-def serve(cfg):
+def serve(cfg, config_path=None):
     feed = LiveFeed(cfg)
     threading.Thread(target=feed.reap_idle, daemon=True).start()
-    server = Server((cfg['web']['bind'], cfg['web']['port']), make_handler(cfg, feed))
+    server = Server((cfg['web']['bind'], cfg['web']['port']), make_handler(cfg, feed, config_path))
     server.daemon_threads = True
     return server, feed
 
@@ -321,9 +435,29 @@ def serve(cfg):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument('--config')
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument('--recorder-action', choices=('start', 'stop', 'status'))
+    mode.add_argument('--stop-webview', action='store_true', help=argparse.SUPPRESS)
     args = p.parse_args(argv)
-    cfg = load_config(args.config)
-    server, _ = serve(cfg)
+    config_path = Path(args.config).expanduser().resolve() if args.config else None
+    if args.recorder_action == 'status':
+        return 0 if find_process(config_path) else 1
+    if args.recorder_action or args.stop_webview:
+        try:
+            if args.stop_webview:
+                def find_webview():
+                    return find_process(config_path, script=Path(__file__).resolve(), subcommand=())
+                proc = find_webview()
+                if proc:
+                    stop_process(find_webview, proc, signal.SIGTERM)
+            else:
+                print(control_recorder(config_path, args.recorder_action)['message'])
+        except (OSError, RuntimeError) as e:
+            print(e, file=sys.stderr)
+            return 1
+        return 0
+    cfg = load_config(config_path)
+    server, _ = serve(cfg, config_path)
     print(f"serving on http://{cfg['web']['bind']}:{cfg['web']['port']}/", flush=True)
     try:
         server.serve_forever()
@@ -332,4 +466,4 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

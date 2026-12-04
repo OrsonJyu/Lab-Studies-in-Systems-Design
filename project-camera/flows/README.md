@@ -9,24 +9,26 @@ related: [D016, guide-node-red-mongodb-integration]
 
 # 摄像头 Node-RED 流程
 
-[`camera-recorder.json`](camera-recorder.json) 是一个可以直接导入的工作区标签“SD5531 · Camera recorder”，按 [D016](../../docs/DECISIONS.md) 部署在共享的 ROCK 4C+ Node-RED 上。它不改 recorder，只读 `webview.py` 已有的接口：
+[`camera-recorder.json`](camera-recorder.json) 是一个可以直接导入的工作区标签“SD5531 · Camera recorder”。它沿用 [D016](../../docs/DECISIONS.md) 的共享 ROCK 4C+ 部署方式，通过各摄像头的 `webview.py` 读取数据和控制录制。
 
 | 部分 | 做什么 |
 | --- | --- |
-| 控制台 | Dashboard 2.0 页面 `/dashboard/camera`，功能与录制网页相同：实时画面（检测区域、运动红框、守宫绿框和轨迹）、在静止截图上画检测区域、当前状态、时间轴、点开回放、片段列表。界面源码在 [`camera-console.vue`](camera-console.vue)，放在 Camera console 节点里 |
-| 转发接口 | 控制台的数据走同源的 `/camera-api/config`、`status`、`events`、`scenes`（GET）和 `roi`（POST），由 Node-RED 转发到 `CAMERA_BASE/api/...`；未知接口 404，没设地址 503，摄像头连不上或 4 秒超时 502。画面、截图、视频直接从 `CAMERA_BASE` 加载 |
-| 状态 | 每 1 秒读 `/api/status`；读不到时显示离线，并改为每 30 秒重试一次，免得刷屏共享日志 |
-| 实时数据 | 每秒一条写进 `sd5531.camera_live`：是否在录、守宫状态和位置、画面变化量、程序是否正常。数据库写失败时暂停 30 秒再试 |
-| 入库 | 每 15 秒读 `/api/events`，只把新出现或有变化的记录 upsert 进 `sd5531.camera_events`（按 `event_id` 一条），另加 `synced_at`、`first_motion_at`（Date），片段在 ROCK 上时加 `clip_url`（离开后删除）。MongoDB 确认写入后才记为已同步，写失败下一轮重试 |
+| 控制台 | Dashboard 2.0 页面 `/dashboard/camera`，按 [前端设计规范](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/main/docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格）：左边是 camera01–03 的实时画面卡片（检测区域、运动红框、守宫绿框和轨迹、画检测区域），单独滚动；右上是控制台（选摄像头，启动录制 / 停止录制 / 录制状态，对应 `gecko_rock.py` 的 start / stop / status）；右下是各相机状态，单独滚动；底部录像时间轴常驻，每个摄像头一条泳道，点开回放，可查看全部片段。界面源码在 [`camera-console.vue`](camera-console.vue)，放在 Camera console 节点里 |
+| 转发接口 | `GET /camera-api/cameras` 返回摄像头列表。各摄像头通过 `/camera-api/<id>/` 读取 `status`、`events`、`scenes` 和 `summary`，或 POST `roi` 和 `recorder`。`summary` 合并录制进程、硬盘和该摄像头的数据库写入计数。画面、截图和片段直接从该摄像头的 `base` 加载 |
+| 状态 | 对每个已设地址的摄像头，每 1 秒读 `/api/status`。离线的摄像头每 30 秒重试，其他摄像头照常轮询 |
+| 实时数据 | 每台在线摄像头每秒写一条到 `sd5531.camera_live`，含 `camera_id`、录制状态、守宫位置、画面变化量和程序状态 |
+| 入库 | 每 15 秒读在线摄像头的 `/api/events`，把新出现或有变化的记录按 `event_id` 更新到 `sd5531.camera_events`，同时写入 `camera_id`、`synced_at` 和 `first_motion_at`（Date）。`clip_url` 只在片段还在 ROCK 上时保留。MongoDB 确认写入后才记为已同步，数据库写失败时暂停约 30 秒再试 |
+
+转发错误以 JSON 返回。未知摄像头或接口返回 404，摄像头没设地址返回 503，连接失败或超时返回 502。普通请求超时为 4 秒，录制控制为 35 秒。停止录制最多等 30 秒，让录制进程以 `partial` 保存未结束的事件。停止失败返回 409，实时画面继续由网页服务提供。
 
 视频不进数据库；MP4 照样在硬盘上，记录里有文件名和 `on_board`。
 
 ## 导入到 ROCK
 
-推荐直接运行 [`project-camera/deploy/gecko_rock.py`](../deploy/README.md)，它会安装或更新这个标签并填好 `CAMERA_BASE`。手动导入：
+推荐直接运行 [`project-camera/deploy/gecko_rock.py`](../deploy/README.md)，它会安装或更新这个标签并填好 `camera01` 的地址。手动导入时按以下步骤操作。
 
 1. 打开共享 ROCK 的 Node-RED 编辑器，**☰ → Import**，选 `camera-recorder.json`，导入为新标签。不要覆盖其他组的标签。
-2. 双击标签名打开属性，在 **Environment variables** 里把 `CAMERA_BASE` 填成摄像头 ROCK 上 `webview.py` 的地址，例如 `http://<摄像头ROCK>:8080`。留空时整个流程空转，页面提示“未设置”。
+2. 双击标签名打开属性，在 **Environment variables** 里编辑 JSON 类型的 `CAMERAS`。把已接通摄像头的 `base` 填成对应 `webview.py` 的地址，例如 `http://<摄像头ROCK>:8080`。`camera02` 和 `camera03` 目前留空，接入时需要各自的录制程序和网页服务。
 3. **Deploy**。打开 `http://<共享ROCK>:1880/dashboard/camera`。
 
 依赖：
@@ -36,8 +38,8 @@ related: [D016, guide-node-red-mongodb-integration]
 
 ## 摄像头接上之前要满足的
 
-- 共享 ROCK 上的 Node-RED 要能访问 `CAMERA_BASE`，看页面的浏览器也要能访问。摄像头 ROCK 现在在隔离交换机上，`webview.py` 默认也只监听 `127.0.0.1`，两者都要先解决；网络怎么接由团队决定，这个流程不改任何网络配置。
-- **`webview.py` 没有登录，还能修改检测区域。只放在团队专用网络上，不要接到校园网。**
+- 共享 ROCK 上的 Node-RED 和看页面的浏览器都要能访问各摄像头的 `base`。摄像头 ROCK 在隔离交换机上，`webview.py` 默认只监听 `127.0.0.1`，现场部署要绑定到团队专用网络上的地址。
+- **录制控制和检测区域接口无需登录，只在团队专用网络上开放。**
 - dashboard 若走 HTTPS，浏览器会拦掉 http 的画面。
 
 ## 验证
@@ -45,3 +47,5 @@ related: [D016, guide-node-red-mongodb-integration]
 2026-12-04 在 Mac 上用与 ROCK 相同的版本（Node-RED 5.0.10、Dashboard 1.37.0、mongodb4 3.4.0）、一个模拟 `/api/status` `/api/events` 的小服务和内存 MongoDB 测过：导入无报错，`/dashboard/camera` 返回 200；两条事件各写一条，`on_board` 变化后只更新那一条，没变化的不重写；接口断开时只每 30 秒记一次错误，恢复后继续同步。没有接真摄像头，也没有在 ROCK 上部署；页面画面本身没有在浏览器里看过。
 
 控制台（2026-12-04）：在本机真实的 Dashboard 1.37.0 里用无界面 Chrome 渲染，无报错；画检测区域并保存，录制程序收到的坐标一致；手机宽度单栏无横向滚动；离开页面后实时画面连接关闭。之后部署到 ROCK，真实页面显示 245 段片段和实时画面。改 `camera-console.vue` 后要把内容放回 Camera console 节点的 `format`，再运行部署脚本。
+
+多摄像头后端（2026-12-04）：在本机用相同版本的 Node-RED、两个模拟网页服务和内存 MongoDB 测过。摄像头列表、状态、事件、环境变化、汇总、检测区域和录制开关均通过接口检查。配置了两个模拟摄像头时，两个集合都写入了各自的 `camera_id`。预先写入的一条旧事件在同步后保留原 MongoDB `_id`，没有重复记录。实机部署待验证。

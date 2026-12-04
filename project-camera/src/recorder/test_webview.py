@@ -1,6 +1,7 @@
 """Tests for webview.py. Range parsing needs nothing; the server test needs ffmpeg."""
 import json, shutil, urllib.error, subprocess, sys, tempfile, threading, time, unittest, urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import recorder, webview
@@ -22,6 +23,40 @@ class RangeTests(unittest.TestCase):
         self.assertTrue(EVENT_NAME.match('20261105-033359-ccd8fb.mp4'))
         for bad in ['../config.json', '20261105-033359-ccd8fb.json', 'a/20261105-033359-ccd8fb.mp4', '%2e%2e%2fx.mp4']:
             self.assertFalse(EVENT_NAME.match(bad), bad)
+
+
+class RecorderControlTests(unittest.TestCase):
+    def test_process_matches_script_subcommand_and_config(self):
+        with tempfile.TemporaryDirectory() as temp:
+            proc_dir = Path(temp).resolve()
+            folder = webview.RECORDER.parent
+            config = folder / 'config.json'
+            cases = [
+                ('ssh', 'remote', 'recorder.py run --config config.json'),
+                ('python3', 'recorder.py', 'trigger', '--config', 'config.json'),
+                ('python3', 'recorder.py', 'run', '--config', 'other.json'),
+                ('python3', 'recorder.py', 'run', '--config', 'config.json'),
+            ]
+            for pid, args in enumerate(cases, start=100):
+                proc = proc_dir / str(pid)
+                proc.mkdir()
+                (proc / 'cmdline').write_bytes(b'\0'.join(a.encode() for a in args) + b'\0')
+                (proc / 'cwd').symlink_to(folder)
+                (proc / 'exe').symlink_to('/usr/bin/python3.11')
+                (proc / 'stat').write_text(f'{pid} (python3) S' + ' 0' * 18 + ' 1234')
+            self.assertEqual(webview.find_process(config, proc_dir=proc_dir), (103, 1234))
+            (proc_dir / '103' / 'stat').write_text('103 (python3) Z' + ' 0' * 18 + ' 1234')
+            self.assertIsNone(webview.find_process(config, proc_dir=proc_dir))
+
+    def test_stop_signals_only_the_matched_recorder_and_waits(self):
+        process = (123, 456)
+        with patch.object(webview.os, 'kill') as kill, patch.object(webview.time, 'sleep') as sleep:
+            webview.stop_process(iter([process, process, None]).__next__, process, webview.signal.SIGINT)
+            kill.assert_called_once_with(123, webview.signal.SIGINT)
+            sleep.assert_called_once()
+        with patch.object(webview.os, 'kill'), patch.object(webview, 'STOP_TIMEOUT', 0):
+            with self.assertRaises(TimeoutError):
+                webview.stop_process(lambda: process, process, webview.signal.SIGINT)
 
 
 @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg not installed')
@@ -54,14 +89,19 @@ class ServerTest(unittest.TestCase):
             'motion': {'roi_file': str(self.tmp / 'roi.json')},
             'web': {'port': 0, 'idle_stop_s': 1,
                     'input_args': ['-re', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=20']}}))
-        self.server, self.feed = webview.serve(webview.load_config(cfg_path))
+        self.cfg_path = cfg_path.resolve()
+        self.server, self.feed = webview.serve(webview.load_config(cfg_path), self.cfg_path)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.base = f'http://127.0.0.1:{self.server.server_address[1]}'
 
     def tearDown(self):
         self.server.shutdown()
+        self.server.server_close()
         if self.feed.proc:
-            self.feed.proc.terminate()
+            proc = self.feed.proc
+            proc.terminate()
+            proc.wait(timeout=5)
+            proc.stdout.close()
         shutil.rmtree(self.tmp)
 
     def get(self, path, headers=None):
@@ -92,6 +132,59 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(json.loads((self.tmp / 'roi.json').read_text())['points'], quad)  # unchanged
         self.assertIsNone(json.load(self.post('/api/roi', {'points': None}))['points'])
         self.assertIsNone(recorder.load_roi(m))
+
+    def test_summary_reports_disk_and_current_process(self):
+        with patch.object(webview, 'find_process', return_value=None):
+            summary = json.load(self.get('/api/summary'))
+        self.assertEqual(summary['recorder'], {'running': False, 'fresh': False, 'since': None, 'pid': None})
+        disk = summary['disk']
+        self.assertEqual(disk['clips'], 1)
+        self.assertEqual(disk['path'], str(self.clip.parent))
+        self.assertGreater(disk['total_bytes'], 0)
+        with patch.object(webview, 'find_process', return_value=(123, 10000)), \
+                patch.object(webview.Path, 'read_text', autospec=True,
+                             side_effect=lambda p: '200.00 0.00' if p == Path('/proc/uptime')
+                             else p.read_bytes().decode()), \
+                patch.object(webview.os, 'sysconf', return_value=100):
+            process = json.load(self.get('/api/summary'))['recorder']
+            (self.tmp / 'ring' / 'state.json').write_text('{"t": 1}')
+            stale = json.load(self.get('/api/summary'))['recorder']
+        self.assertTrue(process['running'])
+        self.assertTrue(process['fresh'])
+        self.assertEqual(process['pid'], 123)
+        self.assertAlmostEqual(process['since'], time.time() - 100, delta=2)
+        self.assertFalse(stale['fresh'])
+
+    def test_recorder_start_stop_and_conflict(self):
+        proc = (123, 456)
+        with patch.object(webview.Path, 'is_dir', return_value=True), \
+                patch.object(webview, 'find_process', side_effect=[None, proc, proc, None, proc]), \
+                patch.object(webview, 'open', create=True), \
+                patch.object(webview.subprocess, 'Popen') as launch, \
+                patch.object(webview, 'stop_process') as stop:
+            launch.return_value.wait.side_effect = [subprocess.TimeoutExpired('recorder.py', 0.25), 0]
+            for action, running, changed in [('start', True, True), ('start', True, False),
+                                               ('stop', False, True), ('stop', False, False)]:
+                response = self.post('/api/recorder', {'action': action})
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                result = json.load(response)
+                self.assertEqual((result['running'], result['changed']), (running, changed))
+                self.assertIsInstance(result['message'], str)
+            launch.assert_called_once()
+            self.assertTrue(launch.call_args.kwargs['start_new_session'])
+            self.assertEqual(launch.call_args.args[0][2:], ['run', '--config', str(self.cfg_path)])
+            stop.assert_called_once()
+            self.assertEqual(stop.call_args.args[1:], (proc, webview.signal.SIGINT))
+
+            stop.side_effect = TimeoutError('still running')
+            with self.assertRaises(urllib.error.HTTPError) as conflict:
+                self.post('/api/recorder', {'action': 'stop'})
+            self.assertEqual(conflict.exception.code, 409)
+            self.assertEqual(json.load(conflict.exception), {'error': 'still running'})
+        with self.assertRaises(urllib.error.HTTPError) as bad:
+            self.post('/api/recorder', {'action': 'restart'})
+        self.assertEqual(bad.exception.code, 400)
+        self.assertEqual(self.get('/').status, 200)
 
     def test_snapshot_and_scenes(self):
         jpg = self.get('/snapshot.jpg').read()

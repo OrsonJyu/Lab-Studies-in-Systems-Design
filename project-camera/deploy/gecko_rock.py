@@ -374,10 +374,12 @@ def wait_running(cfg, seconds=25):
 
 
 def restart_recorder(cfg, restart):
-    # run the scripts by path: their pgrep -f patterns must not match this SSH command line
     if restart:
-        rock(cfg, f'sh {REMOTE}/recorder/stop.sh', check=False, timeout=60)
-    out = rock_text(cfg, f'sh {REMOTE}/recorder/start.sh </dev/null', check=False).strip()
+        rock(cfg, f'sh {REMOTE}/recorder/stop.sh', timeout=60)
+        # An updated webview or config needs a reload during deployment.
+        rock(cfg, f'cd {REMOTE}/recorder && python3 webview.py --config config.json --stop-webview',
+             timeout=60)
+    out = rock_text(cfg, f'sh {REMOTE}/recorder/start.sh </dev/null').strip()
     say('  ' + (out or '已在运行'))
     s = wait_running(cfg)
     if not s:
@@ -405,7 +407,10 @@ def wanted_flow(cfg):
     nodes = json.loads(FLOW.read_text())
     for n in nodes:
         if n['id'] == TAB:
-            n['env'] = [{'name': 'CAMERA_BASE', 'value': cfg['base'], 'type': 'str'}]
+            setting = next(e for e in n['env'] if e['name'] == 'CAMERAS')
+            cameras = json.loads(setting['value'])
+            cameras[0]['base'] = cfg['base']
+            setting['value'] = json.dumps(cameras, separators=(',', ':'))
     return nodes
 
 
@@ -458,14 +463,18 @@ def flow_context(cfg):
     return out
 
 
+def database_counts(cfg):
+    context = flow_context(cfg)
+    synced = sum(bool(v) for v in (context.get('camera_camera01_synced') or {}).values())
+    return synced, context.get('camera_camera01_live_written') or 0
+
+
 def check_database(cfg, seconds=45):
     """MongoDB is only reachable on the ROCK itself; read what the flow confirmed it wrote."""
     events = len(json.loads(api(cfg, '/api/events', timeout=10)))
     end = time.time() + seconds
     while True:
-        c = flow_context(cfg)
-        synced = sum(1 for v in (c.get('camera_synced') or {}).values() if v)
-        live = c.get('camera_live_written') or 0
+        synced, live = database_counts(cfg)
         if (synced >= events and live > 0) or time.time() > end:
             break
         time.sleep(3)
@@ -521,32 +530,37 @@ def cmd_start(args):
 def cmd_status(args):
     cfg = load_config()
     s = status_json(cfg)
-    if not s or not s.get('recorder'):
+    try:
+        summary = json.loads(api(cfg, '/api/summary'))
+    except (OSError, ValueError):
+        summary = None
+    if not s or not summary:
         fail('录制网页没有响应（运行 start）。')
-    r = s['recorder']
-    fresh = s['board_time'] - r['t'] < 5
-    tr = r.get('tracker') or {}
-    labels = {'learning': '正在生成背景', 'searching': '未锁定（等它第一次移动）', 'moving': '移动中',
-              'still': '静止', 'lost': '丢失'}
-    say(f"{'✓' if fresh else '✗'} 录制程序{'运行中' if fresh else '没有更新状态'}；缓存 {r['ring_seconds']} 秒；"
-        f"切片 {'正常' if r['segmenter_alive'] else '停止'}；检测 {'正常' if r['detector_alive'] else '停止'}")
-    say(f"  守宫：{labels.get(tr.get('state'), tr.get('state', '—'))}"
-        + (f"，位置 ({tr['x']:.2f}, {tr['y']:.2f})" if tr.get('x') is not None else '')
-        + f"；正在录制：{'是' if r.get('open_event') else '否'}")
-    if ssh_alive(cfg):
-        df = rock_text(cfg, f'df -Pk {DISK} | tail -1; ls {RECORDINGS}/*.mp4 2>/dev/null | wc -l', check=False).split()
-        if len(df) >= 7:
-            say(f'  硬盘：剩余 {int(df[3]) / 2**20:.0f} GB，{df[-1]} 段录像')
-    c = flow_context(cfg)
-    say(f"  MongoDB：camera_events 已同步 {sum(1 for v in (c.get('camera_synced') or {}).values() if v)} 条；"
-        f"camera_live 本次 Node-RED 启动后 {c.get('camera_live_written') or 0} 条")
+    process, disk = summary['recorder'], summary['disk']
+    r = s.get('recorder')
+    if not process['running']:
+        say('录制程序已停止。实时画面仍可访问。')
+    elif not process['fresh'] or not r:
+        say(f"✗ 录制程序 PID {process['pid']} 没有更新状态")
+    else:
+        tr = r.get('tracker') or {}
+        labels = {'learning': '正在生成背景', 'searching': '未锁定（等它第一次移动）', 'moving': '移动中',
+                  'still': '静止', 'lost': '丢失'}
+        say(f"✓ 录制程序运行中；缓存 {r['ring_seconds']} 秒；"
+            f"切片 {'正常' if r['segmenter_alive'] else '停止'}；检测 {'正常' if r['detector_alive'] else '停止'}")
+        say(f"  守宫：{labels.get(tr.get('state'), tr.get('state', '—'))}"
+            + (f"，位置 ({tr['x']:.2f}, {tr['y']:.2f})" if tr.get('x') is not None else '')
+            + f"；正在录制：{'是' if r.get('open_event') else '否'}")
+    say(f"  硬盘：剩余 {disk['free_bytes'] / 2**30:.0f} GB，{disk['clips']} 段录像")
+    synced, live = database_counts(cfg)
+    say(f'  MongoDB：camera_events 已同步 {synced} 条；camera_live 本次 Node-RED 启动后 {live} 条')
 
 
 def cmd_stop(args):
     cfg = load_config()
     ensure_ssh(cfg)
-    say(rock_text(cfg, f'sh {REMOTE}/recorder/stop.sh', check=False, timeout=60).strip() or '已停止')
-    say('Node-RED 会显示摄像头离线并每 30 秒重试；录像和数据库记录都保留。')
+    rock(cfg, f'sh {REMOTE}/recorder/stop.sh', timeout=60)
+    say('已停止录制。网页和实时画面继续运行，录像和数据库记录都保留。')
 
 
 def main(argv=None):
