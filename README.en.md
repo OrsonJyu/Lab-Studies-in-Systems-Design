@@ -9,7 +9,7 @@ This repository preserves the course project, laboratory exercises, design proce
 
 | Audience / purpose | Entry point |
 | --- | --- |
-| Operate the shared ROCK | [Command reference](docs/commands/README.md) · [Incident triage](docs/commands/troubleshooting.md) · [Sensor onboarding](docs/guides/SENSOR_ONBOARDING.md) · [Current status](docs/STATUS.md) |
+| Operate the shared ROCK | [Daily commands](docs/commands/README.md) · [Debug commands](docs/commands/debug.md) · [Incident triage](docs/commands/troubleshooting.md) · [Sensor onboarding](docs/guides/SENSOR_ONBOARDING.md) · [Current status](docs/STATUS.md) |
 | Integrate thermal frames | [Firmware, WebSocket fields and live flow](project-thermal/README.md) · [December deployment and team handoff](project-thermal/AGENTS.md) |
 | Shared home/school wired setup | [Shared guide](docs/guides/SHARED_WIRED_NETWORK_GUIDE.md) and [read-only checker](project-camera/src/network/README.md) |
 | Resume the next work stage | [Field status](docs/STATUS.md) |

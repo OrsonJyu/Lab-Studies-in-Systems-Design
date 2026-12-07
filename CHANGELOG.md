@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- 2026-12-07 · 拆分[日常启停](docs/commands/README.md)和[Debug 指令](docs/commands/debug.md)，补充共享 Node-RED 部署时间线检查。
+
 - 2026-12-07 · 新增[现场指令](docs/commands/README.md)、失联排查和传感器接入指南。保留 12 月 4 日 [NTP V4 与历史热图开发版本](project-thermal/README.md)，更新部署与待验收状态。
 - 2026-12-03 · 新增[热成像模块](project-thermal/README.md)，附脱敏固件、11 月 Node-RED flow 与外置硬盘迁移记录。
 

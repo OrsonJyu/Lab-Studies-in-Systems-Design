@@ -1,0 +1,67 @@
+# ROCK 4C+ Debug 指令速查
+
+[日常启停与重启](README.md) · [完整排查及报告模板](troubleshooting.md)
+
+先查对应症状。下面只读，先保留报错和时间，再决定是否重启。日志仅供本地查看，分享前去除密码、完整连接串和个人信息。
+
+## 电脑连不上 ROCK
+
+在 Mac 或 Linux 执行，按提示输入当前 IP。Windows 用[现场排查第 1 节](troubleshooting.md)。
+
+```bash
+printf 'ROCK IPv4: '; read -r ROCK
+ping -c 3 "$ROCK"
+nc -vz -w 4 "$ROCK" 22
+nc -vz -w 4 "$ROCK" 1880
+curl --noproxy '*' -I --max-time 5 "http://$ROCK:1880/"
+```
+
+22 通、1880 不通时先 SSH 登录查 Node-RED。两者都不通时核对路由器租约、同一局域网、网线和供电。ping 超时不能单独证明掉线。
+
+**以下都在 ROCK 上执行。** 先用 `hostname -s` 核对 rock-4c-plus。
+
+## Node-RED 打不开、运行很慢或反复重启
+
+| 检查项 | 命令 |
+|---|---|
+| Docker 是否运行 | `systemctl is-active docker` |
+| 容器是否存在或已退出 | `sudo docker ps -a --filter name=sd5531-nodered` |
+| 退出码、内存耗尽标记、重启次数 | `sudo docker inspect -f 'state={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' sd5531-nodered` |
+| 端口与监听地址 | `sudo ss -lntp 'sport = :1880'` |
+| 本机编辑器响应 | `curl --max-time 5 -sS -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:1880/` |
+| 最近半小时日志 | `sudo docker logs --since 30m --timestamps --tail 120 sd5531-nodered 2>&1` |
+| 持续观察 CPU、内存，Ctrl+C 退出 | `sudo docker stats sd5531-nodered sd5531-mongo44` |
+| 查看系统内存、系统盘和 inode | `free -h && df -h / && df -i /` |
+| 检查 /data 卷 | `sudo docker inspect -f '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}' sd5531-nodered` |
+
+本机有响应、电脑打不开时，查 IP、监听地址和路由器隔离。报 No such container 时核对完整容器名。若出现空白编辑器，先核对原卷，不要部署覆盖。其他组最近 Deploy 过时，按[部署时间线检查](troubleshooting.md#deploy-check)对比日志、资源和首次异常时间。
+
+## 硬盘未识别或 MongoDB 连不上
+
+```bash
+lsusb
+lsblk -o NAME,SIZE,FSTYPE,UUID,MOUNTPOINTS
+findmnt --mountpoint /mnt/sd5531-data
+sudo journalctl -k -b --no-pager | grep -Ei 'disconnect|I/O error|EXT4-fs error|reset .*USB|read-only' | tail -25
+systemctl status sd5531-mongo44.service --no-pager
+sudo journalctl -u sd5531-mongo44.service -b -n 40 --no-pager
+```
+
+lsblk 没有外盘分区时查供电、线材与 Dock。有分区但 findmnt 无输出时查挂载。不要在空目录启动数据库。通过[挂载、绑定和原库检查](troubleshooting.md#mongo-check)后再执行数据库 ping。
+
+```bash
+sudo timeout 10 docker exec sd5531-mongo44 mongo --quiet --eval 'printjson(db.adminCommand({ping:1}))'
+```
+
+## 实时画面不动、历史热图空白
+
+| 先确认 | 命令或下一步 |
+|---|---|
+| ROCK 时钟是否同步 | `timedatectl status` |
+| 香港时间是否正确 | `TZ=Asia/Hong_Kong date -Is` |
+| 网络连接与路由 | `ip -br addr && ip route` |
+| mDNS 服务状态 | `systemctl is-active systemd-resolved avahi-daemon` |
+| ESP32 域名在主机和容器中能否解析 | [分别测试两端](reference.md#host) |
+| 热成像是否仍入库 | [间隔 10～15 秒查两次](reference.md#data)，核对同一设备帧号与 768 个像素 |
+| 有数据但历史没有图 | [检查设备 ID、时区、查询数组与绘图](../../project-thermal/flows/history/README.md) |
+| 摄像头黑屏 | 电脑分别访问 `http://实际IP:8080/` 和 `http://实际IP:1880/dashboard/camera`，再查[录像服务状态](reference.md#clients) |

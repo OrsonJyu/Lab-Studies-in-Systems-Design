@@ -11,7 +11,7 @@
 
 | 你想做什么 | 阅读入口 |
 | --- | --- |
-| 现场查指令、恢复联调 | **[常用指令手册](docs/commands/README.md)** · [Node-RED 失联排查](docs/commands/troubleshooting.md) · [各组传感器接入](docs/guides/SENSOR_ONBOARDING.md) |
+| 现场查指令、恢复联调 | **[日常启停与重启](docs/commands/README.md)** · **[Debug 指令](docs/commands/debug.md)** · [Node-RED 失联排查](docs/commands/troubleshooting.md) · [各组传感器接入](docs/guides/SENSOR_ONBOARDING.md) |
 | 接入热成像模块 | [固件、WebSocket 字段与 Dashboard](project-thermal/README.md) · [12 月部署与跨组交接](project-thermal/AGENTS.md) |
 | 家里/学校用同一配置，避免开机失联 | [共用有线指南](docs/guides/SHARED_WIRED_NETWORK_GUIDE.md) → [只读检查器](project-camera/src/network/README.md) |
 | 接续下一阶段工作 | [现场状态](docs/STATUS.md) |

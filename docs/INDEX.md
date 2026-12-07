@@ -4,7 +4,7 @@
 
 | 文档 | 内容 / Purpose |
 | --- | --- |
-| [现场指令](commands/README.md) · [失联排查](commands/troubleshooting.md) | 连接、挂载、数据库、摄像头、固件、备份与停机 |
+| [日常指令](commands/README.md) · [Debug 指令](commands/debug.md) · [失联排查](commands/troubleshooting.md) | 连接、挂载、数据库、摄像头、固件、备份与停机 |
 | [热成像模块](../project-thermal/README.md) · [历史页](../project-thermal/flows/history/README.md) | V2 与 NTP V4、写库、历史查询与回放测试 |
 | [各组传感器接入](guides/SENSOR_ONBOARDING.md) | WebSocket 两种方向、独立页面与查库验收 |
 | [共用有线指南](guides/SHARED_WIRED_NETWORK_GUIDE.md) | home/school 同一配置、旧配置去向、开机验收和恢复边界 |
