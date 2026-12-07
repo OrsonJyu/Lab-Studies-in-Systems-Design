@@ -4,7 +4,9 @@
 
 | 文档 | 内容 / Purpose |
 | --- | --- |
-| [热成像模块](../project-thermal/README.md) | ESP32-C3 源码、真实 WebSocket 字段、Node-RED beta 与 12 月 3 日部署交接 |
+| [现场指令](commands/README.md) · [失联排查](commands/troubleshooting.md) | 连接、挂载、数据库、摄像头、固件、备份与停机 |
+| [热成像模块](../project-thermal/README.md) · [历史页](../project-thermal/flows/history/README.md) | V2 与 NTP V4、写库、历史查询与回放测试 |
+| [各组传感器接入](guides/SENSOR_ONBOARDING.md) | WebSocket 两种方向、独立页面与查库验收 |
 | [共用有线指南](guides/SHARED_WIRED_NETWORK_GUIDE.md) | home/school 同一配置、旧配置去向、开机验收和恢复边界 |
 | [接续上下文](handoffs/2026-11-05-shared-wired-baseline.md) | 当前完成项、私有参数入口、下一阶段实验和发布状态 |
 | [网络检查器](../project-camera/src/network/README.md) | 加载一份私有 JSON 的只读地址/路由/身份/自动连接检查 |
@@ -18,6 +20,7 @@
 | [测试环境](../project-camera/environments/README.md) | 共用网络策略；home 恢复及 school 后续短录，地点证据不混用 |
 | [home 硬件与实验复现指南](guides/HOME_HARDWARE_AND_EXPERIMENT_GUIDE.md) | 接线、参数、ONVIF、录像、解码、Mac 预览及 agent 验收步骤 |
 | [Node-RED / MongoDB 接入方案](guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md) | 建议方案（未实现）：实时画面上 dashboard、事件与轨迹入库、硬盘录像如何被读取 |
+| [前端设计规范](guides/FRONTEND_DESIGN_GUIDE.md) | 各组 Dashboard 页面统一的 Apple 风格规范：颜色、字号、组件、交互、无障碍、Node-RED Dashboard 技术约束和提交前检查清单 |
 | [school 网络与预览指南](guides/SCHOOL_NETWORK_AND_PREVIEW_GUIDE.md) | 有线拓扑、静态配置恢复、ROCK AP、Mac 直接 IINA 预览及证据边界 |
 | [HISTORY](HISTORY.md) | 从早期探索到当前方向的可检索时间线 |
 | [SYNC_REPORT](SYNC_REPORT.md) | 归档来源、同步状态、缺失材料与旧链接 |

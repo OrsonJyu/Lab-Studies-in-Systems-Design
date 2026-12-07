@@ -2,6 +2,14 @@
 
 Read the [wire contract and source inventory](README.md) first. The thermal module and camera recorder share project goals but have separate deployment evidence. The [camera integration proposal](../docs/guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md) describes work on the camera side.
 
+## December 7 handoff
+
+Start with [current status](../docs/STATUS.md). The December 6–7 report concerns Node-RED access. Host failure, interrupted writes and recovery are all unconfirmed. Keep the camera and thermal checks separate. See the [field commands](../docs/commands/README.md).
+
+The December 3 operator query returned 61 frames with 768 values per frame. A December 4 report described a blank history view. The [development snippets](flows/history/README.md) document intended behavior and offline tests. The full deployed flow and UI acceptance remain outstanding. Keep V2 and V4 pin assignments distinct.
+
+The instructor expects team-owned interfaces. Team02 uses Dashboard 2.0 and offers a separate Page per participating group on the shared instance. Team 7 can reuse the thermal UI. Teams 3 and 4 need their own solutions. See [onboarding](../docs/guides/SENSOR_ONBOARDING.md). The December 4 camera deployment is recorded in [STATUS](../docs/STATUS.md) and PRs 14–15.
+
 ## Deployment evidence on 3 December 2026
 
 | Component | Evidence and status |
@@ -16,7 +24,7 @@ Read the [wire contract and source inventory](README.md) first. The thermal modu
 
 ## Cross-team integration
 
-1. Agree privately with the central team on a device ID, sensor type, units, send interval, timestamp meaning, destination database and WebSocket route. The thermal route accepts the contract in the README. A separate environment route such as `/environment` still needs a central listener and agreement on its payload. Per-group databases are a design direction.
+1. Agree privately with the central team on a device ID, sensor type, units, send interval, timestamp meaning, destination database and WebSocket route. The thermal route accepts the contract in the README. A separate environment route such as `/environment` still needs a central listener and agreement on its payload. Use an assigned collection in the shared sd5531 database.
 2. A group with its own Node-RED can start on its own machine. Create a WebSocket In node listening on `/team-test` and wire it through JSON to Debug. Connect Inject → JSON → WebSocket Out as a client of `ws://localhost:1880/team-test`. Set Inject to a synthetic JSON object and configure the sending JSON node to serialize it to a string. Select payload-only mode. Verify the parsed device ID and value in Debug.
 3. Once the central listener is ready, change the client destination to the assigned endpoint on the team router. Direct ESP32 clients can use the same agreed contract. Validate the first test message at both ends and in the assigned database. Keep database access on the ROCK. The thermal sketch's configured host is the working fallback; mDNS still needs testing from the ESP32 on this LAN.
 4. For a two-device thermal trial, give each sender a different ID. Compare received and stored counts **per device** over the same interval. Check for shared-throttle starvation and verify that the display identifies the device shown. Confirm reception again after disconnecting and reconnecting a sender.

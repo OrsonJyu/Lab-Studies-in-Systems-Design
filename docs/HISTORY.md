@@ -15,6 +15,9 @@
 | 2026-10-30 · 后续学校搭建 | 校园 802.1X 来源共享被拒；临时有线 SSH、电脑/iPhone 热点、NetworkManager 静态 profile 和 ROCK AP 练习；取得额外网线后改为 Mac 直接有线 IINA 预览，用户确认成功（D013） | 独立 [school 实验](../project-camera/experiments/2026-10-30-school-network-preview/README.md)；末次板卡管理待恢复，无学校新录像、长期或自动恢复验收，不改写 home 原实验 |
 | 2026-10-30 · 更晚的 17:40 实验（11-05 补录） | 恢复学校板卡有线管理并在系统卡保存 60 秒真实录像，完整解码与复制哈希通过 | [后续独立记录](../project-camera/experiments/2026-10-30-school-camera-recording/README.md)；不改写前一阶段“尚未录制”的历史 |
 | 2026-11-05 | home SD 网络恢复；发现有线不自启和 ext4 待恢复日志；标准恢复与单行修复后冷启动 SSH 通过。用户统一 home/school 有线，改名 lab-wired、无线备用手动，正常重启与短解码通过 | [D014](DECISIONS.md) · [实验](../project-camera/experiments/2026-11-05-home-wired-recovery/README.md) · [接续](handoffs/2026-11-05-shared-wired-baseline.md)；新学校现场和长期仍待验收 |
+| 2026-12-03 | 单设备热图与外盘 MongoDB 写入已有记录 | [部署交接](../project-thermal/AGENTS.md) |
+| 2026-12-04 | 团队路由器与共享 ROCK 部署，录像写入外盘。历史热图无图，保留 NTP 与播放器草稿 | [部署状态](STATUS.md) · [开发快照](../project-thermal/flows/history/README.md) |
+| 2026-12-06 至 07 | 同学报告无法访问 Node-RED，原因与恢复待现场核对 | [排查流程](commands/troubleshooting.md) |
 
 ## 可检索讨论档案
 

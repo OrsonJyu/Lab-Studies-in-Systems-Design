@@ -1,7 +1,7 @@
 # SD5531 · Lab Studies in Systems Design
 
 **Leopard gecko observation and recording · PolyU · Project 2 / Video Recording Module**  
-[中文](README.md) · Version **v1.5.0** · Updated **5 November 2026, Hong Kong**
+[中文](README.md) · Version **v1.5.0** · Updated **7 December 2026, Hong Kong**
 
 This repository preserves the course project, laboratory exercises, design process, discussions, deliverables and supporting evidence. The project aims to provide video and thermal-array records that students, teachers and carers can replay and compare. Proposed analysis remains subject to validation.
 
@@ -9,9 +9,10 @@ This repository preserves the course project, laboratory exercises, design proce
 
 | Audience / purpose | Entry point |
 | --- | --- |
-| Integrate thermal frames | [Firmware, WebSocket fields and live flow](project-thermal/README.md) · [December 3 deployment and team handoff](project-thermal/AGENTS.md) |
+| Operate the shared ROCK | [Command reference](docs/commands/README.md) · [Incident triage](docs/commands/troubleshooting.md) · [Sensor onboarding](docs/guides/SENSOR_ONBOARDING.md) · [Current status](docs/STATUS.md) |
+| Integrate thermal frames | [Firmware, WebSocket fields and live flow](project-thermal/README.md) · [December deployment and team handoff](project-thermal/AGENTS.md) |
 | Shared home/school wired setup | [Shared guide](docs/guides/SHARED_WIRED_NETWORK_GUIDE.md) and [read-only checker](project-camera/src/network/README.md) |
-| Resume the next work stage | [Current handoff](docs/handoffs/2026-11-05-shared-wired-baseline.md) |
+| Resume the next work stage | [Field status](docs/STATUS.md) |
 | New visitor | [Document index](docs/INDEX.md) and [current status](docs/STATUS.md) |
 | Project collaborator | [Scope](docs/SCOPE.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) |
 | Deliverables and presentation | [Camera project](project-camera/README.md) |
@@ -26,12 +27,10 @@ This repository preserves the course project, laboratory exercises, design proce
 
 ## Current baseline
 
-- ROCK 4C+ and local SATA HDD remain the intended hardware; home/school short tests used system microSD, and SATA remains unverified.
-- Both sites now adopt one isolated wired network. Mac Wi-Fi supplies Internet independently; lab-wired retains the existing connection UUID/address and starts automatically. Optional board wireless profiles remain manual.
-- Home SD recovery, cold start, a later normal reboot, trusted SSH, read-only health checks and three-second video decoding passed. The renamed shared baseline still requires school-site retesting; no blanket Wi-Fi compatibility claim is made.
-- A later 30 October school test saved a 60-second board recording and passed full decoding. This update adds its JSON evidence; the video remains local. Earlier school preview records retain their original stage limits.
-- [recorder 0.3](project-camera/src/recorder/README.md) keeps a rolling RAM buffer on the ROCK, saves a clip with pre-event footage when substream frame differencing detects motion, and ends it after n seconds without motion. A LAN page shows live view, status and a timeline with one timestamped marker per saved clip. In home hand tests the clips kept 3.7–4.65 s before the hand appeared, detection took about 0.5 s and capture-to-board latency was about 0.23 s. p=4 and n=5 are still test values.
-- Next: calibrate detection on the real enclosure and gecko, autostart, stream-loss recovery and endurance, buffer replay and login on the page. The ROCK clock was set from the Mac and the camera clock from the ROCK (on-screen time now matches); clock persistence after power loss, SATA and long runs remain open.
+- Users reported Node-RED access failures starting December 6. Cause, data continuity and recovery need on-site verification.
+- The shared ROCK 4C+ uses the team router. Node-RED runs on port 1880. Local MongoDB 4.4.18 and video recordings use the external disk. The isolated switch and Mac transfer guides cover earlier camera experiments.
+- Single-device live thermal display and writes were observed. The [V4 sketch and history components](project-thermal/README.md) await field tests, including the reported blank history display and multi-device sampling.
+- The December 4 deployment recorded a gecko-triggered clip and synchronized event records. See [status](docs/STATUS.md) for the camera PRs. Reboot recovery, disk loss and endurance remain open.
 - Video, thermal arrays, localization/identity exploration, behaviour timelines and cross-team alignment remain the complete scope. Classroom and course-submission evidence remain separate.
 
 ## Structure and reproducibility
