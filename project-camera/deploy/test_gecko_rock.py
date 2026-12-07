@@ -175,6 +175,17 @@ class CameraConsoleTests(unittest.TestCase):
         ])
         self.assertEqual(set(stored), {'~/sd5531/recorder/config-camera02.json.applied'})
 
+    def test_camera_clock_sets_a_slow_camera_with_its_own_source(self):
+        cam = gecko_rock.camera_list(SITE)[1]
+        replies = iter(['{"camera_minus_board_s": -2174266.1}', '{"camera_minus_board_s": 0.2}'])
+        with patch.object(gecko_rock, 'rock_text', side_effect=lambda *a, **k: next(replies)) as remote, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            gecko_rock.camera_clock({'onvif_port': 8899}, cam)
+        self.assertEqual([call.args[1].split()[-2:] for call in remote.call_args_list],
+                         [['check', '~/sd5531/private/camera02_source.json'],
+                          ['set', '~/sd5531/private/camera02_source.json']])
+        self.assertIn('已按 ROCK 校准', out.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main()

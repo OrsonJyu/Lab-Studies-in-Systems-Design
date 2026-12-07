@@ -280,15 +280,15 @@ def camera_clock(cfg, cam):
             return json.loads(out.splitlines()[-1])['camera_minus_board_s']
         except (ValueError, IndexError, KeyError):
             return None
-    cam = offset('check')
-    if cam is None:
+    before = offset('check')
+    if before is None:
         say('  ! 读不到摄像头时间（不影响录制，只影响画面上的时间）')
-    elif abs(cam) > 1:
+    elif abs(before) > 1:
         after = offset('set')
-        say(f'  ✓ 摄像头画面时间已按 ROCK 校准（原差 {cam:+.0f} 秒）' if after is not None and abs(after) <= 1
+        say(f'  ✓ 摄像头画面时间已按 ROCK 校准（原差 {before:+.0f} 秒）' if after is not None and abs(after) <= 1
             else f'  ! 摄像头时间校准未成功（读回 {after}）')
     else:
-        say(f'  ✓ 摄像头画面时间正常（差 {cam:+.1f} 秒）')
+        say(f'  ✓ 摄像头画面时间正常（差 {before:+.1f} 秒）')
 
 
 # ---------------------------------------------------------------- recorder on the ROCK
