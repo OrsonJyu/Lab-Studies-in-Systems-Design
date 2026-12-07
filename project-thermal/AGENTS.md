@@ -4,7 +4,7 @@ Read the [wire contract and source inventory](README.md) first. The thermal modu
 
 ## December 7 handoff
 
-Start with [current status](../docs/STATUS.md). The December 6–7 report concerns Node-RED access. Host failure, interrupted writes and recovery are all unconfirmed. Keep the camera and thermal checks separate. See the [field commands](../docs/commands/README.md).
+Start with [current status](../docs/STATUS.md) and the [December 7 evening handoff](../docs/handoffs/2026-12-07-rock-debug.md). Host access returned after a power supply change. Host NTP and RTC were checked. Verify Node-RED, camera, thermal writes and ESP32 timestamps independently. The root cause remains open.
 
 The December 3 operator query returned 61 frames with 768 values per frame. A December 4 report described a blank history view. The [development snippets](flows/history/README.md) document intended behavior and offline tests. The full deployed flow and UI acceptance remain outstanding. Keep V2 and V4 pin assignments distinct.
 

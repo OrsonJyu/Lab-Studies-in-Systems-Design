@@ -27,7 +27,7 @@ This repository preserves the course project, laboratory exercises, design proce
 
 ## Current baseline
 
-- Users reported Node-RED access failures starting December 6. Cause, data continuity and recovery need on-site verification.
+- On December 7 the operator regained access to the ROCK after replacing the power supply. The one-minute sysstat timer and host clock were checked. The cause and end-to-end recovery remain open. [Evening handoff](docs/handoffs/2026-12-07-rock-debug.md)
 - The shared ROCK 4C+ uses the team router. Node-RED runs on port 1880. Local MongoDB 4.4.18 and video recordings use the external disk. The isolated switch and Mac transfer guides cover earlier camera experiments.
 - Single-device live thermal display and writes were observed. The [V4 sketch and history components](project-thermal/README.md) await field tests, including the reported blank history display and multi-device sampling.
 - The December 4 deployment recorded a gecko-triggered clip and synchronized event records. See [status](docs/STATUS.md) for the camera PRs. Reboot recovery, disk loss and endurance remain open.

@@ -12,7 +12,9 @@
 ssh radxa@rock-4c-plus.local
 ```
 
-域名无法解析时，从路由器查当天 IP，把 `ssh radxa@实际IP` 中的“实际IP”换成查到的地址。登录后运行 `hostname -s`，应显示 `rock-4c-plus`。以下操作都在 ROCK 终端执行。
+域名无法解析时，从路由器查当天 IP，把 `ssh radxa@实际IP` 中的“实际IP”换成查到的地址。在校外时，先确认电脑和 ROCK 已加入获授权的 Tailscale 网络。在电脑的 Tailscale 设备列表核对 ROCK，使用 `ssh radxa@实际Tailscale地址`。不要套用其他设备的示例 IP。具体步骤见[远程连接排查](debug.md#remote)。
+
+登录后运行 `hostname -s`，应显示 `rock-4c-plus`。以下操作都在 ROCK 终端执行。
 
 ## 2　Node-RED
 
@@ -55,7 +57,22 @@ ssh radxa@rock-4c-plus.local
 
 MongoDB 由 systemd 管理。停库前暂停写入。启动或重启前核对[外盘与原库](troubleshooting.md#mongo-check)，挂载缺失、硬盘异响或 I/O 报错时先停下。不要直接启动旧容器。
 
-## 5　开机后快速检查
+## 5　监控与校时
+
+| 我要做什么 | 在 ROCK 执行 |
+|---|---|
+| 查看下次采样 | `systemctl list-timers --all 'sysstat*'` |
+| 看今天最近几次 CPU 采样 | `LC_ALL=C sar -u | tail -12` |
+| 看今天最近几次内存采样 | `LC_ALL=C sar -r | tail -12` |
+| 确认时区和同步状态 | `timedatectl status` |
+| 看实际时间源、偏差和延迟 | `timedatectl timesync-status` |
+| 读硬件时钟 | `sudo hwclock --show` |
+| 确认 Tailscale 设置为开机启动 | `systemctl is-enabled tailscaled` |
+| 确认 Tailscale 当前运行 | `systemctl is-active tailscaled` |
+
+查上一次掉线前的资源用量，见 [sysstat 回查](debug.md#sar)。刚设置定时器时先等两个采样周期，再看是否有连续记录。
+
+## 6　开机后快速检查
 
 以下整段可以一次执行，只读。预期能看到外盘 ext4 挂载、两个 active、两个运行中的容器，以及本机 1880 的 HTTP 响应。
 

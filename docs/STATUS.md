@@ -1,6 +1,6 @@
 # 当前状态 / Current status
 
-**2026-12-07 香港 · 现场待核查**　12 月 6 日起有同学无法访问 Node-RED。尚未确认影响范围、根因、停写时段或恢复时间。先用[排查单](commands/troubleshooting.md)分别核对编辑器、Dashboard、实时数据和数据库，再用[指令手册](commands/README.md)复测。下列部署记录不能证明服务此刻在线。
+**2026-12-07 晚 · ROCK 已恢复操作，业务待复测。** 现场人员更换电源后可继续操作主机，随后核对了每分钟 sysstat 调度和香港时间同步。失联根因、停写范围及 Node-RED、录像和热成像的连续性仍待确认。详见[时间线与复测清单](handoffs/2026-12-07-rock-debug.md)和[历史资源查询](commands/debug.md#sar)。
 
 当前联调用团队路由器。11 月摄像头实验使用独立交换机。[D014](DECISIONS.md)明确 home/school 共用有线配置；场地标签仍分别记录结果。完整接续见[上下文](handoffs/2026-11-05-shared-wired-baseline.md)。
 
@@ -18,7 +18,7 @@
 | school 后续短录 | 10-30 较早网络/预览后恢复板卡管理，17:40 起完成 60.001 秒、1200 帧、完整解码及复制哈希核对；JSON 已补录，原片本地保留 | [school 录像](../project-camera/experiments/2026-10-30-school-camera-recording/README.md) |
 | school 新基线 | 2026-11-05 学校现场只读检查 9 项通过，录制程序连续运行约 2.5 小时保存 86 个完整事件；板卡当天两次在轻负载下突然停止（约 12:15、18:30），都在重插电后恢复，日志末尾有未写入的全零数据，疑似供电问题、未证实（[记录](../project-camera/experiments/2026-11-05-school-recorder-first-run/README.md)）；旧热点/802.1X 观察不作为全部校园隔离证明 | [school](../project-camera/environments/school/README.md) |
 | 码流与接口 | 主/子码流 2560×1440 / 800×448、20 fps，关键帧间隔实测 2 秒；ONVIF 公告运动事件（PullPoint），没有录像/回放服务；子码流解码约占 6 核 3.6% | [只读探测](../project-camera/experiments/2026-11-05-home-stream-probe/README.md) |
-| 时间与录制服务 | ROCK 已于 2026-11-05 按 Mac 时间校准（偏差约 10 毫秒，重启后保持未验证）；摄像头时间已于同日按 ROCK 设置为手动时间（原慢约 28 天，修改后差 0.3 秒，[记录](../project-camera/experiments/2026-11-05-home-camera-clock-set/README.md)），断电后**不能保持**（学校现场断电后回到 NTP、慢约 8 小时），漂移未测；包时间戳/DTS、事件边界仍待核；通用持久录制服务未实现 | [当前工作流](workstreams/active/ws-preroll-recording.md) |
+| 时间与录制服务 | ROCK 已通过 stdtime.gov.hk 同步，使用香港时区，RTC 按 UTC 写入并读回。断电保持、相机与 ESP32 时间对齐和录像自启仍待验证 | [当晚记录](handoffs/2026-12-07-rock-debug.md) · [相机校时历史](../project-camera/experiments/2026-11-05-home-camera-clock-set/README.md) |
 | 延迟 | 拍摄到 ROCK 约 0.23 秒（中位）；触发后才录会丢开头约 0.4 秒以上，需滚动缓存；预览显示与检测延迟未测 | [延迟实验](../project-camera/experiments/2026-11-05-home-latency/README.md) |
 | 事件录制 | recorder 0.2：内存盘 2 秒分段缓存 + 子码流帧差运动检测（也可手动触发）；home 手挥动四个事件均自动录制，手出现前保留 3.7–4.65 秒，检测延迟约 0.5–0.65 秒；守宫场景阈值、断流恢复、长期运行未做 | [手挥动](../project-camera/experiments/2026-11-05-home-motion-hand-test/README.md) · [手动](../project-camera/experiments/2026-11-05-home-recorder-manual-trigger/README.md) · [代码](../project-camera/src/recorder/README.md) |
 | 网页 | recorder 0.3 的局域网页面：实时画面、录制状态、带时间戳标记的时间轴和片段回放；无登录，只绑定隔离实验网；2026-11-05 用户在自己浏览器中确认可用（同期 6 个运动事件均保存成功，无断流或进程退出记录） | [说明](../project-camera/src/recorder/README.md) |

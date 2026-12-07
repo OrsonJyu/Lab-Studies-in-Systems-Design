@@ -30,7 +30,7 @@
 
 ## 当前基线
 
-- **12 月 7 日联调状态**　同学报告从 12 月 6 日起无法访问 Node-RED。故障范围和恢复情况待现场确认，先按[排查单](docs/commands/troubleshooting.md)检查。
+- **12 月 7 日晚**　换电源后 ROCK 恢复操作，已配置每分钟 sysstat 采集并核对 NTP 与 RTC。失联原因和各服务持续运行情况待验证。[当晚记录](docs/handoffs/2026-12-07-rock-debug.md) · [回查资源](docs/commands/debug.md#sar)
 - **部署**　团队路由器连接 ROCK 4C+。Node-RED 使用 1880 端口，MongoDB 4.4.18 使用本机 27017。外盘保存数据库和录像，Node-RED 数据卷留在系统盘。11 月的独立交换机与 Mac 转存流程仅供复现实验。
 - **热成像**　单设备 WebSocket 实时显示与写库已有记录。[NTP V4 与历史页](project-thermal/README.md)仍待上板验收。先核对引脚，复测历史页无图，再验证多设备采样。
 - **录像**　12 月 4 日已记录守宫移动触发录像和事件同步。脚本与 flow 见[部署记录](docs/STATUS.md)。重启自恢复、硬盘掉线保护和长期运行仍需测试。

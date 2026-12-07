@@ -96,7 +96,7 @@
       "database": "sd5531",
       "device_discovery": "mDNS (not yet tested on ESP32)",
       "camera_flow_status": "deployed_2026_12_04_availability_unverified",
-      "open": "Recheck LAN access, storage, clock sync, history rendering, ESP32 mDNS and per-device throughput.",
+      "open": "Recheck LAN and remote access, storage, post-boot timekeeping, history rendering, ESP32 mDNS and per-device throughput.",
       "node_red_container": "sd5531-nodered",
       "network_mode": "host",
       "mongo_service": "sd5531-mongo44.service",
@@ -107,9 +107,26 @@
         "history": "blank page reported 2026-12-04, fix unverified",
         "ntp_v4": "compiled only"
       },
+      "monitoring_2026_12_07": {
+        "collector": "sysstat-collect.timer",
+        "schedule_seconds": 60,
+        "timer_override_observed": true,
+        "continuous_samples_verified": false,
+        "tailscaled_observed_running": true,
+        "tailscaled_after_reboot_verified": false
+      },
+      "host_time_2026_12_07": {
+        "timezone": "Asia/Hong_Kong",
+        "source": "stdtime.gov.hk",
+        "synchronized": true,
+        "rtc_written_utc_and_read_back": true,
+        "power_loss_retention_verified": false
+      },
       "incident": {
         "reported_since": "2026-12-06",
         "symptom": "Node-RED unreachable for some users",
+        "host_access": "Operator reported access restored after power supply replacement on 2026-12-07",
+        "recovery_scope": "End-to-end Node-RED, camera and thermal service continuity",
         "root_cause": null,
         "recovery_verified": false
       }
@@ -265,6 +282,8 @@
     "network_checker": "project-camera/src/network/README.md",
     "latest_handoff": "docs/handoffs/2026-11-05-shared-wired-baseline.md",
     "thermal_handoff_2026_12_03": "project-thermal/AGENTS.md",
+    "rock_debug_2026_12_07": "docs/handoffs/2026-12-07-rock-debug.md",
+    "debug_commands": "docs/commands/debug.md",
     "commands": "docs/commands/README.md",
     "troubleshooting": "docs/commands/troubleshooting.md",
     "sensor_onboarding": "docs/guides/SENSOR_ONBOARDING.md"
