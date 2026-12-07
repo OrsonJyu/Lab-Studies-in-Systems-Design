@@ -58,7 +58,23 @@ ROCK 上 `~/sd5531/recorder/` 放着 [start.sh](start.sh) 和 [stop.sh](stop.sh)
 ```sh
 ~/sd5531/recorder/start.sh   # 启动录制和网页；已经在运行就不重复启动
 ~/sd5531/recorder/stop.sh    # 停止录制，正在录的事件以 partial 保存，网页继续服务
+~/sd5531/recorder/start.sh config-camera02.json
+~/sd5531/recorder/stop.sh config-camera02.json
 ```
+
+省略参数时用脚本所在目录的 `config.json`。传入配置文件名或绝对路径时，按该配置识别录制和网页进程。两路部署后各自使用以下位置：
+
+| 项目 | `camera01` | `camera02` |
+| --- | --- | --- |
+| 配置文件（`~/sd5531/recorder/` 下） | `config.json` | `config-camera02.json` |
+| 录制和事件日志目录 | `/mnt/sd5531-data/camera/recordings` | `/mnt/sd5531-data/camera/camera02/recordings` |
+| 滚动缓存与 `state.json` | `/dev/shm/sd5531-ring/` | `/dev/shm/sd5531-ring-camera02/` |
+| 检测区域 | `~/sd5531/roi.json` | `~/sd5531/roi-camera02.json` |
+| 私有码流（`~/sd5531/private/` 下） | `camera_source.json`、`camera_substream.json` | `camera02_source.json`、`camera02_substream.json` |
+| 网页端口 | 8080 | 8081 |
+| 进程日志 | `/tmp/recorder.out`、`/tmp/webview.out` | `/tmp/recorder-config-camera02.out`、`/tmp/webview-config-camera02.out` |
+
+检测区域文件在该相机的网页上画好并保存后生成。手动对第二台校时可运行 `python3 cam_time.py 8899 set ~/sd5531/private/camera02_source.json`，省略最后一个参数则沿用第一台的私有文件。
 
 用户在 Mac 上用的是 `SD5531-Demo/` 里的双击脚本（[code/demo-installer](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/tree/code/demo-installer/project-camera/demo) 分支 `demo.py` 的本机副本，读取本机私有网络配置，放在文件库 `library/localdata/Video_SD5531/`，不在仓库里，见 [LIBRARY](../../../docs/LIBRARY.md)）。早先 `live-preview/` 下的脚本已停用并删除。
 
@@ -135,4 +151,4 @@ python3 -m unittest -v test_recorder test_webview
 - 拼接在主循环里同步执行，长事件拼接期间新信号会稍晚处理（信号自带时间，不影响事件边界）。
 - 运动检测阈值只针对手挥动标定；光线变化、夜视切换未测。
 - 网页不能往回拖看缓存中尚未成为事件的画面，只能看已保存的片段。
-- 没有做开机自启或 SATA 输出；ROCK 重启后需重新运行 `start.sh`（或双击“开始录制”）。
+- 没有做开机自启。共享 ROCK 重启后，在部署电脑上重新运行 `gecko_rock.py start`，检查硬盘挂载后再启动各路录制。

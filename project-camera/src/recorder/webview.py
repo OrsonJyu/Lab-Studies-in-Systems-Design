@@ -23,6 +23,7 @@ area are unauthenticated: bind it only to the isolated lab network or localhost.
 """
 import argparse, json, re, socketserver, subprocess, sys, threading, time
 import fcntl, math, os, shutil, signal
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -91,16 +92,36 @@ def stop_process(find, proc, sig):
         time.sleep(min(0.1, remaining))
 
 
-def control_recorder(config_path, action):
-    # Serialize requests from the web service and the shell scripts.
-    lock_path = (config_path or RECORDER).with_suffix('.recorder.lock')
+@contextmanager
+def control_lock(config_path, service):
+    lock_path = (config_path or RECORDER).with_suffix(f'.{service}.lock')
     with lock_path.open('a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise RuntimeError('recorder transition in progress')
+            raise RuntimeError(f'{service} transition in progress')
         if not Path('/proc').is_dir():
-            raise RuntimeError('recorder control requires Linux /proc')
+            raise RuntimeError(f'{service} control requires Linux /proc')
+        yield
+
+
+def launch_service(command, service, config_path):
+    suffix = '' if config_path is None or config_path.name == 'config.json' else f'-{config_path.stem}'
+    log_path = f'/tmp/{service}{suffix}.out'
+    with open(log_path, 'a') as log:
+        child = subprocess.Popen(command, start_new_session=True,
+                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+    try:
+        child.wait(timeout=0.25 if service == 'recorder' else 1)
+    except subprocess.TimeoutExpired:
+        threading.Thread(target=child.wait, daemon=True).start()
+    else:
+        raise RuntimeError(f'{service} failed to start (see {log_path})')
+
+
+def control_recorder(config_path, action):
+    # Serialize requests from the web service and the shell scripts.
+    with control_lock(config_path, 'recorder'):
         proc = find_process(config_path)
         if action == 'start':
             if proc:
@@ -108,20 +129,33 @@ def control_recorder(config_path, action):
             command = [sys.executable, str(RECORDER), 'run']
             if config_path is not None:
                 command += ['--config', str(config_path)]
-            with open('/tmp/recorder.out', 'a') as log:
-                child = subprocess.Popen(command, start_new_session=True,
-                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-            try:
-                child.wait(timeout=0.25)
-            except subprocess.TimeoutExpired:
-                threading.Thread(target=child.wait, daemon=True).start()
-            else:
-                raise RuntimeError('recorder failed to start (see /tmp/recorder.out)')
+            launch_service(command, 'recorder', config_path)
             return {'running': True, 'changed': True, 'message': 'recorder started'}
         if proc:
             stop_process(lambda: find_process(config_path), proc, signal.SIGINT)
         return {'running': False, 'changed': proc is not None,
                 'message': 'recorder stopped' if proc else 'recorder already stopped'}
+
+
+def control_webview(config_path, start):
+    script = Path(__file__).resolve()
+
+    def find_webview():
+        return find_process(config_path, script=script, subcommand=())
+
+    with control_lock(config_path, 'webview'):
+        proc = find_webview()
+        if not start:
+            if proc:
+                stop_process(find_webview, proc, signal.SIGTERM)
+            return None
+        if proc:
+            return 'web page already running'
+        command = [sys.executable, str(script)]
+        if config_path is not None:
+            command += ['--config', str(config_path)]
+        launch_service(command, 'webview', config_path)
+        return 'web page started'
 
 
 def recorder_summary(config_path, state, now):
@@ -437,21 +471,20 @@ def main(argv=None):
     p.add_argument('--config')
     mode = p.add_mutually_exclusive_group()
     mode.add_argument('--recorder-action', choices=('start', 'stop', 'status'))
+    mode.add_argument('--start-webview', action='store_true', help=argparse.SUPPRESS)
     mode.add_argument('--stop-webview', action='store_true', help=argparse.SUPPRESS)
     args = p.parse_args(argv)
     config_path = Path(args.config).expanduser().resolve() if args.config else None
     if args.recorder_action == 'status':
         return 0 if find_process(config_path) else 1
-    if args.recorder_action or args.stop_webview:
+    if args.recorder_action or args.start_webview or args.stop_webview:
         try:
-            if args.stop_webview:
-                def find_webview():
-                    return find_process(config_path, script=Path(__file__).resolve(), subcommand=())
-                proc = find_webview()
-                if proc:
-                    stop_process(find_webview, proc, signal.SIGTERM)
-            else:
+            if args.recorder_action:
                 print(control_recorder(config_path, args.recorder_action)['message'])
+            else:
+                message = control_webview(config_path, args.start_webview)
+                if message:
+                    print(message)
         except (OSError, RuntimeError) as e:
             print(e, file=sys.stderr)
             return 1

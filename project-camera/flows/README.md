@@ -1,7 +1,7 @@
 ---
 id: camera-node-red-flow
 type: guide
-updated_on: 2026-12-04
+updated_on: 2026-12-07
 status: deployed
 aliases: [camera flow, Node-RED 摄像头流程, camera_events, 实时画面 dashboard]
 related: [D016, guide-node-red-mongodb-integration]
@@ -25,10 +25,10 @@ related: [D016, guide-node-red-mongodb-integration]
 
 ## 导入到 ROCK
 
-推荐直接运行 [`project-camera/deploy/gecko_rock.py`](../deploy/README.md)，它会安装或更新这个标签并填好 `camera01` 的地址。手动导入时按以下步骤操作。
+推荐直接运行 [`project-camera/deploy/gecko_rock.py`](../deploy/README.md)，它会安装或更新这个标签，并为现场配置里登记的每台摄像头填写 `base`。同一台 ROCK 上可以用不同端口提供多路录制网页，例如 `camera01` 用 8080，`camera02` 用 8081。手动导入时按以下步骤操作。
 
 1. 打开共享 ROCK 的 Node-RED 编辑器，**☰ → Import**，选 `camera-recorder.json`，导入为新标签。不要覆盖其他组的标签。
-2. 双击标签名打开属性，在 **Environment variables** 里编辑 JSON 类型的 `CAMERAS`。把已接通摄像头的 `base` 填成对应 `webview.py` 的地址，例如 `http://<摄像头ROCK>:8080`。`camera02` 和 `camera03` 目前留空，接入时需要各自的录制程序和网页服务。
+2. 双击标签名打开属性，在 **Environment variables** 里编辑 JSON 类型的 `CAMERAS`。把已接通摄像头的 `base` 填成对应 `webview.py` 的地址，例如 `http://<共享ROCK>:8081`。未接入的相机保留空地址。
 3. **Deploy**。打开 `http://<共享ROCK>:1880/dashboard/camera`。
 
 依赖：
@@ -49,3 +49,5 @@ related: [D016, guide-node-red-mongodb-integration]
 控制台（2026-12-04）：在本机真实的 Dashboard 1.37.0 里用无界面 Chrome 渲染，无报错；画检测区域并保存，录制程序收到的坐标一致；手机宽度单栏无横向滚动；离开页面后实时画面连接关闭。之后部署到 ROCK，真实页面显示 245 段片段和实时画面。改 `camera-console.vue` 后要把内容放回 Camera console 节点的 `format`，再运行部署脚本。
 
 多摄像头后端（2026-12-04）：在本机用相同版本的 Node-RED、两个模拟网页服务和内存 MongoDB 测过。摄像头列表、状态、事件、环境变化、汇总、检测区域和录制开关均通过接口检查。配置了两个模拟摄像头时，两个集合都写入了各自的 `camera_id`。预先写入的一条旧事件在同步后保留原 MongoDB `_id`，没有重复记录。实机部署待验证。
+
+共享 ROCK 双路配置（2026-12-07）：本机用独立的 Node-RED 用户目录和两个模拟网页服务，确认部署脚本生成了两个不同的 `base`，两路的 `status` 和 `summary` 接口均返回 200。双路实机部署待验证。

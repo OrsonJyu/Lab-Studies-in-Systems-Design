@@ -47,9 +47,8 @@ TAB = 'c5531ca000000001'                     # Node-RED tab id in camera-recorde
 OUR_NODE = re.compile(r'^c5531ca[0-9a-f]{9}$')
 DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # LAN: never via a proxy
 # Recorder settings this deployment needs; everything else in config.json is kept.
-TEMPLATE = {'output_dir': RECORDINGS, 'pre_roll_s': 4.0, 'still_s': 5.0,
-            'motion': {'enabled': True, 'trigger': 'gecko', 'size_filter': False, 'pixel_threshold': 15},
-            'web': {'port': 8080}}
+TEMPLATE = {'pre_roll_s': 4.0, 'still_s': 5.0,
+            'motion': {'enabled': True, 'trigger': 'gecko', 'size_filter': False, 'pixel_threshold': 15}}
 
 
 def say(msg=''):
@@ -79,6 +78,38 @@ def is_ip(v):
         return False
 
 
+def camera_list(cfg):
+    entries = cfg.get('cameras', [{'id': 'camera01', 'ip': cfg.get('camera_ip'),
+                                   'port': 8080, 'config': 'config.json'}])
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('cameras 必须是非空列表。')
+    cameras = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError('cameras 的每项必须是 JSON 对象。')
+        cam_id, ip, port, name = (entry.get(k) for k in ('id', 'ip', 'port', 'config'))
+        if cam_id not in ('camera01', 'camera02', 'camera03'):
+            raise ValueError('摄像头 id 必须是 camera01、camera02 或 camera03。')
+        if not isinstance(ip, str) or not is_ip(ip) or type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError(f'{cam_id} 的 ip 或网页 port 不合法。')
+        if (not isinstance(name, str) or not re.fullmatch(r'[a-zA-Z0-9_-]+\.json', name)
+                or (cam_id == 'camera01') != (name == 'config.json')):
+            raise ValueError('config 必须是 recorder 目录内的 JSON 文件名，config.json 专用于 camera01。')
+        cameras.append({'id': cam_id, 'ip': str(ipaddress.ip_address(ip)), 'port': port, 'config': name,
+                        'base': f"http://{cfg['rock_ip']}:{port}"})
+    for field in ('id', 'ip', 'port', 'config'):
+        if len({camera[field] for camera in cameras}) != len(cameras):
+            raise ValueError(f'摄像头的 {field} 必须各不相同。')
+    return sorted(cameras, key=lambda camera: camera['id'])
+
+
+def selected_cameras(cfg, camera_id):
+    cameras = [cam for cam in cfg['cameras'] if camera_id is None or cam['id'] == camera_id]
+    if not cameras:
+        fail(f'现场配置里没有 {camera_id}。')
+    return cameras
+
+
 def load_config():
     if not CONFIG.exists():
         say(f'还没有 {CONFIG.relative_to(ROOT)}（只存本机，不进 Git）。按现场填写：')
@@ -93,14 +124,16 @@ def load_config():
         os.chmod(CONFIG, 0o600)
         say(f'✓ 已写入 {CONFIG.relative_to(ROOT)}')
     c = json.loads(CONFIG.read_text())
-    for key in ('rock_ip', 'camera_ip'):
-        if not is_ip(c.get(key, '')):
-            fail(f'{CONFIG.relative_to(ROOT)} 里的 {key} 不是地址。')
+    if not is_ip(c.get('rock_ip', '')):
+        fail(f'{CONFIG.relative_to(ROOT)} 里的 rock_ip 不是地址。')
     c.setdefault('ssh_user', 'radxa')
     c.setdefault('ssh_host_key_alias', c['rock_ip'])
     c.setdefault('rtsp_port', 554)
     c.setdefault('onvif_port', 8899)
-    c['base'] = f"http://{c['rock_ip']}:8080"
+    try:
+        c['cameras'] = camera_list(c)
+    except ValueError as e:
+        fail(f'{CONFIG.relative_to(ROOT)}：{e}')
     c['node_red'] = f"http://{c['rock_ip']}:1880"
     return c
 
@@ -170,11 +203,13 @@ def port_open(ip, port, timeout=3):
         return False
 
 
-def check_network(cfg):
+def check_network(cfg, cameras):
     ok = True
-    for what, ip, port in [('ROCK SSH', cfg['rock_ip'], 22), ('Node-RED', cfg['rock_ip'], 1880),
-                           ('摄像头 RTSP', cfg['camera_ip'], cfg['rtsp_port']),
-                           ('摄像头 ONVIF', cfg['camera_ip'], cfg['onvif_port'])]:
+    ports = [('ROCK SSH', cfg['rock_ip'], 22), ('Node-RED', cfg['rock_ip'], 1880)]
+    for cam in cameras:
+        ports.extend((f"{cam['id']} {label}", cam['ip'], cfg[key])
+                     for label, key in (('RTSP', 'rtsp_port'), ('ONVIF', 'onvif_port')))
+    for what, ip, port in ports:
         up = port_open(ip, port)
         say(f'  ✓ {what} 可达' if up else f'  ✗ {what} 连不上（{ip}:{port}）')
         ok &= up
@@ -192,17 +227,21 @@ def rock_prereqs(cfg):
     say('  ✓ ROCK 上有 Python 3.9+、ffmpeg、ffprobe')
 
 
-def check_disk(cfg, sudo):
+def check_disk(cfg, sudo, cameras):
     """Recordings go to the 2 TB disk only. If it is not mounted the directory would be
     created on the microSD instead, so stop here."""
     if rock(cfg, f'findmnt -n --mountpoint {DISK} >/dev/null', check=False).returncode:
         fail(f'机械硬盘没有挂载在 {DISK}。接好硬盘后在 ROCK 上运行 sudo mount -a，再重试。')
     free_gb = int(rock_text(cfg, f'df -Pk {DISK} | tail -1').split()[3]) / 2**20
-    if rock(cfg, f'test -d {RECORDINGS} && test -w {RECORDINGS}', check=False).returncode:
-        sudo.run(f'install -d -o {cfg["ssh_user"]} -g {cfg["ssh_user"]} -m 0755 {RECORDINGS}',
-                 f'让 {cfg["ssh_user"]} 能写 {RECORDINGS}')
-    rock(cfg, f'test -w {RECORDINGS}')
-    say(f'  ✓ 机械硬盘已挂载，录像目录 {RECORDINGS} 可写，剩余 {free_gb:.0f} GB')
+    user = shlex.quote(cfg['ssh_user'])
+    for cam in cameras:
+        path = recording_dir(cam)
+        if rock(cfg, f'test -d {path} && test -w {path}', check=False).returncode:
+            sudo.run(f'findmnt -n --mountpoint {DISK} >/dev/null && '
+                     f'install -d -o {user} -g {user} -m 0755 {path}',
+                     f'让 {cfg["ssh_user"]} 能写 {path}')
+        rock(cfg, f'test -w {path}')
+        say(f"  ✓ {cam['id']} 录像目录 {path} 可写，硬盘剩余 {free_gb:.0f} GB")
     if free_gb < 20:
         say('  ! 硬盘剩余不到 20 GB')
 
@@ -231,10 +270,12 @@ def board_clock(cfg, sudo):
     say(f'  ✓ ROCK 时间已校准（剩余偏差 {clock_offset(cfg) * 1000:.0f} 毫秒）')
 
 
-def camera_clock(cfg):
+def camera_clock(cfg, cam):
     """The camera forgets a manually set time on power loss; set it from the ROCK."""
     def offset(mode):
-        out = rock_text(cfg, f"python3 {REMOTE}/recorder/cam_time.py {cfg['onvif_port']} {mode}", check=False).strip()
+        source, _ = source_paths(cam)
+        out = rock_text(cfg, f"python3 {REMOTE}/recorder/cam_time.py {cfg['onvif_port']} {mode} {source}",
+                        check=False).strip()
         try:
             return json.loads(out.splitlines()[-1])['camera_minus_board_s']
         except (ValueError, IndexError, KeyError):
@@ -261,17 +302,17 @@ def remote_digest(cfg):
     return {line.split()[1]: line.split()[0] for line in out.splitlines() if len(line.split()) == 2}
 
 
-def deploy(cfg):
+def deploy(cfg, digest):
     """Copy the recorder code (the ROCK has no rsync); keeps config.json and the detection area."""
-    if remote_digest(cfg) == code_digest():
+    if remote_digest(cfg) == digest:
         say('  ✓ ROCK 上的程序与本仓库一致')
-        return False
+        return
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w:gz') as tar:
         for f in CODE:
             tar.add(SRC / f, arcname=f)
     rock(cfg, f'mkdir -p {REMOTE}/recorder && tar xzf - -C {REMOTE}/recorder', data=buf.getvalue())
-    if remote_digest(cfg) != code_digest():
+    if remote_digest(cfg) != digest:
         fail('部署后 ROCK 上的文件校验不一致。')
     say('  ✓ 程序已部署到 ROCK（SHA-256 核对一致）')
     r = rock(cfg, f'cd {REMOTE}/recorder && python3 -m unittest -q ' + ' '.join(SELF_TEST), check=False, timeout=300)
@@ -279,57 +320,104 @@ def deploy(cfg):
     if r.returncode:
         fail(f'ROCK 上的自检没通过：{tail}')
     say(f'  ✓ 自检：{tail}')
-    return True
 
 
-def merged_config(current, cfg):
+def recording_dir(cam):
+    return RECORDINGS if cam['id'] == 'camera01' else f"{DISK}/camera/{cam['id']}/recordings"
+
+
+def source_paths(cam):
+    prefix = 'camera' if cam['id'] == 'camera01' else cam['id']
+    return (f'{REMOTE}/private/{prefix}_source.json', f'{REMOTE}/private/{prefix}_substream.json')
+
+
+def merged_config(current, cfg, cam):
     new = copy.deepcopy(current)
-    for key, value in TEMPLATE.items():
-        if isinstance(value, dict):
-            new.setdefault(key, {})
-            for k, v in value.items():
-                # keep a deliberately chosen trigger/threshold; only the storage and address are forced
-                if k not in new[key] or key == 'web':
-                    new[key][k] = v
-        elif key == 'output_dir' or key not in new:
-            new[key] = value
-    new['web']['bind'] = cfg['rock_ip']
+    new.setdefault('pre_roll_s', TEMPLATE['pre_roll_s'])
+    new.setdefault('still_s', TEMPLATE['still_s'])
+    new['motion'] = {**TEMPLATE['motion'], **new.get('motion', {})}
+    new.setdefault('web', {}).update(bind=cfg['rock_ip'], port=cam['port'])
+    new['output_dir'] = recording_dir(cam)
+    new.setdefault('camera_id', cam['id'])
+    if cam['id'] != 'camera01':
+        source, substream = source_paths(cam)
+        new.update(camera_id=cam['id'], source_config=source, ring_dir=f"/dev/shm/sd5531-ring-{cam['id']}")
+        new['motion'].update(source_config=substream, roi_file=f"{REMOTE}/roi-{cam['id']}.json")
     return new
 
 
-def ensure_rock_config(cfg):
+def ensure_rock_config(cfg, cam):
     """Point the recorder at the disk and the ROCK's current address. Backs up before a change."""
-    path = f'{REMOTE}/recorder/config.json'
+    path = f"{REMOTE}/recorder/{cam['config']}"
     raw = rock_text(cfg, f'cat {path} 2>/dev/null', check=False)
     current = json.loads(raw) if raw.strip() else {}
-    new = merged_config(current, cfg)
+    new = merged_config(current, cfg, cam)
     if new == current:
-        say(f"  ✓ 录制配置：存到硬盘，触发方式 {new['motion']['trigger']}，网页 {cfg['base']}")
-        return False
+        say(f"  ✓ 录制配置：存到硬盘，触发方式 {new['motion']['trigger']}，网页 {cam['base']}")
+        return new
     stamp = time.strftime('%Y%m%d%H%M%S')
     if current:
         rock(cfg, f'cp -p {path} {path}.bak-{stamp}')
-    rock(cfg, f'cat > {path}', data=(json.dumps(new, indent=2) + '\n').encode())
+    rock(cfg, f'umask 077 && tmp=$(mktemp {path}.XXXXXX) && '
+              f'cat > "$tmp" && mv -f "$tmp" {path}', data=(json.dumps(new, indent=2) + '\n').encode())
     changed = sorted(k for k in set(new) | set(current) if new.get(k) != current.get(k))
-    say(f"  ✓ 录制配置已更新（{', '.join(changed)}）" + (f'，原文件备份为 config.json.bak-{stamp}' if current else ''))
-    return True
+    say(f"  ✓ 录制配置已更新（{', '.join(changed)}）" + (f"，原文件备份为 {cam['config']}.bak-{stamp}" if current else ''))
+    return new
 
 
-def ensure_camera_files(cfg):
+COPY_SOURCE = """\
+import ipaddress, json, os, sys, tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+source, target = map(Path, sys.argv[1:3])
+host = ipaddress.ip_address(sys.argv[3])
+if not target.exists():
+    data = json.loads(source.read_text())
+    uri = urlsplit(data['uri'])
+    userinfo, separator, _ = uri.netloc.rpartition('@')
+    address = f'[{host}]' if host.version == 6 else str(host)
+    port = f':{uri.port}' if uri.port is not None else ''
+    data['uri'] = uri._replace(netloc=userinfo + separator + address + port).geturl()
+    with tempfile.NamedTemporaryFile(mode='w', dir=target.parent) as tmp:
+        json.dump(data, tmp)
+        tmp.flush()
+        try:
+            os.link(tmp.name, target)
+        except FileExistsError:
+            pass
+"""
+
+
+def ensure_camera_files(cfg, cam):
     """Stream URIs (with camera credentials) only ever exist on the ROCK, mode 0600."""
-    if rock(cfg, f'test -f {REMOTE}/private/camera_source.json && test -f {REMOTE}/private/camera_substream.json',
-            check=False).returncode == 0:
+    paths = source_paths(cam)
+    missing = [path for path in paths if rock(cfg, f'test -f {path}', check=False).returncode]
+    if not missing:
         say('  ✓ ROCK 上已有摄像头码流配置')
+        return
+    if cam['id'] != 'camera01':
+        for source, path in zip(source_paths({'id': 'camera01'}), paths):
+            if path in missing:
+                command = f"python3 -c {shlex.quote(COPY_SOURCE)} {source} {path} {shlex.quote(cam['ip'])}"
+                if rock(cfg, command, check=False).returncode:
+                    fail(f"无法为 {cam['id']} 创建码流配置。请检查 ROCK 上 camera01 的私有码流文件。")
+        say('  ✓ 摄像头码流配置已写到 ROCK')
         return
     say('\nROCK 上还没有摄像头码流配置。请输入摄像头的 RTSP 登录信息（只写到 ROCK 上，权限 0600）。')
     user = input('摄像头用户名 [admin]：').strip() or 'admin'
     password = getpass.getpass('摄像头密码（输入时不显示；没有就直接回车）：')
-    for name, stream, profile in (('camera_source.json', 0, 'main'), ('camera_substream.json', 1, 'sub')):
+    for stream, (path, profile) in enumerate(zip(paths, ('main', 'sub'))):
+        if path not in missing:
+            continue
         # This camera (GK7205V200 firmware) takes the credentials in the RTSP path.
-        uri = (f"rtsp://{cfg['camera_ip']}:{cfg['rtsp_port']}/user={user}_password={password}"
+        ip = cam['ip']
+        host = f'[{ip}]' if ':' in ip else ip
+        uri = (f"rtsp://{host}:{cfg['rtsp_port']}/user={user}_password={password}"
                f"_channel=0_stream={stream}&onvif=0.sdp?real_stream")
-        rock(cfg, f'umask 077 && mkdir -p {REMOTE}/private && cat > {REMOTE}/private/{name}',
-             data=json.dumps({'profile': profile, 'uri': uri}).encode())
+        if rock(cfg, f'umask 077 && mkdir -p {REMOTE}/private && set -C && cat > {path}',
+                data=json.dumps({'profile': profile, 'uri': uri}).encode(), check=False).returncode:
+            fail('无法在 ROCK 上写入 camera01 的码流配置。')
     del password
     say('  ✓ 摄像头码流配置已写到 ROCK')
 
@@ -350,22 +438,22 @@ def copy_old_clips(cfg):
         say(f'  ✓ 从 microSD 复制了 {n} 个早期记录/片段到硬盘（原文件保留在 {OLD_EVENTS}）')
 
 
-def api(cfg, path, timeout=4):
-    with DIRECT.open(cfg['base'] + path, timeout=timeout) as r:
+def api(cam, path, timeout=4):
+    with DIRECT.open(cam['base'] + path, timeout=timeout) as r:
         return r.read()
 
 
-def status_json(cfg):
+def status_json(cam):
     try:
-        return json.loads(api(cfg, '/api/status'))
+        return json.loads(api(cam, '/api/status'))
     except (OSError, ValueError):
         return None
 
 
-def wait_running(cfg, seconds=25):
+def wait_running(cam, seconds=25):
     end = time.time() + seconds
     while time.time() < end:
-        s = status_json(cfg)
+        s = status_json(cam)
         r = s and s.get('recorder')
         if r and s['board_time'] - r['t'] < 5 and r['segmenter_alive'] and r['detector_alive']:
             return s
@@ -373,17 +461,25 @@ def wait_running(cfg, seconds=25):
     return None
 
 
-def restart_recorder(cfg, restart):
+def restart_recorder(cfg, cam, digest, config):
+    name = cam['config']
+    # A targeted deploy updates shared files, but only the selected instances reload.
+    revision = hashlib.sha256(json.dumps([digest, config], sort_keys=True).encode()).hexdigest()
+    marker = f'{REMOTE}/recorder/{name}.applied'
+    restart = rock_text(cfg, f'cat {marker} 2>/dev/null', check=False).strip() != revision
     if restart:
-        rock(cfg, f'sh {REMOTE}/recorder/stop.sh', timeout=60)
+        rock(cfg, f'sh {REMOTE}/recorder/stop.sh {name}', timeout=60)
         # An updated webview or config needs a reload during deployment.
-        rock(cfg, f'cd {REMOTE}/recorder && python3 webview.py --config config.json --stop-webview',
+        rock(cfg, f'cd {REMOTE}/recorder && python3 webview.py --config {name} --stop-webview',
              timeout=60)
-    out = rock_text(cfg, f'sh {REMOTE}/recorder/start.sh </dev/null').strip()
+    out = rock_text(cfg, f'sh {REMOTE}/recorder/start.sh {name} </dev/null').strip()
     say('  ' + (out or '已在运行'))
-    s = wait_running(cfg)
+    s = wait_running(cam)
     if not s:
-        fail('录制程序没有正常运行。查看 ROCK 上的 /tmp/recorder.out 和 /tmp/webview.out。')
+        suffix = '' if name == 'config.json' else f'-{Path(name).stem}'
+        fail(f'录制程序没有正常运行。查看 ROCK 上的 /tmp/recorder{suffix}.out 和 /tmp/webview{suffix}.out。')
+    if restart:
+        rock(cfg, f'cat > {marker}', data=(revision + '\n').encode())
     return s
 
 
@@ -405,11 +501,13 @@ def node_red(cfg, path, body=None, headers=None, timeout=15):
 
 def wanted_flow(cfg):
     nodes = json.loads(FLOW.read_text())
+    bases = {cam['id']: cam['base'] for cam in cfg['cameras']}
     for n in nodes:
         if n['id'] == TAB:
             setting = next(e for e in n['env'] if e['name'] == 'CAMERAS')
             cameras = json.loads(setting['value'])
-            cameras[0]['base'] = cfg['base']
+            for cam in cameras:
+                cam['base'] = bases.get(cam['id'], '')
             setting['value'] = json.dumps(cameras, separators=(',', ':'))
     return nodes
 
@@ -463,79 +561,90 @@ def flow_context(cfg):
     return out
 
 
-def database_counts(cfg):
+def database_counts(cfg, cam):
     context = flow_context(cfg)
-    synced = sum(bool(v) for v in (context.get('camera_camera01_synced') or {}).values())
-    return synced, context.get('camera_camera01_live_written') or 0
+    prefix = f"camera_{cam['id']}"
+    synced = sum(bool(v) for v in (context.get(prefix + '_synced') or {}).values())
+    return synced, context.get(prefix + '_live_written') or 0
 
 
-def check_database(cfg, seconds=45):
+def check_database(cfg, cam, seconds=45):
     """MongoDB is only reachable on the ROCK itself; read what the flow confirmed it wrote."""
-    events = len(json.loads(api(cfg, '/api/events', timeout=10)))
+    events = len(json.loads(api(cam, '/api/events', timeout=10)))
     end = time.time() + seconds
     while True:
-        synced, live = database_counts(cfg)
+        synced, live = database_counts(cfg, cam)
         if (synced >= events and live > 0) or time.time() > end:
             break
         time.sleep(3)
-    say(f"  {'✓' if synced >= events else '!'} 事件记录：{synced}/{events} 条已写入 sd5531.camera_events")
-    say(f"  {'✓' if live else '!'} 实时数据：本次启动后已写入 {live} 条到 sd5531.camera_live（每秒 1 条）")
+    say(f"  {'✓' if synced >= events else '!'} {cam['id']} 事件记录：{synced}/{events} 条已写入 sd5531.camera_events")
+    say(f"  {'✓' if live else '!'} {cam['id']} 实时数据：本次启动后已写入 {live} 条到 sd5531.camera_live（每秒 1 条）")
     return synced >= events and live > 0
 
 
 # ---------------------------------------------------------------- commands
+
+def start_camera(cfg, cam, digest):
+    say(f"  {cam['id']}")
+    ensure_camera_files(cfg, cam)
+    config = ensure_rock_config(cfg, cam)
+    if cam['id'] == 'camera01':
+        copy_old_clips(cfg)
+    camera_clock(cfg, cam)
+    r = restart_recorder(cfg, cam, digest, config)['recorder']
+    say(f"  ✓ 运行中：缓存 {r['ring_seconds']} 秒，触发方式 {'守宫移动' if r.get('trigger') == 'gecko' else '画面变化'}，"
+        f"检测区域 {'已设置' if r.get('roi') else '未设置（整幅画面）'}")
+    try:
+        frame = api(cam, '/snapshot.jpg', timeout=10)[:2] == b'\xff\xd8'
+    except OSError:
+        frame = False
+    say(f"  {'✓' if frame else '✗'} 实时画面")
+    return frame
+
 
 def cmd_start(args):
     say('== SD5531 守宫录像：部署到 ROCK ==\n')
     if sys.version_info < (3, 9) or not shutil.which('ssh'):
         fail('本机需要 Python 3.9+ 和 ssh。')
     cfg = load_config()
+    cameras = selected_cameras(cfg, args.camera)
     say('1. 网络（只检查，不修改）')
-    if not check_network(cfg):
+    if not check_network(cfg, cameras):
         fail('有设备连不上：确认本机连着团队路由器、ROCK 和摄像头已通电。')
     say('\n2. ROCK')
     ensure_ssh(cfg)
     sudo = Sudo(cfg)
     rock_prereqs(cfg)
-    check_disk(cfg, sudo)
+    check_disk(cfg, sudo, cameras)
     board_clock(cfg, sudo)
     say('\n3. 录制程序')
-    restart = deploy(cfg)
-    restart |= ensure_rock_config(cfg)
-    ensure_camera_files(cfg)
-    copy_old_clips(cfg)
-    camera_clock(cfg)
-    s = restart_recorder(cfg, restart)
-    r = s['recorder']
-    say(f"  ✓ 运行中：缓存 {r['ring_seconds']} 秒，触发方式 {'守宫移动' if r.get('trigger') == 'gecko' else '画面变化'}，"
-        f"检测区域 {'已设置' if r.get('roi') else '未设置（整幅画面）'}")
-    try:
-        frame = api(cfg, '/snapshot.jpg', timeout=10)[:2] == b'\xff\xd8'
-    except OSError:
-        frame = False
-    say(f"  {'✓' if frame else '✗'} 实时画面")
+    digest = code_digest()
+    deploy(cfg, digest)
+    frames = [start_camera(cfg, cam, digest) for cam in cameras]
     say('\n4. Node-RED 与 MongoDB')
     ensure_flow(cfg)
-    ok = check_database(cfg)
+    checks = [check_database(cfg, cam) for cam in cameras]
     dashboard = cfg['node_red'] + '/dashboard/camera'
-    say(f"\n{'✓ 部署完成' if ok and frame else '! 部署完成，但上面有 ! 或 ✗ 项'}")
-    say(f'  录制网页（画检测区域、时间轴、回放）：{cfg["base"]}/')
+    say(f"\n{'✓ 部署完成' if all(checks) and all(frames) else '! 部署完成，但上面有 ! 或 ✗ 项'}")
+    for cam in cameras:
+        say(f"  {cam['id']} 录制网页：{cam['base']}/；录像存放：ROCK 的 {recording_dir(cam)}")
+        if not args.no_browser:
+            webbrowser.open(cam['base'] + '/')
     say(f'  Node-RED 页面：{dashboard}')
-    say(f'  录像存放：ROCK 的 {RECORDINGS}')
     if not args.no_browser:
-        webbrowser.open(cfg['base'] + '/')
         webbrowser.open(dashboard)
 
 
-def cmd_status(args):
-    cfg = load_config()
-    s = status_json(cfg)
+def camera_status(cfg, cam):
+    say(cam['id'])
+    s = status_json(cam)
     try:
-        summary = json.loads(api(cfg, '/api/summary'))
+        summary = json.loads(api(cam, '/api/summary'))
     except (OSError, ValueError):
         summary = None
     if not s or not summary:
-        fail('录制网页没有响应（运行 start）。')
+        say('  ✗ 录制网页没有响应（运行 start）。')
+        return False
     process, disk = summary['recorder'], summary['disk']
     r = s.get('recorder')
     if not process['running']:
@@ -552,20 +661,38 @@ def cmd_status(args):
             + (f"，位置 ({tr['x']:.2f}, {tr['y']:.2f})" if tr.get('x') is not None else '')
             + f"；正在录制：{'是' if r.get('open_event') else '否'}")
     say(f"  硬盘：剩余 {disk['free_bytes'] / 2**30:.0f} GB，{disk['clips']} 段录像")
-    synced, live = database_counts(cfg)
+    synced, live = database_counts(cfg, cam)
     say(f'  MongoDB：camera_events 已同步 {synced} 条；camera_live 本次 Node-RED 启动后 {live} 条')
+    return True
+
+
+def cmd_status(args):
+    cfg = load_config()
+    results = [camera_status(cfg, cam) for cam in selected_cameras(cfg, args.camera)]
+    if not all(results):
+        sys.exit(1)
 
 
 def cmd_stop(args):
     cfg = load_config()
+    cameras = selected_cameras(cfg, args.camera)
     ensure_ssh(cfg)
-    rock(cfg, f'sh {REMOTE}/recorder/stop.sh', timeout=60)
-    say('已停止录制。网页和实时画面继续运行，录像和数据库记录都保留。')
+    failed = []
+    for cam in cameras:
+        result = rock(cfg, f"sh {REMOTE}/recorder/stop.sh {cam['config']}", check=False, timeout=60)
+        if result.returncode:
+            say(f"✗ {cam['id']} 停止失败：{result.stderr.decode(errors='replace').strip()}")
+            failed.append(cam['id'])
+        else:
+            say(f"✓ {cam['id']} 已停止录制。网页和实时画面继续运行，录像和数据库记录都保留。")
+    if failed:
+        sys.exit(1)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description='SD5531 gecko recorder on the shared ROCK')
     p.add_argument('command', nargs='?', default='start', choices=['start', 'status', 'stop'])
+    p.add_argument('--camera', metavar='ID', help='limit to one configured camera')
     p.add_argument('--no-browser', action='store_true', help='start: do not open the pages')
     args = p.parse_args(argv)
     {'start': cmd_start, 'status': cmd_status, 'stop': cmd_stop}[args.command](args)

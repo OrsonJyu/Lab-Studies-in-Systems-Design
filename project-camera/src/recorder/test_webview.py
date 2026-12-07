@@ -1,5 +1,5 @@
 """Tests for webview.py. Range parsing needs nothing; the server test needs ffmpeg."""
-import json, shutil, urllib.error, subprocess, sys, tempfile, threading, time, unittest, urllib.request
+import json, os, shutil, urllib.error, subprocess, sys, tempfile, threading, time, unittest, urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
@@ -45,8 +45,10 @@ class RecorderControlTests(unittest.TestCase):
                 (proc / 'exe').symlink_to('/usr/bin/python3.11')
                 (proc / 'stat').write_text(f'{pid} (python3) S' + ' 0' * 18 + ' 1234')
             self.assertEqual(webview.find_process(config, proc_dir=proc_dir), (103, 1234))
+            self.assertEqual(webview.find_process(folder / 'other.json', proc_dir=proc_dir), (102, 1234))
             (proc_dir / '103' / 'stat').write_text('103 (python3) Z' + ' 0' * 18 + ' 1234')
             self.assertIsNone(webview.find_process(config, proc_dir=proc_dir))
+            self.assertEqual(webview.find_process(folder / 'other.json', proc_dir=proc_dir), (102, 1234))
 
     def test_stop_signals_only_the_matched_recorder_and_waits(self):
         process = (123, 456)
@@ -57,6 +59,54 @@ class RecorderControlTests(unittest.TestCase):
         with patch.object(webview.os, 'kill'), patch.object(webview, 'STOP_TIMEOUT', 0):
             with self.assertRaises(TimeoutError):
                 webview.stop_process(lambda: process, process, webview.signal.SIGINT)
+
+    def test_recorder_locks_are_per_config(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(webview.Path, 'is_dir', return_value=True):
+            primary, secondary = (Path(tmp) / name for name in ('config.json', 'config-camera02.json'))
+            with webview.control_lock(primary, 'recorder'), webview.control_lock(secondary, 'recorder'):
+                with self.assertRaisesRegex(RuntimeError, 'recorder transition in progress'):
+                    with webview.control_lock(primary, 'recorder'):
+                        self.fail('lock acquired twice')
+
+    def test_webview_start_and_stop_match_only_its_config(self):
+        config = Path('/tmp/config-camera02.json')
+        process = (123, 456)
+        with patch.object(webview, 'control_lock'), \
+                patch.object(webview, 'find_process', side_effect=[None, process, process]) as find, \
+                patch.object(webview, 'launch_service') as launch, patch.object(webview, 'stop_process') as stop:
+            self.assertEqual(webview.control_webview(config, True), 'web page started')
+            self.assertEqual(webview.control_webview(config, True), 'web page already running')
+            webview.control_webview(config, False)
+            script = Path(webview.__file__).resolve()
+            launch.assert_called_once_with([sys.executable, str(script), '--config', str(config)], 'webview', config)
+            find.assert_called_with(config, script=script, subcommand=())
+            self.assertEqual(stop.call_args.args[1:], (process, webview.signal.SIGTERM))
+
+    def test_process_logs_are_per_config(self):
+        for service in ('recorder', 'webview'):
+            with patch.object(webview, 'open', create=True) as log, patch.object(webview.subprocess, 'Popen'):
+                for name, suffix in (('config.json', ''), ('config-camera02.json', '-config-camera02')):
+                    with self.assertRaisesRegex(RuntimeError, f'{service} failed to start'):
+                        webview.launch_service(['python3'], service, Path(name))
+                    log.assert_called_with(f'/tmp/{service}{suffix}.out', 'a')
+
+    def test_shell_commands_forward_default_and_explicit_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for script in ('start.sh', 'stop.sh'):
+                shutil.copyfile(Path(webview.__file__).with_name(script), folder / script)
+            python = folder / 'python3'
+            python.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n')
+            python.chmod(0o700)
+            env = {**os.environ, 'PATH': f"{folder}:{os.environ['PATH']}"}
+            for extra, config in (([], 'config.json'), (['config-camera02.json'], 'config-camera02.json')):
+                prefix = f'webview.py --config {config}'
+                start = subprocess.check_output(['sh', str(folder / 'start.sh'), *extra], env=env, text=True)
+                self.assertEqual(start.splitlines(), [prefix + ' --recorder-action start',
+                                                      prefix + ' --start-webview',
+                                                      prefix + ' --recorder-action status'])
+                stop = subprocess.check_output(['sh', str(folder / 'stop.sh'), *extra], env=env, text=True)
+                self.assertEqual(stop.strip(), prefix + ' --recorder-action stop')
 
 
 @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg not installed')
