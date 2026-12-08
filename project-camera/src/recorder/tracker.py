@@ -4,8 +4,10 @@ Works on the substream frames the motion detector already decodes (grey plus,
 when given, the U/V colour planes), and only on the pixels inside the detection
 area (a few thousand at 160x90), so plain Python is fast enough on the ROCK.
 
-  1. Background: per-pixel median of frames taken while nothing moves. If the
-     animal is already sitting still at start-up it ends up in the background.
+  1. Background: sample at a fixed frame interval. For each pixel, take the
+     median of its unchanged samples. At the sample limit, use all samples for
+     pixels with too few unchanged values. A resting animal can become part of
+     the background.
   2. Foreground: pixels whose grey differs from the background by more than
      fg_threshold, or whose colour (|dU| + |dV|) differs by more than
      chroma_threshold, grouped into 8-connected blobs. Colour matters: a green
@@ -33,11 +35,14 @@ States: 'learning' (building the background), 'searching' (no target yet),
 Positions are fractions of the full frame.
 """
 import operator, statistics
+from itertools import compress
 
 DEFAULTS = {
     'enabled': True,
-    'learn_frames': 15,        # background samples (every learn_every-th still frame)
-    'learn_every': 2,
+    'learn_frames': 15,        # minimum number of background samples
+    'learn_every': 2,          # sample every n-th frame during learning
+    'learn_min_still': 8,      # unchanged samples needed per pixel (at most learn_frames)
+    'learn_max_samples': 25,   # sample limit before fallback (at least learn_frames)
     'fg_threshold': 30,        # grey difference from the background for a foreground pixel
     'chroma_threshold': 24,    # |dU| + |dV| from the background for a foreground pixel
     'min_px': 12,              # smallest plausible animal blob, pixels at analysis size
@@ -117,7 +122,8 @@ class Tracker:
 
     def reset_background(self):
         self.bg = None
-        self.samples, self.seen_still = [], 0
+        self.samples, self.learn_progress = [], 0.0
+        self.learn_changes = [0] * self.area_px
         self.pending_moved, self.n_frames, self.n_tracked = set(), 0, 0
         self.last_change = [float('-inf')] * self.area_px
 
@@ -168,18 +174,42 @@ class Tracker:
         return moved
 
     def _learn(self, t, gray, change):
-        if change:
-            self.samples, self.seen_still = [], 0    # need a still stretch
-        else:
-            self.seen_still += 1
-            if self.seen_still % self.c['learn_every'] == 0:
-                self.samples.append([self.get(pl) for pl in gray])
-        if len(self.samples) >= self.c['learn_frames']:
-            self.bg = [[float(statistics.median_low(col)) for col in zip(*(s[c] for s in self.samples))]
-                       for c in range(len(gray))]
-            self.samples = []
-            if self.target:   # rebuilt after a scene change: the resting target is now in it
-                self._confirm(t, gray)
+        if self.samples and len(gray) != len(self.samples[0][0]):
+            self.reset_background()    # never mix samples with different plane counts
+            self.n_frames = 1
+        if not self.n_frames or self.n_frames % self.c['learn_every']:
+            return self.state(t)
+
+        still = bytearray(b'\x01') * self.area_px
+        for p in change:
+            k = self.index[p]
+            still[k] = 0
+            self.learn_changes[k] += 1
+        self.samples.append(([self.get(pl) for pl in gray], still))
+
+        total = len(self.samples)
+        required = self.c['learn_frames']
+        cap = max(required, self.c['learn_max_samples'])
+        min_still = min(required, max(1, self.c['learn_min_still']))
+        max_changes = total - min_still
+        most_changes = max(self.learn_changes, default=0)
+        if total < cap and (total < required or most_changes > max_changes):
+            ready = min(total / required, (total - most_changes) / min_still)
+            self.learn_progress = round(max(ready, total / cap), 2)
+            return self.state(t)
+
+        samples, masks = zip(*self.samples)
+        # Reuse the same sample selection for Y, U and V.
+        selectors = [tuple(mask[k] for mask in masks) if 0 < count <= max_changes else None
+                     for k, count in enumerate(self.learn_changes)]
+        self.bg = []
+        for c in range(len(gray)):
+            columns = zip(*(sample[c] for sample in samples))
+            self.bg.append([float(statistics.median_low(compress(col, keep) if keep else col))
+                            for col, keep in zip(columns, selectors)])
+        self.samples = []
+        if self.target:    # rebuilt after a scene change: confirm the kept target
+            self._confirm(t, gray)
         return self.state(t)
 
     def _differs(self, img, k, p, ref=None):
@@ -468,7 +498,7 @@ class Tracker:
 
     def state(self, t):
         if self.bg is None and not self.target:
-            return {'state': 'learning', 'progress': round(len(self.samples) / self.c['learn_frames'], 2)}
+            return {'state': 'learning', 'progress': self.learn_progress}
         tg = self.target
         if not tg:
             return {'state': 'searching'}

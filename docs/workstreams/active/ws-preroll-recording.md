@@ -16,6 +16,7 @@ related: [D002, D003, D004, D005, D011, D012, D013]
 
 ## 已有证据
 
+- [2026-12-09 逐像素背景学习回放](../../../project-camera/experiments/2026-12-09-tracker-background-learning/README.md)：本地录像中缩短了背景就绪时间，模拟夜切后 3.0–3.2 秒完成重建。仍观察到出画后的残留框和夜间误锁，整段精度尚未验收。
 - [系统卡基础测试](../../../project-camera/experiments/2026-10-30-home-system-card/README.md)：60 秒合成画面保存与解码通过。
 - [真实摄像头短录像](../../../project-camera/experiments/2026-10-30-home-camera-recording/README.md)：ROCK 直接接收 RTSP/TCP，在系统卡保存约 60 秒，完整软件解码通过。
 - [实时预览](../../../project-camera/experiments/2026-10-30-home-live-preview/README.md)：Mac 的 FFplay 动态画面由用户确认。
