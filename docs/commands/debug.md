@@ -118,3 +118,24 @@ sudo timeout 10 docker exec sd5531-mongo44 mongo --quiet --eval 'printjson(db.ad
 | 热成像是否仍入库 | [间隔 10～15 秒查两次](reference.md#data)，核对同一设备帧号与 768 个像素 |
 | 有数据但历史没有图 | [检查设备 ID、时区、查询数组与绘图](../../project-thermal/flows/history/README.md) |
 | 摄像头黑屏 | 电脑分别访问 `http://实际IP:8080/` 和 `http://实际IP:1880/dashboard/camera`，再查[录像服务状态](reference.md#clients) |
+
+<a id="health"></a>
+## 心跳、容量或备份异常
+
+仅在受控终端查看。日志、主机标识和连接信息需脱敏，禁止复制实际心跳地址或原始 inspect。不要向生产监控主动发送测试信号。
+
+```bash
+sudo cat /run/sd5531-network-failures
+sudo sh -c 'grep -H . /run/sd5531-app-watchdog/*'
+sudo journalctl --since '30 minutes ago' -u tailscaled -u ssh -u sd5531-network-watchdog.service -u sd5531-app-watchdog.service --no-pager -o short-iso
+systemctl show sd5531-backup.service -p Result -p ExecMainStatus -p ExecMainStartTimestamp -p ExecMainExitTimestamp
+sudo docker inspect -f '{{.Name}} {{json .HostConfig.LogConfig}}' sd5531-nodered sd5531-mongo44
+```
+
+| 现象 | 判断和下一步 |
+| --- | --- |
+| SSH 卡住，心跳正常 | 对齐 HKT、boot ID、局域网访问、DERP 路由日志和应用记录。12 月 8 日 12:36–12:41 曾出现中继错误，期间两次心跳成功。单凭 SSH 超时不能判定主机宕机。另查业务时间戳缺口 |
+| 计数非零或文件缺失 | 先查定时器及最近执行时间。nodered 查 HTTP，mongodb 查 ping，storage 先核对挂载和 UUID。文件缺失不等于零。系统盘剩余低于 30 GiB 或外盘使用率达到 70% 时查增长来源，通知负责人，录像交 Kecheng。禁止自动删卷或删录像 |
+| 收到故障邮件 | 分开记录故障邮件、恢复心跳、监控端状态和恢复邮件的时间。12 月 8 日 12:48:35 已发送正常心跳，恢复邮件仍待确认 |
+| 备份目录看似为空 | 先核对挂载、服务退出状态、批次时间和校验清单。普通用户的通配符可能在 sudo 前展开失败。用管理员权限列父目录核实。校验失败保留上一份成功副本，只在隔离环境试恢复 |
+| json-file 的 Config 为空 | 当前容器未显示限额。不要手动截断日志。按[维护手册](rock-maintenance.md)分别核对配置、容器参数和实际轮转 |

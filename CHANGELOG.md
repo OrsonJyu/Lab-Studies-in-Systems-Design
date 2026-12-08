@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- 2026-12-08 · 新增[服务器可靠性报告](docs/handoffs/2026-12-08-server-reliability-report.md)、[容器回退与整机验收手册](docs/commands/rock-maintenance.md)，更新日常巡检和排障。仅文档。
+
 - 2026-12-07 晚 · 记录[换电源后的恢复情况](docs/handoffs/2026-12-07-rock-debug.md)，补充 sysstat 历史采样、Tailscale 连接、NTP 与 RTC 检查。
 - 2026-12-07 · 拆分[日常启停](docs/commands/README.md)和[Debug 指令](docs/commands/debug.md)，补充共享 Node-RED 部署时间线检查。
 

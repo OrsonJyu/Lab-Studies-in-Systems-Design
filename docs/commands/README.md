@@ -2,6 +2,8 @@
 
 **日常操作** · [Debug 指令](debug.md) · [相机、固件与备份](reference.md) · [完整故障排查](troubleshooting.md)
 
+**12 月 8 日维护边界**　无人值守期间只查状态。重启整机或 Docker、重建容器须另约现场窗口，按[回退与验收手册](rock-maintenance.md)逐项确认。MongoDB 保留原 systemd 挂载和 UUID 检查，禁止直接启动数据库容器。录像事项由 Kecheng 确认。
+
 每行是一条独立命令。按需要选一行，尤其不要连续执行启动、停止和重启。
 
 ## 1　从电脑登录 ROCK
@@ -71,6 +73,19 @@ MongoDB 由 systemd 管理。停库前暂停写入。启动或重启前核对[�
 | 确认 Tailscale 当前运行 | `systemctl is-active tailscaled` |
 
 查上一次掉线前的资源用量，见 [sysstat 回查](debug.md#sar)。刚设置定时器时先等两个采样周期，再看是否有连续记录。
+
+### 每日巡检与备份
+
+```bash
+systemctl list-timers --all sd5531-network-watchdog.timer sd5531-app-watchdog.timer sd5531-backup.timer
+systemctl show -p RuntimeWatchdogUSec
+sudo ls -l /proc/1/fd/ | grep watchdog
+sudo journalctl -u sd5531-backup.service --since yesterday --no-pager -n 35
+df -h /
+findmnt -rn --mountpoint /mnt/sd5531-data && df -h /mnt/sd5531-data
+```
+
+确认网络约 60 秒、应用约 120 秒各有新记录。每天 04:00 HKT 查实际完成时间和两份校验结果。MongoDB 备份在系统盘 `/var/backups/sd5531/mongodb/`，Node-RED 在外盘 `/mnt/sd5531-data/backups/nodered/`。只看 timer 的下一次时间无法判断上次成败。详情见[异常判断](debug.md#health)和[12 月 8 日恢复记录](../handoffs/2026-12-08-server-reliability-report.md)。
 
 ## 6　开机后快速检查
 

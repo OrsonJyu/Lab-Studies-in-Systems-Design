@@ -4,6 +4,7 @@
 
 | 文档 | 内容 / Purpose |
 | --- | --- |
+| [12 月 8 日英文技术报告](handoffs/2026-12-08-server-reliability-report.md) · [维护与回退](commands/rock-maintenance.md) | 双盘备份、恢复演练、监控、日志轮转与整机验收 |
 | [12 月 7 日晚现场记录](handoffs/2026-12-07-rock-debug.md) | 换电源后恢复操作、sysstat、NTP、RTC 和远程访问复测 |
 | [日常指令](commands/README.md) · [Debug 指令](commands/debug.md) · [失联排查](commands/troubleshooting.md) | 连接、挂载、数据库、摄像头、固件、备份与停机 |
 | [热成像模块](../project-thermal/README.md) · [历史页](../project-thermal/flows/history/README.md) | V2 与 NTP V4、写库、历史查询与回放测试 |

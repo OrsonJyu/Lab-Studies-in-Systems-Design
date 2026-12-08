@@ -19,6 +19,7 @@
 | 2026-12-04 | 团队路由器与共享 ROCK 部署，录像写入外盘。历史热图无图，保留 NTP 与播放器草稿 | [部署状态](STATUS.md) · [开发快照](../project-thermal/flows/history/README.md) |
 | 2026-12-06 至 07 | 同学报告无法访问 Node-RED，原因与恢复待现场核对 | [排查流程](commands/troubleshooting.md) |
 | 2026-12-07 晚 | 再次失联后换电源，主机恢复操作。启用 sysstat 分钟调度，验证 ROCK 网络校时和硬件时钟，远程自启待验收 | [时间线与复测](handoffs/2026-12-07-rock-debug.md) |
+| 2026-12-08 | 定时备份与隔离恢复通过。远程中继异常期间仍有正常心跳，整机验收待安排 | [技术报告](handoffs/2026-12-08-server-reliability-report.md) |
 
 ## 可检索讨论档案
 

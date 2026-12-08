@@ -1,5 +1,7 @@
 # 当前状态 / Current status
 
+**2026-12-08 · [服务器可靠性](handoffs/2026-12-08-server-reliability-report.md)**　04:00 自动备份及两项隔离恢复通过。故障邮件已收到，恢复心跳已发送，恢复邮件待确认。日志轮转、重启后自动写入和 Kecheng 负责的录像恢复待验。现场无人，暂停[中断性维护](commands/rock-maintenance.md)。
+
 **2026-12-07 晚 · ROCK 已恢复操作，业务待复测。** 现场人员更换电源后可继续操作主机，随后核对了每分钟 sysstat 调度和香港时间同步。失联根因、停写范围及 Node-RED、录像和热成像的连续性仍待确认。详见[时间线与复测清单](handoffs/2026-12-07-rock-debug.md)和[历史资源查询](commands/debug.md#sar)。
 
 当前联调用团队路由器。11 月摄像头实验使用独立交换机。[D014](DECISIONS.md)明确 home/school 共用有线配置；场地标签仍分别记录结果。完整接续见[上下文](handoffs/2026-11-05-shared-wired-baseline.md)。
