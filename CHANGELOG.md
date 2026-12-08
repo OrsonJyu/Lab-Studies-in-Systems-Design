@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- 文件库 `outcomes/` 新增双击启动脚本“启动守宫录像 gecko_rock.command”：在本机仓库运行 `project-camera/deploy/gecko_rock.py`（ROCK 重启后用它恢复录制）；当前分支没有这个文件时会提示，PR #14–#17 合并前要在 `code/console-v2` 上运行。
 - 新增[前端设计规范](docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格），供各组 Dashboard 页面统一外观和交互；数值取自摄像头控制台。
 - 2026-12-04 19:37 用 PR #15 的 `gecko_rock.py` 在 ROCK 上启用守宫录像：录像改存机械硬盘，早期片段已复制，`camera_events` 217 条同步、`camera_live` 开始写入，摄像头时间已校准；部署后录到一段守宫移动片段。
 - 2026-12-04 在 ROCK 上启用摄像头 Node-RED 流程（PR #14 的版本）：recorder 配置 `web.bind` 改为板子现在的团队网络地址（改前备份），重启 recorder 与网页服务；Node-RED camera 标签填入 `CAMERA_BASE`。实时画面可取，192 条事件记录写入 `sd5531.camera_events`。未改任何网络配置。
