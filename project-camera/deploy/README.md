@@ -46,7 +46,7 @@ python3 project-camera/deploy/gecko_rock.py start --camera camera02   # 只启�
 | Node-RED | 只安装或更新本组标签（节点 id 以 `c5531ca` 开头），其他组的标签不动；部署前把全部 flow 备份到 `.local/backups/` | — |
 | 数据库 | 读 flow 记录的写入确认，核对事件条数和实时数据 | — |
 
-最后打开录制网页和 Node-RED 页面。
+最后只打开 Node-RED 页面 `/dashboard/camera`；各摄像头的录制网页地址只打印出来，不自动打开。
 
 ## 现场配置
 

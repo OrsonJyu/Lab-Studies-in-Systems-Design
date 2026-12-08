@@ -628,8 +628,6 @@ def cmd_start(args):
     say(f"\n{'✓ 部署完成' if all(checks) and all(frames) else '! 部署完成，但上面有 ! 或 ✗ 项'}")
     for cam in cameras:
         say(f"  {cam['id']} 录制网页：{cam['base']}/；录像存放：ROCK 的 {recording_dir(cam)}")
-        if not args.no_browser:
-            webbrowser.open(cam['base'] + '/')
     say(f'  Node-RED 页面：{dashboard}')
     if not args.no_browser:
         webbrowser.open(dashboard)
@@ -693,7 +691,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description='SD5531 gecko recorder on the shared ROCK')
     p.add_argument('command', nargs='?', default='start', choices=['start', 'status', 'stop'])
     p.add_argument('--camera', metavar='ID', help='limit to one configured camera')
-    p.add_argument('--no-browser', action='store_true', help='start: do not open the pages')
+    p.add_argument('--no-browser', action='store_true', help='start: do not open the dashboard page')
     args = p.parse_args(argv)
     {'start': cmd_start, 'status': cmd_status, 'stop': cmd_stop}[args.command](args)
 
