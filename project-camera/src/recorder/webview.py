@@ -17,7 +17,8 @@
   /clips/NAME     saved MP4 with HTTP Range support for seeking
 
 Reads the same config as recorder.py. The recording controls and detection
-area are unauthenticated: bind it only to the isolated lab network or localhost.
+area are unauthenticated: bind it only to the isolated lab network, the team's
+Tailscale address or localhost (web.bind takes one address or a list), never 0.0.0.0.
 
   webview.py --config CONFIG
 """
@@ -415,7 +416,7 @@ def make_handler(cfg, feed, config_path=None):
                         continue
                     self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: '
                                      + str(len(frame)).encode() + b'\r\n\r\n' + frame + b'\r\n')
-            except (BrokenPipeError, ConnectionResetError):
+            except OSError:   # viewer gone: closed, reset, or left the network (EHOSTUNREACH)
                 pass
             finally:
                 feed.leave()
@@ -437,15 +438,15 @@ def make_handler(cfg, feed, config_path=None):
             with open(mp4, 'rb') as f:
                 f.seek(start)
                 left = end - start + 1
-                try:
-                    while left > 0:
-                        chunk = f.read(min(left, 1 << 20))
-                        if not chunk:
-                            break
+                while left > 0:
+                    chunk = f.read(min(left, 1 << 20))
+                    if not chunk:
+                        break
+                    try:
                         self.wfile.write(chunk)
-                        left -= len(chunk)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
+                    except OSError:   # viewer gone; a disk read error above still surfaces
+                        break
+                    left -= len(chunk)
 
     return Handler
 
@@ -459,11 +460,25 @@ class Server(ThreadingHTTPServer):
 
 
 def serve(cfg, config_path=None):
+    """One server per address in web.bind (a string or a list), all sharing one live feed.
+    An address that cannot be bound (e.g. Tailscale not up yet) is skipped while another works."""
     feed = LiveFeed(cfg)
     threading.Thread(target=feed.reap_idle, daemon=True).start()
-    server = Server((cfg['web']['bind'], cfg['web']['port']), make_handler(cfg, feed, config_path))
-    server.daemon_threads = True
-    return server, feed
+    handler = make_handler(cfg, feed, config_path)
+    binds = cfg['web']['bind']
+    servers, errors = [], []
+    for bind in [binds] if isinstance(binds, str) else binds:
+        try:
+            servers.append(Server((bind, cfg['web']['port']), handler))
+        except OSError as e:
+            errors.append(f'{bind}: {e}')
+    if not servers:
+        raise OSError('cannot listen on ' + '; '.join(errors))
+    for server in servers:
+        server.daemon_threads = True
+    for error in errors:
+        print(f'not listening on {error}', file=sys.stderr, flush=True)
+    return servers, feed
 
 
 def main(argv=None):
@@ -490,10 +505,12 @@ def main(argv=None):
             return 1
         return 0
     cfg = load_config(config_path)
-    server, _ = serve(cfg, config_path)
-    print(f"serving on http://{cfg['web']['bind']}:{cfg['web']['port']}/", flush=True)
+    servers, _ = serve(cfg, config_path)
+    for server in servers[1:]:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    print('serving on ' + ', '.join(f'http://{s.server_address[0]}:{s.server_address[1]}/' for s in servers), flush=True)
     try:
-        server.serve_forever()
+        servers[0].serve_forever()
     except KeyboardInterrupt:
         pass
 

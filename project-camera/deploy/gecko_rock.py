@@ -227,6 +227,15 @@ def rock_prereqs(cfg):
     say('  ✓ ROCK 上有 Python 3.9+、ffmpeg、ffprobe')
 
 
+def tailscale_ip(cfg):
+    """The ROCK's Tailscale IPv4 address, or '' when Tailscale is not installed or not up."""
+    out = rock_text(cfg, 'tailscale ip -4 2>/dev/null', check=False).split()
+    ip = out[0] if out and is_ip(out[0]) else ''
+    say(f'  ✓ 录制网页也在 Tailscale 地址 {ip} 上开放（远程打开控制台也能看画面）' if ip
+        else '  · ROCK 没有 Tailscale 地址，录制网页只在实验室地址上开放')
+    return ip
+
+
 def check_disk(cfg, sudo, cameras):
     """Recordings go to the 2 TB disk only. If it is not mounted the directory would be
     created on the microSD instead, so stop here."""
@@ -336,7 +345,9 @@ def merged_config(current, cfg, cam):
     new.setdefault('pre_roll_s', TEMPLATE['pre_roll_s'])
     new.setdefault('still_s', TEMPLATE['still_s'])
     new['motion'] = {**TEMPLATE['motion'], **new.get('motion', {})}
-    new.setdefault('web', {}).update(bind=cfg['rock_ip'], port=cam['port'])
+    # lab address, plus Tailscale when the ROCK has it; never 0.0.0.0 (the control API has no login)
+    binds = [cfg['rock_ip']] + ([cfg['tailscale_ip']] if cfg.get('tailscale_ip') else [])
+    new.setdefault('web', {}).update(bind=binds if len(binds) > 1 else binds[0], port=cam['port'])
     new['output_dir'] = recording_dir(cam)
     new.setdefault('camera_id', cam['id'])
     if cam['id'] != 'camera01':
@@ -615,6 +626,7 @@ def cmd_start(args):
     ensure_ssh(cfg)
     sudo = Sudo(cfg)
     rock_prereqs(cfg)
+    cfg['tailscale_ip'] = tailscale_ip(cfg)
     check_disk(cfg, sudo, cameras)
     board_clock(cfg, sudo)
     say('\n3. 录制程序')

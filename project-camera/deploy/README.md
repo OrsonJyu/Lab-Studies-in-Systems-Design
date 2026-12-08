@@ -24,7 +24,7 @@ python3 project-camera/deploy/gecko_rock.py start --camera camera02   # 只启�
 
 - 画面先进 ROCK 内存里的滚动缓存；**锁定的守宫移动 0.5 秒以上才录**（手、人、开关灯不录），每段保留触发前约 4 秒，守宫静止 5 秒后结束；每段都有运动开始、结束的时间标签和 SHA-256。
 - 录像存到**机械硬盘**。`camera01` 用 `/mnt/sd5531-data/camera/recordings`，`camera02` 用 `/mnt/sd5531-data/camera/camera02/recordings`。硬盘没挂载时脚本直接停下，不会录到 microSD 上。早先存在 microSD `~/sd5531/events` 的片段只复制到 `camera01` 的目录，原文件保留。
-- 录制网页按摄像头分端口，默认示例为同一 ROCK 的 `:8080` 和 `:8081`。每台有自己的实时画面、检测区域、守宫轨迹和时间轴。
+- 录制网页按摄像头分端口，默认示例为同一 ROCK 的 `:8080` 和 `:8081`。每台有自己的实时画面、检测区域、守宫轨迹和时间轴。录制网页监听 ROCK 的实验室地址；ROCK 有 Tailscale 时也监听它的 Tailscale 地址，所以远程打开 `http://<Tailscale 地址>:1880/dashboard/camera` 也能看实时画面和回放。不监听其他网络（例如 Wi-Fi）。
 - Node-RED 页面 `http://<ROCK>:1880/dashboard/camera`：选择摄像头、看实时画面和录制状态、启动或停止录制。脚本为现场配置里登记的每台摄像头填写网页地址。
 - MongoDB（库 `sd5531`）：
   - `camera_events`：每段录像一条，按 `event_id` 更新，带 `camera_id`、`first_motion_at` 和 `synced_at`。片段在 ROCK 上时有 `clip_url` 可直接播放。

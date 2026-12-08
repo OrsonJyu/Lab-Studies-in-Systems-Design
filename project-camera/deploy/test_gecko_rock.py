@@ -31,6 +31,13 @@ class MergedConfigTests(unittest.TestCase):
         self.assertEqual(new['segment_seconds'], 2)                # unknown keys kept
         self.assertEqual(current['web']['bind'], '10.0.0.9')       # input not modified
 
+    def test_web_listens_on_tailscale_too_when_the_rock_has_it(self):
+        current = {'web': {'bind': '10.0.0.5', 'port': 8080, 'live_fps': 5}}
+        new = gecko_rock.merged_config(current, {**self.cfg, 'tailscale_ip': '100.64.0.7'}, self.secondary)
+        self.assertEqual(new['web'], {'bind': ['10.0.0.5', '100.64.0.7'], 'port': 8081, 'live_fps': 5})
+        self.assertEqual(gecko_rock.merged_config(new, {**self.cfg, 'tailscale_ip': ''}, self.secondary)['web']['bind'],
+                         '10.0.0.5')
+
     def test_empty_config_gets_gecko_defaults(self):
         new = gecko_rock.merged_config({}, self.cfg, self.primary)
         self.assertEqual(new['motion']['trigger'], 'gecko')

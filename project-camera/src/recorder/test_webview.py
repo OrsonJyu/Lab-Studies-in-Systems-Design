@@ -122,6 +122,29 @@ class LoadEventsTest(unittest.TestCase):
             got = {r['event_id']: r['on_board'] for r in webview.load_events(d)}
         self.assertEqual(got, {'20261105-010000-aaaaaa': True, '20261105-020000-bbbbbb': False, 'c': False})
 
+class BindTests(unittest.TestCase):
+    def test_listens_on_every_address_and_skips_one_that_is_missing(self):
+        cfg = webview.load_config(None)
+        # port 0: each address gets its own free port; 192.0.2.1 (TEST-NET) is on no interface
+        cfg['web'].update(bind=['127.0.0.1', '192.0.2.1', 'localhost'], port=0)
+        with patch('sys.stderr') as err:
+            servers, feed = webview.serve(cfg)
+        try:
+            self.assertEqual(len(servers), 2)
+            for s in servers:
+                threading.Thread(target=s.serve_forever, daemon=True).start()
+                with urllib.request.urlopen(f'http://127.0.0.1:{s.server_address[1]}/api/summary', timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+            self.assertIn('192.0.2.1', ''.join(str(c.args[0]) for c in err.write.call_args_list))
+        finally:
+            for s in servers:
+                s.shutdown()
+                s.server_close()
+        cfg['web']['bind'] = ['192.0.2.1']
+        with self.assertRaises(OSError):
+            webview.serve(cfg)
+
+
 class ServerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -140,7 +163,8 @@ class ServerTest(unittest.TestCase):
             'web': {'port': 0, 'idle_stop_s': 1,
                     'input_args': ['-re', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=20']}}))
         self.cfg_path = cfg_path.resolve()
-        self.server, self.feed = webview.serve(webview.load_config(cfg_path), self.cfg_path)
+        servers, self.feed = webview.serve(webview.load_config(cfg_path), self.cfg_path)
+        self.server, = servers
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.base = f'http://127.0.0.1:{self.server.server_address[1]}'
 
