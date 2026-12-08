@@ -1,7 +1,7 @@
 ---
 id: camera-node-red-flow
 type: guide
-updated_on: 2026-12-07
+updated_on: 2026-12-08
 status: deployed
 aliases: [camera flow, Node-RED 摄像头流程, camera_events, 实时画面 dashboard]
 related: [D016, guide-node-red-mongodb-integration]
@@ -14,7 +14,7 @@ related: [D016, guide-node-red-mongodb-integration]
 | 部分 | 做什么 |
 | --- | --- |
 | 控制台 | Dashboard 2.0 页面 `/dashboard/camera`，按 [前端设计规范](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/main/docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格）：左边是 camera01–03 的实时画面卡片（检测区域、运动红框、守宫绿框和轨迹、画检测区域），单独滚动；右上是控制台（选摄像头，启动录制 / 停止录制 / 录制状态，对应 `gecko_rock.py` 的 start / stop / status）；右下是各相机状态，单独滚动；底部录像时间轴常驻，每个摄像头一条泳道，点开回放，可查看全部片段。界面源码在 [`camera-console.vue`](camera-console.vue)，放在 Camera console 节点里 |
-| 转发接口 | `GET /camera-api/cameras` 返回摄像头列表。各摄像头通过 `/camera-api/<id>/` 读取 `status`、`events`、`scenes` 和 `summary`，或 POST `roi` 和 `recorder`。`summary` 合并录制进程、硬盘和该摄像头的数据库写入计数。画面、截图和片段直接从该摄像头的 `base` 加载 |
+| 转发接口 | `GET /camera-api/cameras` 返回摄像头列表。`GET /camera-api/system` 返回 Node-RED 所在主机的 CPU 使用率、核心数、系统负载、CPU 温度、温控阈值和内存使用率。各摄像头通过 `/camera-api/<id>/` 读取 `status`、`events`、`scenes` 和 `summary`，或 POST `roi` 和 `recorder`。`summary` 合并录制进程、硬盘和该摄像头的数据库写入计数。画面、截图和片段直接从该摄像头的 `base` 加载 |
 | 状态 | 对每个已设地址的摄像头，每 1 秒读 `/api/status`。离线的摄像头每 30 秒重试，其他摄像头照常轮询 |
 | 实时数据 | 每台在线摄像头每秒写一条到 `sd5531.camera_live`，含 `camera_id`、录制状态、守宫位置、画面变化量和程序状态 |
 | 入库 | 每 15 秒读在线摄像头的 `/api/events`，把新出现或有变化的记录按 `event_id` 更新到 `sd5531.camera_events`，同时写入 `camera_id`、`synced_at` 和 `first_motion_at`（Date）。`clip_url` 只在片段还在 ROCK 上时保留。MongoDB 确认写入后才记为已同步，数据库写失败时暂停约 30 秒再试 |
@@ -51,3 +51,5 @@ related: [D016, guide-node-red-mongodb-integration]
 多摄像头后端（2026-12-04）：在本机用相同版本的 Node-RED、两个模拟网页服务和内存 MongoDB 测过。摄像头列表、状态、事件、环境变化、汇总、检测区域和录制开关均通过接口检查。配置了两个模拟摄像头时，两个集合都写入了各自的 `camera_id`。预先写入的一条旧事件在同步后保留原 MongoDB `_id`，没有重复记录。实机部署待验证。
 
 共享 ROCK 双路配置（2026-12-07）：本机用独立的 Node-RED 用户目录和两个模拟网页服务，确认部署脚本生成了两个不同的 `base`，两路的 `status` 和 `summary` 接口均返回 200。2026-12-07 在共享 ROCK 上实机部署两路，`/camera-api/cameras` 显示 camera01、camera02 都已配置。
+
+主机指标（2026-12-08）：共享 ROCK 实测返回 200，耗时 0.57 秒，报告 6 核和与主机一致的 71.7 °C。修正后的 `temp_throttle_c` 取低于临界温度的最高 `passive` 阈值，缺少临界温度时取最高 `passive` 阈值。Linux 样本按 ROCK 的 60 / 100 °C `passive` 和 105 °C `critical` 阈值验证，返回 100 / 105 °C。缺少温度文件时温度字段为 `null` 且返回 200，采集命令失败返回 503。

@@ -2,6 +2,23 @@
 <div class="sd5531-cam" :style="frame">
   <div class="body">
     <section class="col lives" aria-label="实时画面">
+      <div class="card sys" role="group" aria-label="ROCK 板卡状态">
+        <p class="muted" v-if="!board">{{ sys.failed ? '无法读取板卡状态，稍后自动重试。' : '正在读取板卡状态…' }}</p>
+        <template v-else>
+          <dl class="temp" :class="board.level">
+            <dt>CPU 温度{{ board.limits }}</dt>
+            <dd><b>{{ board.temp }}</b><span class="pill" :class="board.level" role="status" v-if="board.word"><i class="dot"></i>{{ board.word }}</span><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 温度"><polyline :points="board.tempLine"></polyline></svg></dd>
+          </dl>
+          <dl class="rest">
+            <div>
+              <dt>CPU 使用率</dt>
+              <dd><b>{{ board.cpu }}</b><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 使用率"><polyline :points="board.cpuLine"></polyline></svg></dd>
+            </div>
+            <div><dt>负载</dt><dd :class="{ over: board.over }"><b>{{ board.load }}</b><span v-if="board.cores"> / {{ board.cores }} 核</span></dd></div>
+            <div><dt>内存</dt><dd><b>{{ board.mem }}</b></dd></div>
+          </dl>
+        </template>
+      </div>
       <div class="scroll">
         <p class="note" v-if="notice">{{ notice }}</p>
         <article class="card cam" v-for="c in cams" :key="c.id">
@@ -236,6 +253,7 @@ export default {
   data() {
     return {
       cams: [], notice: '正在连接…', gone: false, boot: null, off: null,
+      sys: { d: null, failed: false, hist: [], timer: null, run: 0 },   // board strip: last /camera-api/system reply and 5 minutes of samples
       target: null, busy: '', result: null, sumOpen: false,   // console: selected camera, running action, its outcome
       edit: null,       // detection-area editor: { id, pts, err, busy } for one camera, or null
       ask: null,        // confirmation alert: { title, text, ok, danger, run }
@@ -252,6 +270,22 @@ export default {
   computed: {
     frame() { return this.off == null ? null : { '--sd-off': this.off + 'px' } },
     active() { return this.cams.filter(c => c.configured) },
+    // Board strip. A field the board could not read is null and shows "—".
+    board() {
+      const d = this.sys.d
+      if (!d) return null
+      const n = (v, unit) => Number.isFinite(v) ? v.toFixed(1) + unit : '—'
+      const t = d.temp_c, th = d.temp_throttle_c, load = (d.load || [])[0]
+      // Hot from 90 °C, or within 10 °C of the temperature where the board starts to throttle.
+      const level = !Number.isFinite(t) ? '' : t >= 90 || (Number.isFinite(th) && t >= th - 10) ? 'bad' : t >= 75 ? 'warn' : 'ok'
+      return {
+        level, word: { ok: '正常', warn: '偏高', bad: '过热' }[level],
+        temp: n(t, ' °C'), cpu: n(d.cpu_percent, '%'), mem: n(d.mem_percent, '%'),
+        load: Number.isFinite(load) ? load.toFixed(2) : '—', cores: d.cores, over: d.cores > 0 && load >= d.cores,
+        limits: [[th, '降频'], [d.temp_critical_c, '关机']].filter(l => Number.isFinite(l[0])).map(l => ` · ${l[0]} °C ${l[1]}`).join(''),
+        tempLine: this.spark('temp', 10), cpuLine: this.spark('cpu', 50)
+      }
+    },
     tcam() { return this.cams.find(c => c.id === this.target) || null },
     targetIndex() { return Math.max(0, this.cams.findIndex(c => c.id === this.target)) },
     spanIndex() { return this.ranges.findIndex(r => r.s === this.span) },
@@ -477,6 +511,27 @@ export default {
       try { c.summary = Object.freeze(await this.getJson(`/camera-api/${c.id}/summary`)); c.sumFail = false } catch (e) { c.sumFail = true }
       return !c.sumFail
     },
+    // Board metrics: every 5 s while the tab is visible, 15 s after a failure.
+    // `run` retires a request that a newer call replaced, so hiding and showing the tab never leaves two loops.
+    async pollSys() {
+      const s = this.sys, run = ++s.run
+      clearTimeout(s.timer)
+      let d
+      try { d = await this.getJson('/camera-api/system') } catch (e) { d = null }
+      if (this.gone || run !== s.run) return
+      s.d = d && Object.freeze(d); s.failed = !d
+      const at = Date.now()
+      if (d) s.hist = Object.freeze([...s.hist.filter(h => h.at > at - 300000), { at, temp: d.temp_c, cpu: d.cpu_percent }])
+      if (!document.hidden) s.timer = setTimeout(this.pollSys, d ? 5000 : 15000)
+    },
+    // One metric over the samples kept (5 minutes at most) as points in a 1 × 1 box.
+    // The height covers at least `span` units, so a steady reading draws a flat line and not its noise.
+    spark(key, span) {
+      const all = this.sys.hist, h = all.filter(s => Number.isFinite(s[key]))
+      if (h.length < 2 || h[h.length - 1] !== all[all.length - 1]) return ''   // no trend beside a reading that is missing now
+      const v = h.map(s => s[key]), lo = Math.min(...v), hi = Math.max(...v), range = Math.max(span, hi - lo), t0 = h[0].at
+      return this.pts(h.map(s => [(s.at - t0) / (h[h.length - 1].at - t0), .5 - (s[key] - (lo + hi) / 2) / range]))
+    },
 
     // ---- console: the three gecko_rock.py commands for the selected camera
     pick(id) { this.target = id; this.result = null },
@@ -557,6 +612,7 @@ export default {
         if (document.hidden) this.pauseLive(c, '画面已暂停')
         else if (!c.down) this.resume(c)
       }
+      if (document.hidden) clearTimeout(this.sys.timer); else this.pollSys()
     },
 
     setSpan(s) { this.span = s; this.drawTimeline() },
@@ -625,7 +681,7 @@ export default {
 
     teardown() {
       this.gone = true
-      clearTimeout(this.boot)
+      clearTimeout(this.boot); clearTimeout(this.sys.timer)
       for (const c of this.cams) clearTimeout(c.timer)
       document.removeEventListener('visibilitychange', this.onVisibility)
       window.removeEventListener('resize', this.onResize)
@@ -639,6 +695,7 @@ export default {
     window.addEventListener('resize', this.onResize)
     this.fit()
     this.loadCams()
+    if (!document.hidden) this.pollSys()
   },
   // ui-template only supports unmounted() for teardown; $el is still reachable here.
   unmounted() { this.teardown() }
@@ -700,6 +757,27 @@ export default {
 @keyframes sd5531-cam-spin { to { transform: rotate(360deg); } }
 .sd5531-cam .live-tag { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 600; color: var(--ink2); letter-spacing: .01em; }
 .sd5531-cam .live-tag.on .dot { background: var(--green); }
+
+/* ---- board strip: stays above the live views while they scroll. One row of readings, label over value;
+   where the column is narrow the temperature keeps the first row and the other three move below it together. */
+.sd5531-cam .sys { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; min-height: 56px; margin-bottom: 12px; padding: 8px 14px;
+                   font-variant-numeric: tabular-nums; }
+.sd5531-cam .sys .muted { align-self: center; font-size: .8125rem; }
+.sd5531-cam .sys dl { margin: 0; }
+.sd5531-cam .sys .temp { flex: 1 0 auto; }
+.sd5531-cam .sys .rest { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.sd5531-cam .sys dt { margin: 0; font-size: .75rem; line-height: 1.3; color: var(--ink2); }
+/* Every value line is set in the temperature's size, so the smaller figures sit on its baseline. */
+.sd5531-cam .sys dd { margin: 0; font-size: 1.0625rem; line-height: 1.4; white-space: nowrap; }
+.sd5531-cam .sys dd b { font-size: .8125rem; font-weight: 600; }
+.sd5531-cam .sys dd span { font-size: .75rem; color: var(--ink2); }
+.sd5531-cam .sys .temp b { font-size: inherit; letter-spacing: -.01em; }
+.sd5531-cam .sys .warn b, .sd5531-cam .sys .warn .spark, .sd5531-cam .sys .over b { color: var(--orange-ink); }
+.sd5531-cam .sys .bad b, .sd5531-cam .sys .bad .spark { color: var(--red-ink); }
+.sd5531-cam .sys .pill { margin-left: 8px; vertical-align: 1px; }
+.sd5531-cam .spark { width: 48px; height: 14px; margin-left: 8px; vertical-align: -1px; overflow: visible; color: var(--ink2); }
+.sd5531-cam .spark polyline { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round;
+                              vector-effect: non-scaling-stroke; }
 
 /* ---- buttons: feedback on the press itself, not on release */
 .sd5531-cam .btn, .sd5531-cam .act, .sd5531-cam .seg button, .sd5531-cam .x, .sd5531-cam .link {
@@ -902,6 +980,7 @@ export default {
   .sd5531-cam .body { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .sd5531-cam .col { display: block; }
   .sd5531-cam .scroll, .sd5531-cam .lives .scroll { overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
+  .sd5531-cam .sys .rest { column-gap: 16px; }
   .sd5531-cam .side { margin-top: 12px; }
   .sd5531-cam .side .scroll { margin-top: 10px; }
   .sd5531-cam .console { overflow: visible; }
