@@ -396,10 +396,16 @@ export default {
     blank(state) {
       return { state, start: '—', last: '—', ring: '—', params: '—', gecko: '—', verdict: '—', hot: false, share: '—', bar: 0, over: false }
     },
+    // Live view, snapshots and clips load straight from the camera's page on the board, so reach it
+    // by the host this dashboard was opened with (lab address or Tailscale) and keep only its port.
+    sameHost(base) {
+      if (!base) return base
+      try { const u = new URL(base); u.hostname = window.location.hostname; return u.origin } catch (e) { return base }
+    },
     newCam(c) {
       const on = !!c.configured && !!c.base
       return {
-        id: c.id, name: c.name || c.id, configured: on, base: (c.base || '').replace(/\/+$/, ''),
+        id: c.id, name: c.name || c.id, configured: on, base: this.sameHost((c.base || '').replace(/\/+$/, '')),
         down: false, fresh: false, timer: null, eventsDue: 0, summaryDue: 0,
         conn: { cls: '', label: on ? '正在连接…' : '未连接' }, det: { cls: '', label: '运动检测' },
         badge: { cls: '', label: on ? '正在连接…' : '未连接' },
