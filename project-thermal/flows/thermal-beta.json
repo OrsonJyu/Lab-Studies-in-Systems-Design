@@ -1,0 +1,273 @@
+[
+  {
+    "id": "8e0eb1eb0c282db2",
+    "type": "tab",
+    "label": "Thermal WebSocket Test",
+    "disabled": false,
+    "info": "",
+    "env": []
+  },
+  {
+    "id": "372f5a0bcaa170cb",
+    "type": "websocket in",
+    "z": "8e0eb1eb0c282db2",
+    "name": "Thermal Receiver",
+    "server": "bce24c3f4338d8e2",
+    "client": "",
+    "x": 280,
+    "y": 340,
+    "wires": [
+      [
+        "bdd11444e660e67e"
+      ]
+    ]
+  },
+  {
+    "id": "bdd11444e660e67e",
+    "type": "json",
+    "z": "8e0eb1eb0c282db2",
+    "name": "",
+    "property": "payload",
+    "action": "",
+    "pretty": false,
+    "x": 490,
+    "y": 340,
+    "wires": [
+      [
+        "66d7d47e733e92fa",
+        "154db63a7a2c5ff4",
+        "26f756281c672697"
+      ]
+    ]
+  },
+  {
+    "id": "154db63a7a2c5ff4",
+    "type": "debug",
+    "z": "8e0eb1eb0c282db2",
+    "name": "debug 2",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 700,
+    "y": 340,
+    "wires": []
+  },
+  {
+    "id": "66d7d47e733e92fa",
+    "type": "ui-template",
+    "z": "8e0eb1eb0c282db2",
+    "group": "43ed330b0353bcbe",
+    "page": "",
+    "ui": "",
+    "name": "MLX90642 Live Heatmap",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "head": "",
+    "format": "\n<template>\n  <div style=\"padding:16px\">\n    <h3>MLX90642 Live Thermal View</h3>\n\n    <canvas\n      ref=\"heatmap\"\n      width=\"640\"\n      height=\"480\"\n      style=\"display:block;width:100%;max-width:800px;height:auto;border-radius:6px\"\n    ></canvas>\n\n    <canvas\n      ref=\"source\"\n      width=\"32\"\n      height=\"24\"\n      style=\"display:none\"\n    ></canvas>\n\n    <div style=\"max-width:800px;margin-top:12px\">\n      <div\n        style=\"height:14px;border-radius:4px;background:linear-gradient(to right,#0e2aa5,#5f4ee0,#e335a7,#ffa12c,#eb2325)\"\n      ></div>\n\n      <div style=\"display:flex;justify-content:space-between;margin-top:6px\">\n        <span>{{ min }} °C</span>\n        <span>Auto Color Scale</span>\n        <span>{{ max }} °C</span>\n      </div>\n    </div>\n\n    <div style=\"margin-top:16px\">\n      <p>Frame: {{ frame }}</p>\n      <p>Min: {{ min }} °C</p>\n      <p>Max: {{ max }} °C</p>\n      <p>Average: {{ avg }} °C</p>\n      <p>Dashboard Receive FPS: {{ fps }}</p>\n      <p>Render Time: {{ renderTime }} ms</p>\n      <p>Display: 640 x 480 (Smooth)</p>\n      <p>{{ status }}</p>\n    </div>\n  </div>\n</template>\n\n<script>\nexport default {\n  data() {\n    return {\n      frame: \"-\",\n      min: \"-\",\n      max: \"-\",\n      avg: \"-\",\n      fps: \"-\",\n      renderTime: \"-\",\n      status: \"Waiting for data...\",\n      lastTime: 0\n    };\n  },\n\n  watch: {\n    msg: function(newMsg) {\n      this.drawFrame(newMsg);\n    }\n  },\n\n  mounted() {\n    this.drawFrame(this.msg);\n  },\n\n  methods: {\n    drawFrame(message) {\n      if (!message || !message.payload) return;\n\n      const data = message.payload;\n      const pixels = data.pixels;\n\n      if (!Array.isArray(pixels) || pixels.length !== 768) {\n        this.status = \"Invalid frame\";\n        return;\n      }\n\n      const start = performance.now();\n\n      let minT = Infinity;\n      let maxT = -Infinity;\n      let sum = 0;\n\n      for (let i = 0; i < 768; i++) {\n        const t = pixels[i];\n\n        if (!Number.isFinite(t)) {\n          this.status = \"Invalid temperature\";\n          return;\n        }\n\n        minT = Math.min(minT, t);\n        maxT = Math.max(maxT, t);\n        sum += t;\n      }\n\n      const source = this.$refs.source;\n      const canvas = this.$refs.heatmap;\n\n      if (!source || !canvas) return;\n\n      const sctx = source.getContext(\"2d\");\n      const ctx = canvas.getContext(\"2d\");\n\n      if (!sctx || !ctx) return;\n\n      const image = sctx.createImageData(32, 24);\n      const output = image.data;\n\n      const colors = [\n        [14, 42, 165],\n        [95, 78, 224],\n        [227, 53, 167],\n        [255, 161, 44],\n        [235, 35, 37]\n      ];\n\n      const range = Math.max(0.1, maxT - minT);\n\n      for (let i = 0; i < 768; i++) {\n        const t = pixels[i];\n\n        const ratio = Math.max(\n          0,\n          Math.min(1, (t - minT) / range)\n        );\n\n        const position = ratio * 4;\n        const index = Math.min(3, Math.floor(position));\n        const f = position - index;\n\n        const a = colors[index];\n        const b = colors[index + 1];\n\n        const p = i * 4;\n\n        output[p] = Math.round(\n          a[0] + f * (b[0] - a[0])\n        );\n\n        output[p + 1] = Math.round(\n          a[1] + f * (b[1] - a[1])\n        );\n\n        output[p + 2] = Math.round(\n          a[2] + f * (b[2] - a[2])\n        );\n\n        output[p + 3] = 255;\n      }\n\n      // Update original 32 x 24 image\n      sctx.putImageData(image, 0, 0);\n\n      // Smooth scaling to 640 x 480\n      ctx.imageSmoothingEnabled = true;\n      ctx.imageSmoothingQuality = \"high\";\n\n      ctx.drawImage(\n        source,\n        0,\n        0,\n        640,\n        480\n      );\n\n      const now = performance.now();\n\n      if (this.lastTime > 0) {\n        const interval = now - this.lastTime;\n\n        if (interval > 0) {\n          this.fps = (1000 / interval).toFixed(2);\n        }\n      }\n\n      this.lastTime = now;\n\n      this.frame = data.frame_id;\n      this.min = minT.toFixed(2);\n      this.max = maxT.toFixed(2);\n      this.avg = (sum / 768).toFixed(2);\n\n      this.renderTime = (now - start).toFixed(2);\n\n      this.status = \"Receiving thermal data\";\n    }\n  }\n};\n</script>\n",
+    "noerr": 0,
+    "storeOutMessages": true,
+    "passthru": true,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 750,
+    "y": 240,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "26f756281c672697",
+    "type": "function",
+    "z": "8e0eb1eb0c282db2",
+    "name": "Prepare Thermal Storage",
+    "func": "\nconst d = msg.payload;\n\n// 1. Validate thermal frame\nif (!d || !Array.isArray(d.pixels)) {\n    node.warn(\"Invalid thermal data\");\n    return null;\n}\n\nif (d.pixels.length !== 768) {\n    node.warn(\"Expected 768 pixels\");\n    return null;\n}\n\nif (!d.pixels.every(Number.isFinite)) {\n    node.warn(\"Invalid temperature values\");\n    return null;\n}\n\n// 2. Save one frame per second\nconst now = Date.now();\nconst last = context.get(\"lastSaved\") || 0;\n\nif (now - last < 1000) {\n    return null;\n}\n\ncontext.set(\"lastSaved\", now);\n\n// 3. Prepare MongoDB document\nconst document = {\n    received_at: new Date(),\n    device_id: d.device_id,\n    sensor_type: \"thermal\",\n    test_run: \"thermal-ws-continuous\",\n    schema_version: d.schema_version,\n    frame_id: d.frame_id,\n    capture_ms: d.capture_ms,\n    width: d.width,\n    height: d.height,\n    unit: d.unit,\n    pixels: d.pixels\n};\n\n// 4. Send to MongoDB\nmsg.payload = [document];\n\nnode.status({\n    fill: \"green\",\n    shape: \"dot\",\n    text: \"Sending frame \" + d.frame_id\n});\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 750,
+    "y": 460,
+    "wires": [
+      [
+        "d2387d2f0c0d1b15"
+      ]
+    ]
+  },
+  {
+    "id": "d2387d2f0c0d1b15",
+    "type": "mongodb4",
+    "z": "8e0eb1eb0c282db2",
+    "clientNode": "523e901ce9b493a2",
+    "mode": "collection",
+    "collection": "thermal_frames",
+    "operation": "insertOne",
+    "output": "toArray",
+    "maxTimeMS": "0",
+    "handleDocId": false,
+    "name": "",
+    "x": 940,
+    "y": 620,
+    "wires": [
+      [
+        "1e23093443317794"
+      ]
+    ]
+  },
+  {
+    "id": "1e23093443317794",
+    "type": "debug",
+    "z": "8e0eb1eb0c282db2",
+    "name": "MongoDB Debug",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1130,
+    "y": 740,
+    "wires": []
+  },
+  {
+    "id": "bce24c3f4338d8e2",
+    "type": "websocket-listener",
+    "path": "/thermal",
+    "wholemsg": "false"
+  },
+  {
+    "id": "43ed330b0353bcbe",
+    "type": "ui-group",
+    "name": "Thermal Camera",
+    "page": "4544af16fd56a63e",
+    "width": "12",
+    "height": "10",
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default",
+    "keepLoaded": false,
+    "tab": ""
+  },
+  {
+    "id": "523e901ce9b493a2",
+    "type": "mongodb4-client",
+    "name": "SD5531 ROCK MongoDB",
+    "protocol": "mongodb",
+    "hostname": "",
+    "port": "",
+    "dbName": "sd5531",
+    "appName": "",
+    "authSource": "",
+    "authMechanism": "DEFAULT",
+    "tls": false,
+    "tlsCAFile": "",
+    "tlsCertificateKeyFile": "",
+    "tlsInsecure": false,
+    "connectTimeoutMS": "30000",
+    "socketTimeoutMS": "0",
+    "minPoolSize": "0",
+    "maxPoolSize": "100",
+    "maxIdleTimeMS": "0",
+    "uri": "",
+    "advanced": "{}",
+    "uriTabActive": "tab-uri-advanced"
+  },
+  {
+    "id": "4544af16fd56a63e",
+    "type": "ui-page",
+    "name": "Thermal Monitor",
+    "ui": "758d66db5ce8c823",
+    "path": "/page1",
+    "icon": "home",
+    "layout": "grid",
+    "theme": "11373c3f339e8b0a",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "tabs": [],
+    "order": 2,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "758d66db5ce8c823",
+    "type": "ui-base",
+    "name": "My Dashboard",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "default",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 1,
+    "showDisconnectNotification": true,
+    "allowInstall": false
+  },
+  {
+    "id": "11373c3f339e8b0a",
+    "type": "ui-theme",
+    "name": "Default Theme",
+    "colors": {
+      "surface": "#fcfcfd",
+      "primary": "#0d74ce",
+      "bgPage": "#f9f9fb",
+      "groupBg": "#ffffff",
+      "groupOutline": "#d9d9e0"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "4px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "457dd995605fcd5b",
+    "type": "global-config",
+    "env": [],
+    "modules": {
+      "@flowfuse/node-red-dashboard": "1.36.0",
+      "node-red-contrib-mongodb4": "3.4.0"
+    }
+  }
+]

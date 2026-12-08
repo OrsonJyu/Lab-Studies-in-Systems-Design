@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+- 2026-12-08 · 新增[服务器可靠性报告](docs/handoffs/2026-12-08-server-reliability-report.md)、[容器回退与整机验收手册](docs/commands/rock-maintenance.md)，更新日常巡检和排障。仅文档。
+
+- 2026-12-07 晚 · 记录[换电源后的恢复情况](docs/handoffs/2026-12-07-rock-debug.md)，补充 sysstat 历史采样、Tailscale 连接、NTP 与 RTC 检查。
+- 2026-12-07 · 拆分[日常启停](docs/commands/README.md)和[Debug 指令](docs/commands/debug.md)，补充共享 Node-RED 部署时间线检查。
+
+- 2026-12-07 · 新增[现场指令](docs/commands/README.md)、失联排查和传感器接入指南。保留 12 月 4 日 [NTP V4 与历史热图开发版本](project-thermal/README.md)，更新部署与待验收状态。
+- 2026-12-03 · 新增[热成像模块](project-thermal/README.md)，附脱敏固件、11 月 Node-RED flow 与外置硬盘迁移记录。
+
 - 新增[前端设计规范](docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格），供各组 Dashboard 页面统一外观和交互；数值取自摄像头控制台。
 - 2026-12-04 19:37 用 PR #15 的 `gecko_rock.py` 在 ROCK 上启用守宫录像：录像改存机械硬盘，早期片段已复制，`camera_events` 217 条同步、`camera_live` 开始写入，摄像头时间已校准；部署后录到一段守宫移动片段。
 - 2026-12-04 在 ROCK 上启用摄像头 Node-RED 流程（PR #14 的版本）：recorder 配置 `web.bind` 改为板子现在的团队网络地址（改前备份），重启 recorder 与网页服务；Node-RED camera 标签填入 `CAMERA_BASE`。实时画面可取，192 条事件记录写入 `sd5531.camera_events`。未改任何网络配置。

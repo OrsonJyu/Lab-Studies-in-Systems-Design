@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository_version": "1.5.0",
-  "updated_on": "2026-12-04",
+  "updated_on": "2026-12-08",
   "timezone": "Asia/Hong_Kong",
   "course": {
     "code": "SD5531",
@@ -17,8 +17,8 @@
       "status": "user_confirmed",
       "confirmed_on": "2026-10-23",
       "decision": "D002",
-      "storage_scope": "SATA remains the project direction; short tests in home/school used system microSD",
-      "last_verified_test_storage": "system microSD / ext4"
+      "storage_scope": "System microSD for OS and Node-RED data. External HDD for MongoDB and camera recordings.",
+      "last_verified_test_storage": "External ext4 mount /mnt/sd5531-data, December 2026. Recheck before use."
     },
     "scope": [
       "video and thermal-array capture",
@@ -79,7 +79,7 @@
       "camera_clock_changed": "set from the ROCK via ONVIF, Manual time, 2026-11-05; see project-camera/experiments/2026-11-05-home-camera-clock-set/README.md",
       "camera_clock_after_power_loss": "lost: reverted to NTP and about 8 h slow at school on 2026-11-05; see project-camera/experiments/2026-11-05-school-recorder-first-run/README.md"
     },
-    "camera_implementation_status": "home_and_school_short_recordings_verified; shared_wired_home_reboot_verified; school_shared_baseline_site_retest_pending; motion_trigger_and_preroll_not_implemented",
+    "camera_implementation_status": "Motion-triggered recording with pre-roll and HDD storage reported on 2026-12-04. See docs/STATUS.md and PRs 14 and 15.",
     "candidate_tools": [
       "Python production controller",
       "Node-RED",
@@ -95,13 +95,56 @@
       "mongodb": "4.4.18, mongodb://127.0.0.1:27017/?directConnection=true",
       "database": "sd5531",
       "device_discovery": "mDNS (not yet tested on ESP32)",
-      "camera_flow_status": "not_implemented",
-      "open": "Node-RED container network mode vs 127.0.0.1; camera isolated switch connectivity; whether D015 Mac storage stays"
+      "camera_flow_status": "deployed_2026_12_04_availability_unverified",
+      "open": "Recheck LAN and remote access, storage, post-boot timekeeping, history rendering, ESP32 mDNS and per-device throughput.",
+      "node_red_container": "sd5531-nodered",
+      "network_mode": "host",
+      "mongo_service": "sd5531-mongo44.service",
+      "thermal": {
+        "collection": "thermal_frames",
+        "websocket": "/thermal",
+        "single_device": "observed",
+        "history": "blank page reported 2026-12-04, fix unverified",
+        "ntp_v4": "compiled only"
+      },
+      "reliability_2026_12_08": {
+        "report": "docs/handoffs/2026-12-08-server-reliability-report.md",
+        "runbook": "docs/commands/rock-maintenance.md",
+        "scheduled_backup_seconds": 46,
+        "isolated_restore": {"mongodb_collections_passed": 15, "mongodb_documents": 112022, "node_red": "healthy_safe_mode_flows_stopped"},
+        "failure_email_received": true,
+        "recovery_heartbeat_sent": true,
+        "recovery_email": "unconfirmed",
+        "pending": ["container_log_rotation", "supervised_full_reboot", "post_boot_writes", "camera_recovery_by_Kecheng"]
+      },
+      "monitoring_2026_12_07": {
+        "collector": "sysstat-collect.timer",
+        "schedule_seconds": 60,
+        "timer_override_observed": true,
+        "continuous_samples_verified": false,
+        "tailscaled_observed_running": true,
+        "tailscaled_after_reboot_verified": false
+      },
+      "host_time_2026_12_07": {
+        "timezone": "Asia/Hong_Kong",
+        "source": "stdtime.gov.hk",
+        "synchronized": true,
+        "rtc_written_utc_and_read_back": true,
+        "power_loss_retention_verified": false
+      },
+      "incident": {
+        "reported_since": "2026-12-06",
+        "symptom": "Node-RED unreachable for some users",
+        "host_access": "Operator reported access restored after power supply replacement on 2026-12-07",
+        "recovery_scope": "End-to-end Node-RED, camera and thermal service continuity",
+        "root_cause": null,
+        "recovery_verified": false
+      }
     },
     "unconfirmed": [
       "camera brand, actual motion-event delivery/latency and PoE compatibility; ONVIF-reported model string, firmware and event topics read in home",
       "clock persistence and drift: ROCK set from Mac on 2026-11-05 (about 10 ms residual) but no time source on the wired lab subnet; camera set from the ROCK via ONVIF to Manual time on 2026-11-05 (was about 28 days slow, 0.3 s after); persistence across power cycles and drift untested",
-      "SATA connection, power, mounting and recording",
+      "External disk stability, boot-time mounting and recovery after disconnect",
       "camera clock, packet timestamps and event alignment",
       "retention policy and pre/post durations",
       "shared timestamps, IDs, event labels and owners",
@@ -247,7 +290,13 @@
     "school_environment": "project-camera/environments/school/README.md",
     "shared_network_guide": "docs/guides/SHARED_WIRED_NETWORK_GUIDE.md",
     "network_checker": "project-camera/src/network/README.md",
-    "latest_handoff": "docs/handoffs/2026-11-05-shared-wired-baseline.md"
+    "latest_handoff": "docs/handoffs/2026-11-05-shared-wired-baseline.md",
+    "thermal_handoff_2026_12_03": "project-thermal/AGENTS.md",
+    "rock_debug_2026_12_07": "docs/handoffs/2026-12-07-rock-debug.md",
+    "debug_commands": "docs/commands/debug.md",
+    "commands": "docs/commands/README.md",
+    "troubleshooting": "docs/commands/troubleshooting.md",
+    "sensor_onboarding": "docs/guides/SENSOR_ONBOARDING.md"
   },
   "evidence_policy": "Do not infer implementation from plans, physical results from compilation, submission from local files, or health from behavior alone.",
   "active_workstreams": [

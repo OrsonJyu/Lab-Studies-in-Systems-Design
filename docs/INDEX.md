@@ -4,6 +4,11 @@
 
 | 文档 | 内容 / Purpose |
 | --- | --- |
+| [12 月 8 日英文技术报告](handoffs/2026-12-08-server-reliability-report.md) · [维护与回退](commands/rock-maintenance.md) | 双盘备份、恢复演练、监控、日志轮转与整机验收 |
+| [12 月 7 日晚现场记录](handoffs/2026-12-07-rock-debug.md) | 换电源后恢复操作、sysstat、NTP、RTC 和远程访问复测 |
+| [日常指令](commands/README.md) · [Debug 指令](commands/debug.md) · [失联排查](commands/troubleshooting.md) | 连接、挂载、数据库、摄像头、固件、备份与停机 |
+| [热成像模块](../project-thermal/README.md) · [历史页](../project-thermal/flows/history/README.md) | V2 与 NTP V4、写库、历史查询与回放测试 |
+| [各组传感器接入](guides/SENSOR_ONBOARDING.md) | WebSocket 两种方向、独立页面与查库验收 |
 | [共用有线指南](guides/SHARED_WIRED_NETWORK_GUIDE.md) | home/school 同一配置、旧配置去向、开机验收和恢复边界 |
 | [接续上下文](handoffs/2026-11-05-shared-wired-baseline.md) | 当前完成项、私有参数入口、下一阶段实验和发布状态 |
 | [网络检查器](../project-camera/src/network/README.md) | 加载一份私有 JSON 的只读地址/路由/身份/自动连接检查 |

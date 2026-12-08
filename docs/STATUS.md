@@ -1,12 +1,18 @@
 # 当前状态 / Current status
 
-核对日期：**2026-11-05，香港**。[D014](DECISIONS.md)明确 home/school 共用有线配置；场地标签仍分别记录结果。完整接续见[上下文](handoffs/2026-11-05-shared-wired-baseline.md)。
+**2026-12-08 · [服务器可靠性](handoffs/2026-12-08-server-reliability-report.md)**　04:00 自动备份及两项隔离恢复通过。故障邮件已收到，恢复心跳已发送，恢复邮件待确认。日志轮转、重启后自动写入和 Kecheng 负责的录像恢复待验。现场无人，暂停[中断性维护](commands/rock-maintenance.md)。
+
+**2026-12-07 晚 · ROCK 已恢复操作，业务待复测。** 现场人员更换电源后可继续操作主机，随后核对了每分钟 sysstat 调度和香港时间同步。失联根因、停写范围及 Node-RED、录像和热成像的连续性仍待确认。详见[时间线与复测清单](handoffs/2026-12-07-rock-debug.md)和[历史资源查询](commands/debug.md#sar)。
+
+当前联调用团队路由器。11 月摄像头实验使用独立交换机。[D014](DECISIONS.md)明确 home/school 共用有线配置；场地标签仍分别记录结果。完整接续见[上下文](handoffs/2026-11-05-shared-wired-baseline.md)。
 
 | 项目 | 当前状态 | 依据 |
 | --- | --- | --- |
+| 热成像 | 12 月 3 日单设备实时显示与外盘写入有记录，一次查询得到 61 帧，每帧 768 个值。12 月 4 日反馈历史页无图。V4 和播放器为开发快照，尚待现场核对 | [交接](../project-thermal/AGENTS.md) · [历史页](../project-thermal/flows/history/README.md) |
+| 跨组联调 | 每组负责自己的 UI。接入 Team02 共享 Dashboard 2.0 的组各建 Page。两块板并发与长时间稳定性待测 | [接入指南](guides/SENSOR_ONBOARDING.md) |
 | 课程与完整范围 | SD5531；豹纹守宫视频、热阵列、存储/访问、定位/识别探索和跨组对齐 | [SCOPE](SCOPE.md) |
-| 主机与存储 | ROCK 4C+ / Debian 12 / aarch64；测试用系统 microSD；录像核对后移到 Mac 的 `recordings/`，ROCK 只暂存（D015）；SATA 仍未验收 | D002 / D012 / D015 |
-| 共用网络 | 三个数据端接独立交换机；Mac Wi-Fi 仅外网；同一私有 JSON、同一 lab-wired，自动连接/优先级 100、有线无默认路由 | [统一指南](guides/SHARED_WIRED_NETWORK_GUIDE.md) |
+| 11 月录像测试环境 | ROCK 4C+ / Debian 12 / aarch64；测试用系统 microSD；录像核对后移到 Mac 的 `recordings/`，ROCK 只暂存（D015）；12 月外盘部署见下 | D002 / D012 / D015 |
+| 11 月共用网络 | 三个数据端接独立交换机；Mac Wi-Fi 仅外网；同一私有 JSON、同一 lab-wired，自动连接/优先级 100、有线无默认路由 | [统一指南](guides/SHARED_WIRED_NETWORK_GUIDE.md) |
 | 旧配置整理 | 保留有线 UUID/地址；school-camera 改名 lab-wired；三份旧无线 profile 保留为手动，没有关闭全局射频 | [恢复实验](../project-camera/experiments/2026-11-05-home-wired-recovery/README.md) |
 | home 开机恢复 | SD 检查发现有线不自启和待恢复日志；完成备份、恢复、单行修改；装卡启动及统一后正常重启均自动恢复 SSH | [结构化结果](../project-camera/experiments/2026-11-05-home-wired-recovery/result.json) |
 | home 当前链路 | 主机密钥、静态地址/路由、端口和远端状态检查通过；重启后三秒解码 60 帧，无错误，未保存新录像 | [health](../project-camera/experiments/2026-11-05-home-wired-recovery/health-check.json) · [video](../project-camera/experiments/2026-11-05-home-wired-recovery/video-check.json) |
@@ -14,13 +20,13 @@
 | school 后续短录 | 10-30 较早网络/预览后恢复板卡管理，17:40 起完成 60.001 秒、1200 帧、完整解码及复制哈希核对；JSON 已补录，原片本地保留 | [school 录像](../project-camera/experiments/2026-10-30-school-camera-recording/README.md) |
 | school 新基线 | 2026-11-05 学校现场只读检查 9 项通过，录制程序连续运行约 2.5 小时保存 86 个完整事件；板卡当天两次在轻负载下突然停止（约 12:15、18:30），都在重插电后恢复，日志末尾有未写入的全零数据，疑似供电问题、未证实（[记录](../project-camera/experiments/2026-11-05-school-recorder-first-run/README.md)）；旧热点/802.1X 观察不作为全部校园隔离证明 | [school](../project-camera/environments/school/README.md) |
 | 码流与接口 | 主/子码流 2560×1440 / 800×448、20 fps，关键帧间隔实测 2 秒；ONVIF 公告运动事件（PullPoint），没有录像/回放服务；子码流解码约占 6 核 3.6% | [只读探测](../project-camera/experiments/2026-11-05-home-stream-probe/README.md) |
-| 时间与录制服务 | ROCK 已于 2026-11-05 按 Mac 时间校准（偏差约 10 毫秒，重启后保持未验证）；摄像头时间已于同日按 ROCK 设置为手动时间（原慢约 28 天，修改后差 0.3 秒，[记录](../project-camera/experiments/2026-11-05-home-camera-clock-set/README.md)），断电后**不能保持**（学校现场断电后回到 NTP、慢约 8 小时），漂移未测；包时间戳/DTS、事件边界仍待核；通用持久录制服务未实现 | [当前工作流](workstreams/active/ws-preroll-recording.md) |
+| 时间与录制服务 | ROCK 已通过 stdtime.gov.hk 同步，使用香港时区，RTC 按 UTC 写入并读回。断电保持、相机与 ESP32 时间对齐和录像自启仍待验证 | [当晚记录](handoffs/2026-12-07-rock-debug.md) · [相机校时历史](../project-camera/experiments/2026-11-05-home-camera-clock-set/README.md) |
 | 延迟 | 拍摄到 ROCK 约 0.23 秒（中位）；触发后才录会丢开头约 0.4 秒以上，需滚动缓存；预览显示与检测延迟未测 | [延迟实验](../project-camera/experiments/2026-11-05-home-latency/README.md) |
 | 事件录制 | recorder 0.2：内存盘 2 秒分段缓存 + 子码流帧差运动检测（也可手动触发）；home 手挥动四个事件均自动录制，手出现前保留 3.7–4.65 秒，检测延迟约 0.5–0.65 秒；守宫场景阈值、断流恢复、长期运行未做 | [手挥动](../project-camera/experiments/2026-11-05-home-motion-hand-test/README.md) · [手动](../project-camera/experiments/2026-11-05-home-recorder-manual-trigger/README.md) · [代码](../project-camera/src/recorder/README.md) |
 | 网页 | recorder 0.3 的局域网页面：实时画面、录制状态、带时间戳标记的时间轴和片段回放；无登录，只绑定隔离实验网；2026-11-05 用户在自己浏览器中确认可用（同期 6 个运动事件均保存成功，无断流或进程退出记录） | [说明](../project-camera/src/recorder/README.md) |
-| 下一项实验 | 手部模拟运动触发、静止 n 秒结束、前段完整性和延迟；网站为后续可选，n/预录长度未定 | [接续上下文](handoffs/2026-11-05-shared-wired-baseline.md) |
+| 11 月实验计划 | 手部模拟运动触发、静止 n 秒结束、前段完整性和延迟；网站为后续可选，n/预录长度未定 | [接续上下文](handoffs/2026-11-05-shared-wired-baseline.md) |
 | Node-RED / MongoDB 部署（12 月 4 日） | 都在唯一一块 ROCK 4C+（现接团队路由器），Node-RED :1880（Docker），MongoDB 4.4.18 / 数据库 `sd5531`。用一键部署脚本启用守宫录像：守宫移动触发，录像存机械硬盘 `/mnt/sd5531-data/camera/recordings`（早期片段已复制），`camera_events` 217/217 条同步，`camera_live` 每秒一条；部署后 19:40 录到一段 12 秒守宫移动片段；摄像头时间已校准。长期运行、重启后自启、运行中硬盘掉线未验证 | D016 · [PR #14](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/14) · [PR #15](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/15) |
-| 尚未验收 | 预录制、SATA、长期/异常断电恢复、所有 Wi-Fi 兼容、热阵列/行为性能和跨组接口 | [ROADMAP](ROADMAP.md) |
+| 尚未验收 | 预录时长稳定性、外盘掉线保护、长期/异常断电恢复、所有 Wi-Fi 兼容、热阵列/行为性能和跨组接口 | [ROADMAP](ROADMAP.md) |
 
 确认了网络不自启的缺陷，同时也恢复了文件系统日志；未用单变量实验确定唯一根因。一次冷启动和一次正常重启不等于异常断电或持续服务恢复。共用配置不取消场地复测，也不等于已自动识别/切换任意 Wi-Fi。
 
