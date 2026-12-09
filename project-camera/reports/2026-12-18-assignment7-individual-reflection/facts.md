@@ -131,7 +131,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 
 ## 7. Owner's own statements
 
-Source: owner's answers, written in Chinese and translated by the coordinator (Orca messages `msg_0f32ad5636aa` batch 1, `msg_d5a30eb600d6` batch 2 and `msg_56a2412a10b1` batch 3, 9 Dec). These are the owner's views, not repository facts.
+Source: owner's answers, written in Chinese and translated by the coordinator (Orca messages `msg_0f32ad5636aa` batch 1, `msg_d5a30eb600d6` batch 2, `msg_56a2412a10b1` batch 3, and batch 4 dictated by voice and sent with task `task_b467f59df48b`, 9 Dec; the coordinator corrected a few mis-transcribed words). These are the owner's views, not repository facts.
 
 | Topic | Statement |
 | --- | --- |
@@ -140,9 +140,16 @@ Source: owner's answers, written in Chinese and translated by the coordinator (O
 | AI agents | Did a lot of "vibe coding" with AI agents and thinks it is a very important skill now. Setting up their own GitHub repository made the workflow smoother and turned many ideas into deployed code. Wants this mentioned honestly. |
 | Weaknesses | Managed the brief and their time less well than they should have, so the team reacted more slowly to problems and changes. The course schedule and constantly changing tasks added difficulty. In the end almost all problems were solved and the project was finished together through everyone's effort. |
 | Collaboration (batch 2, `msg_d5a30eb600d6`) | Inside the team: set up the GitHub repository management rules. Across teams: helped set up shared design guidelines and communication guidelines. Team 07: "we" caught the flicker in time, discussed it together and agreed a solution (Team 07 raised PWM from 1 kHz to 19 kHz; "we" improved the camera algorithm so flicker no longer affects detection); the problem was solved. The coordinator asked that the batch 1 weaknesses serve as the difficult experience. |
-| Server (batch 3) | Teammates installed Docker, Node-RED and MongoDB on the ROCK; Haolin Yang was responsible for the server. Until the owner says more, the draft states only that Haolin looked after the server stack and wrote the outage and backup-restore reports (coordinator, after the Gemini review). The owner's part was debugging them and helping each team connect and get its data in. Do not claim the owner installed any of it. |
+| Server (batch 3) | Teammates installed Docker, Node-RED and MongoDB on the ROCK; Haolin Yang was responsible for the server. The owner's part was debugging them and helping each team connect and get its data in. Do not claim the owner installed any of it. |
 | Teammates (batch 3) | Haolin Yang: server stack (ROCK, Docker, Node-RED, MongoDB) and the thermal camera with Eric James Liu. Yichen Zhang: wiring, cable routing and hardware accessories, plus communication between teams. Eric James Liu: thermal camera, with Haolin Yang. |
 | Background (batch 3) | Studied Industrial Design. A previous team project was an electric vendor van. No further details given; the draft does not add any. |
+| Server operations (batch 4) | Haolin did the backups. Later the owner joined Haolin in managing the server remotely, and on their own initiative did monitoring and recovery tests. Owner-stated; the repository's 8 Dec report (3.1) names Haolin as contributor and does not say who did each step. |
+| Teamwork inside Team 02 (batch 4) | Not very deep: basically each member took their own tasks and worked on them, and they helped each other along the way. |
+| Results of the rules and guidelines (batch 4) | The project ran more efficiently; the team's UI became more consistent overall; finding debug logs and testing methods became faster. |
+| Compared with the van project (batch 4) | Collaboration this time was clearly more efficient. The owner took on more of the leadership role, assigned tasks, and took the hardest part, the IP camera, themself. Relying on their own ability, the project moved fast and efficiently, better than the van project. Before, their own ability was weaker and their sense of leading a team lower. This time their understanding of the brief and of the final result was very clear. |
+| Next time (batch 4) | Improve time management and project management habits. They often managed the parts they could finish themself very well, but did not communicate in time about whether teammates and the team could finish a given piece or demo. When the teacher pointed out changes to deliverables or goals, the team did not respond in time. |
+| Industrial Design (batch 4) | Industrial Design gave them a fairly engineering-minded way of thinking about how the camera should capture the gecko. With vibe coding, the coding itself was not very hard; the real challenges were the approach and how to think when testing and debugging, which they see as coming from their Industrial Design background. |
+| Future value (batch 4) | The gain is mostly about how people and AI work together now: in an engineering project the owner's role is more the decision-maker controlling the direction, and much hands-on work (coding, UI) can be handed to AI. What matters is managing the project, setting up a good, consistent GitHub repository, and writing rules so AI carries out their ideas well. A very useful experience and gain. |
 
 ## 8. Still not in any source
 
