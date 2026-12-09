@@ -49,6 +49,17 @@ python3 project-camera/deploy/gecko_rock.py start --camera camera02   # 只启�
 
 最后只打开 Node-RED 页面 `/dashboard/camera`；各摄像头的录制网页地址只打印出来，不自动打开。
 
+## 只更新控制台页面
+
+只改了 [`camera-console.vue`](../flows/camera-console.vue)（并同步进 `camera-recorder.json`）时，不用跑 `start`：
+
+```sh
+python3 project-camera/deploy/update_console.py http://<ROCK>:1880           # 只看会改什么
+python3 project-camera/deploy/update_console.py http://<ROCK>:1880 --apply   # 备份全部 flow 后更新
+```
+
+它只替换 Camera console 节点（`c5531ca000000014`）的界面源码，其他节点保持服务器上的原样：其他组的标签、页面顺序、各摄像头地址都不动；录制程序不重启。部署前全部 flow 备份到 `.local/backups/`，部署后回读核对。
+
 ## 现场配置
 
 地址和登录用户放在被忽略的 `.local/rock-deploy.json`（0600）。没有这个文件时脚本会逐项询问：ROCK 地址、登录用户名、已信任的主机密钥别名、摄像头地址。摄像头密码只存在 ROCK 的 `~/sd5531/private/`（0600），脚本从不打印。
