@@ -129,6 +129,18 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 | "Submission: Assignment 3 - SD5531_2026_S1_Team02" (no pageId recorded) | `docs/STATUS.md` |
 | A6 module pages (IP camera, server, etc.) | not created yet (TASK) |
 
-## 7. Not in any source (owner only)
+## 7. Owner's own statements
 
-How collaboration felt; opinions of teammates; previous studies and team projects; what the owner would do differently; biggest growth; future plans; how Team 07 and the Hiding team were contacted and what they said; who did wiring and vivarium work.
+Source: owner's answers, batch 1, written in Chinese and translated by the coordinator (Orca message `msg_0f32ad5636aa`, 9 Dec). These are the owner's views, not repository facts.
+
+| Topic | Statement |
+| --- | --- |
+| Growth | Learned to keep a global view and a sense of leadership while finishing the details of their own work; examples: debugging the database and Node-RED, and helping every team upload its data successfully. Did not have that big-picture awareness before. |
+| Contribution | Sees themself as one of the main contributors to the team's direction, including refining the project brief early on and choosing the most complex part, the camera algorithm and application. |
+| AI agents | Did a lot of "vibe coding" with AI agents and thinks it is a very important skill now. Setting up their own GitHub repository made the workflow smoother and turned many ideas into deployed code. Wants this mentioned honestly. |
+| Weaknesses | Managed the brief and their time less well than they should have, so the team reacted more slowly to problems and changes. The course schedule and constantly changing tasks added difficulty. In the end almost all problems were solved and the project was finished together through everyone's effort. |
+| Server | Supports "debugged the database and Node-RED and helped every team get its data in". Does **not** yet support "installed Docker, Node-RED or MongoDB" (coordinator, same message). |
+
+## 8. Still not in any source (owner only)
+
+Who installed Docker, Node-RED and MongoDB on the ROCK; the other teammates' names and roles; how Team 07 and the Hiding team were contacted and what they said; a difficult collaboration experience between people; previous studies and team projects.
