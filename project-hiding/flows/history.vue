@@ -20,6 +20,7 @@
       </form>
       <p v-if="rangeInvalid" class="invalid" aria-live="polite">{{ rangeInvalid }}</p>
 
+      <p v-if="removeError" class="invalid" role="alert">Weigh-in not deleted: {{ removeError }}</p>
       <div v-if="error" class="state" role="alert"><p class="invalid">Could not load records: {{ error }}</p><button @click="load">Retry</button></div>
       <div v-else-if="loading && !rows.length" class="state" role="status">Loading…</div>
       <div v-else-if="!rows.length" class="state">No records in this period</div>
@@ -27,11 +28,15 @@
         <p class="hint summary" role="status">{{ rows.length.toLocaleString('en-GB') }} {{ rows.length === 1 ? 'row' : 'rows' }}{{ loading ? ' · Loading…' : '' }}{{ rows.length >= 5000 ? ' · Only the newest 5,000 are shown. Shorten the range to see older records.' : '' }}{{ usedBucket && usedBucket !== bucket ? ' · Averaged over ' + duration(usedBucket) + ' steps to fit the range.' : '' }}{{ table === 'weights' && !weightRange ? ' · No healthy weight range set (Habitat page, Edit ranges).' : '' }}</p>
         <div :class="['table-wrap', { stale: loading }]" tabindex="0" aria-label="Scrollable records table">
           <table>
-            <thead><tr><th>Time</th><th v-for="column in columns" :key="column.label" :class="{ numeric: 'digits' in column }">{{ column.label }}</th></tr></thead>
+            <thead><tr><th>Time</th><th v-for="column in columns" :key="column.label" :class="{ numeric: 'digits' in column }">{{ column.label }}</th><th v-if="table === 'weights'" class="actions" aria-label="Actions"></th></tr></thead>
             <tbody>
               <tr v-for="(row, index) in rows" :key="index">
                 <td><time :datetime="row.t">{{ localTime(row.t) }}</time></td>
                 <td v-for="column in columns" :key="column.label" :class="{ numeric: 'digits' in column }">{{ cell(row, column) }}</td>
+                <td v-if="table === 'weights'" :class="['actions', { confirming: removing === row.id }]">
+                  <template v-if="removing === row.id"><span>Delete {{ cell(row, columns[0]) }} g from {{ localTime(row.t) }}?</span><button class="small danger" :disabled="removeBusy" @click="remove(row)">Delete</button><button class="small cancel" @click="removing = null">Cancel</button></template>
+                  <button v-else-if="row.id" class="small" :aria-label="'Delete weigh-in ' + cell(row, columns[0]) + ' g, ' + localTime(row.t)" @click="askRemove(row)">Delete</button>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -49,7 +54,7 @@ export default {
       presets: [{hours: 24, label: '24 h'}, {hours: 168, label: '7 days'}, {hours: 720, label: '30 days'}],
       buckets: [{seconds: 60, label: '1 min'}, {seconds: 600, label: '10 min'}, {seconds: 3600, label: '1 h'}],
       table: 'climate', preset: 24, bucket: 60, from: '', to: '',
-      weightRange: null, rows: [], loaded: null, usedBucket: 0, loading: false, error: '', request: 0,
+      weightRange: null, removing: null, removeBusy: false, removeError: '', rows: [], loaded: null, usedBucket: 0, loading: false, error: '', request: 0,
       tables: {
         calibration: [
           {label: 'Command', text: row => ({ZeroScale: 'Zero scale', CalibrateScale: 'Calibrate'})[row.c] || row.c},
@@ -88,6 +93,7 @@ export default {
     choose(table) {
       if (table === this.table) return;
       this.table = table;
+      this.removeError = '';
       this.rows = [];
       this.load();
     },
@@ -142,6 +148,25 @@ export default {
       if (typeof value === 'boolean') return value ? 'Yes' : 'No';
       if (typeof value !== 'number' || !('digits' in column)) return String(value);
       return column.digits === 'auto' ? String(Math.round(value * 10) / 10) : this.num(value, column.digits);
+    },
+    askRemove(row) {
+      this.removing = row.id;
+      // Cancel takes the focus, so Enter cannot delete by accident.
+      this.$nextTick(() => this.$el.querySelector('td .cancel')?.focus());
+    },
+    async remove(row) {
+      this.removeBusy = true;
+      this.removeError = '';
+      try {
+        const response = await fetch('/hiding-api/weights/' + encodeURIComponent(row.id), {method: 'DELETE'});
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.error || 'Request failed (' + response.status + ')');
+      } catch (error) {
+        this.removeError = error instanceof TypeError ? 'Cannot reach the server' : error.message;
+      }
+      this.removing = null;
+      this.removeBusy = false;
+      await this.load();
     },
     weightStatus(row) {
       // Judged against the range set on the Habitat page as it is now; the record itself stores no status.
@@ -221,6 +246,12 @@ export default {
 .habitat-history button:disabled{opacity:.46;cursor:not-allowed}
 .habitat-history button:focus-visible,.habitat-history input:focus-visible,.habitat-history .table-wrap:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .habitat-history .primary{background:#006fe8;color:#fff}
+.habitat-history .small{padding:3px 10px;font-size:12px}
+.habitat-history .danger{background:#fcebec;color:#a13436}
+.habitat-history .actions{text-align:right}
+.habitat-history .actions>*{margin-left:8px}
+.habitat-history .confirming{min-width:230px;white-space:normal}
+.habitat-history .confirming span{display:block;margin:0 0 6px;font-weight:600}
 .habitat-history .segments{display:flex;max-width:100%;padding:3px;border-radius:8px;background:#efeff4}
 .habitat-history .segments button{padding:6px 12px;background:transparent;color:var(--muted);font-size:13px;white-space:nowrap}
 .habitat-history .segments .selected{background:#fff;color:var(--ink);box-shadow:0 1px 3px #19193122}

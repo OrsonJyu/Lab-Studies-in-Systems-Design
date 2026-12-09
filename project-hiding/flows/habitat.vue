@@ -5,7 +5,7 @@
       <p :class="['feedback', messageTone]" role="status">{{ message }}</p>
       <div class="habitat-links">
         <span :class="['badge', online ? 'ok' : 'neutral']"><i></i>{{ online ? 'Connected' : 'Offline' }}</span>
-        <button class="small" @click="openRanges">Edit ranges</button>
+        <button class="small" @click="openRanges()">Edit ranges</button>
         <a href="/dashboard/habitat-history">History data</a>
         <a href="/#flow/17cd93861a9bb2a6" target="_blank" rel="noopener">Flow editor ↗</a>
       </div>
@@ -56,7 +56,16 @@
             <div class="weigh-ins">
               <header><h3>Weigh-ins</h3><span class="hint">{{ rows.length }} {{ rows.length === 1 ? 'record' : 'records' }}</span></header>
               <div v-if="rows.length" class="records" tabindex="0" aria-label="Scrollable weigh-in records">
-                <div v-for="(recorded, index) in rows" :key="index" class="row"><time :datetime="new Date(recorded.t).toISOString()">{{ recordDate(recorded.t) }}</time><span v-if="weightTag(recorded.w)" class="badge warn">{{ weightTag(recorded.w) }}</span><strong>{{ num(recorded.w, 1) }} g</strong></div>
+                <div v-for="recorded in rows" :key="recorded.id || recorded.t" class="row">
+                  <template v-if="removing === recorded.id">
+                    <span class="confirm">Delete {{ num(recorded.w, 1) }} g from {{ recordDate(recorded.t) }}?</span>
+                    <button class="small danger" :disabled="removeBusy" @click="remove(recorded)">Delete</button><button class="small cancel" @click="removing = null">Cancel</button>
+                  </template>
+                  <template v-else>
+                    <time :datetime="new Date(recorded.t).toISOString()">{{ recordDate(recorded.t) }}</time><span v-if="weightTag(recorded.w)" class="badge warn">{{ weightTag(recorded.w) }}</span><strong>{{ num(recorded.w, 1) }} g</strong>
+                    <button v-if="recorded.id" class="icon" :aria-label="'Delete weigh-in ' + num(recorded.w, 1) + ' g, ' + recordDate(recorded.t)" title="Delete" @click="askRemove(recorded)">×</button>
+                  </template>
+                </div>
               </div>
               <p v-else-if="!weightsError" class="hint">Use Record weight to save a reading.</p>
               <p v-if="weightsError" class="invalid" role="alert">Could not load weigh-ins: {{ weightsError }} <button @click="loadWeights">Retry</button></p>
@@ -65,7 +74,7 @@
           </div>
         </section>
         <section class="card controls scale">
-          <header><h3>Scale</h3><span class="hint">{{ rangeText('weight_g', 'g') }}</span></header>
+          <header><h3>Scale</h3><div v-if="weightRangeSet" class="range-edit"><span class="hint">{{ rangeText('weight_g', 'g') }}</span><button class="small" aria-label="Edit healthy weight range" @click="openRanges('weight_g')">Edit</button></div><button v-else class="small tinted" @click="openRanges('weight_g')">Set healthy weight range</button></header>
           <div class="scale-grid">
             <div class="live">
               <div><div class="hint">Live weight</div><div class="value">{{ num(d.weight_g, 1) }} <small>g</small></div></div>
@@ -119,7 +128,7 @@
         <h2 id="habitat-ranges-title">Healthy ranges</h2>
         <fieldset v-for="field in rangeFields" :key="field.key">
           <legend>{{ field.label }}</legend>
-          <label>Min<input v-model="draft[field.key].min" type="number" min="0" :max="field.limit" step="any"></label>
+          <label>Min<input v-model="draft[field.key].min" :data-range="field.key" type="number" min="0" :max="field.limit" step="any"></label>
           <label>Max<input v-model="draft[field.key].max" type="number" min="0" :max="field.limit" step="any"></label>
           <p v-if="draftProblems[field.key]" class="invalid" aria-live="polite">{{ draftProblems[field.key] }}</p>
         </fieldset>
@@ -146,7 +155,7 @@ export default {
         {key: 'humidity_pct', label: 'Humidity (%)', limit: 100},
         {key: 'weight_g', label: 'Weight (g)', limit: 10000}
       ],
-      weightsError: '', weightsRequest: 0, recording: false,
+      weightsError: '', weightsRequest: 0, recording: false, removing: null, removeBusy: false,
       heater: null, heaterKey: '', heaterPollAt: 0, heaterError: '', posting: false,
       switchOn: false, mode: 'maintain', low: 29, high: 30, target: 30, lastTarget: null,
       heaterModes: [{mode: 'maintain', label: 'Keep at'}, {mode: 'until', label: 'Heat to'}],
@@ -206,6 +215,7 @@ export default {
       }
       return {text: h.mode === 'maintain' ? 'Keep at ' + this.num(h.low_c, 1) + '–' + this.num(h.high_c, 1) + ' °C' : h.mode === 'until' ? 'Heat to ' + this.num(h.target_c, 1) + ' °C' : 'Heater off', tone: 'hint'};
     },
+    weightRangeSet() { return this.rangeStatus('weight_g', 0) !== ''; },
     draftProblems() {
       // Same rules as PUT /hiding-api/settings: both empty, or two numbers inside the limits with min below max.
       const problems = {};
@@ -328,10 +338,11 @@ export default {
         this.rangesRetryAt = Infinity;
       } catch {}
     },
-    openRanges() {
+    openRanges(focus) {
       this.rangeFields.forEach(({key}) => { this.draft[key] = {min: this.ranges[key]?.min ?? '', max: this.ranges[key]?.max ?? ''}; });
       this.rangeError = '';
       this.$refs.ranges.showModal();
+      if (focus) this.$refs.ranges.querySelector('[data-range="' + focus + '"]')?.focus();
     },
     async saveRanges() {
       if (this.saving || Object.keys(this.draftProblems).length) return;
@@ -350,7 +361,7 @@ export default {
     async api(path, body, method = 'POST') {
       let response;
       try {
-        response = await fetch(path, body ? {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
+        response = await fetch(path, body ? {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : method === 'DELETE' ? {method} : undefined);
       } catch {
         throw new Error('Cannot reach the server');
       }
@@ -420,13 +431,30 @@ export default {
         const seen = new Set();
         this.history = pages.flatMap(page => page?.rows || [])
           .filter(row => !seen.has(row.id ?? row.t) && seen.add(row.id ?? row.t))
-          .map(row => ({ t: Date.parse(row.t), w: row.weight_g }))
+          .map(row => ({ t: Date.parse(row.t), w: row.weight_g, id: row.id }))
           .filter(row => Number.isFinite(row.t) && Number.isFinite(row.w))
           .sort((a, b) => b.t - a.t);
         this.weightsError = '';
       } catch (error) {
         if (request === this.weightsRequest) this.weightsError = error.message;
       }
+    },
+    askRemove(recorded) {
+      this.removing = recorded.id;
+      // Cancel takes the focus, so Enter cannot delete by accident.
+      this.$nextTick(() => this.$el.querySelector('.records .cancel')?.focus());
+    },
+    async remove(recorded) {
+      this.removeBusy = true;
+      try {
+        await this.api('/hiding-api/weights/' + encodeURIComponent(recorded.id), null, 'DELETE');
+        this.say('Deleted the weigh-in of ' + this.num(recorded.w, 1) + ' g from ' + this.recordDate(recorded.t) + '.');
+      } catch (error) {
+        this.say('Weigh-in not deleted: ' + error.message, 'warn');
+      }
+      this.removing = null;
+      this.removeBusy = false;
+      await this.loadWeights();
     },
     async importWeighIns() {
       // One-time copy of the weigh-ins this browser used to keep; the old data stays in place.
@@ -566,6 +594,10 @@ export default {
 .habitat button:focus-visible,.habitat .records:focus-visible,.habitat input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .habitat .small{padding:5px 11px;font-size:13px}
 .habitat .tinted{background:#e8f2ff;color:var(--blue)}
+.habitat .danger{background:#fcebec;color:#a13436}
+.habitat .icon{flex:none;width:22px;height:26px;padding:0;border-radius:50%;background:transparent;color:var(--muted);font-size:17px;line-height:1}
+.habitat .icon:hover{background:#fcebec;color:#a13436}
+.habitat .range-edit{display:flex;align-items:center;gap:8px}
 .habitat .primary{background:#006fe8;color:#fff}
 .habitat .confirmed{color:#216f40;font-size:12px;font-weight:600}
 .habitat .invalid{color:#a13436;font-size:12px;font-weight:600}
@@ -587,7 +619,7 @@ export default {
 .habitat .segments .selected{background:#fff;color:var(--ink);box-shadow:0 1px 3px #19193122}
 .habitat .heater .segments{align-self:flex-start}
 .habitat .heater .segments button{padding:6px 14px;font-size:13px}
-.habitat .history-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,36%);grid-template-rows:minmax(0,1fr);gap:16px}
+.habitat .history-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,40%);grid-template-rows:minmax(0,1fr);gap:16px}
 .habitat .chart{min-width:0;height:306px;overflow:hidden}
 .habitat .chart svg{display:block;width:100%}
 .habitat .chart svg line{stroke:var(--line)}
@@ -596,10 +628,12 @@ export default {
 .habitat .weigh-ins{display:flex;flex-direction:column;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
 .habitat .weigh-ins header{margin-bottom:5px}
 .habitat .records{flex:1 0 auto;max-height:258px;overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#bdbdc8 #f0f0f4}
-.habitat .records .row{flex-wrap:wrap;gap:2px 8px;min-height:38px;padding:4px 6px 4px 0;border-bottom:1px solid var(--line)}
-.habitat .records time{margin-right:auto}
+.habitat .records .row{flex-wrap:wrap;gap:2px 6px;min-height:38px;padding:4px 6px 4px 0;border-bottom:1px solid var(--line)}
+.habitat .records time{margin-right:auto;font-size:13px}
+.habitat .records .confirm{flex-basis:100%;font-size:13px;font-weight:600}
+.habitat .records .small{flex:1;padding:4px 8px}
 .habitat .records .badge{padding:2px 6px;font-size:11px}
-.habitat .records strong{font-size:16px;white-space:nowrap}
+.habitat .records strong{font-size:15px;white-space:nowrap}
 .habitat .storage{margin-top:auto;padding-top:7px}
 .habitat dialog{width:min(420px,calc(100vw - 32px));padding:18px;border:0;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 24px 60px #00000047}
 .habitat dialog::backdrop{background:#0000004d}
@@ -630,7 +664,7 @@ export default {
   .habitat .camera{flex:1 1 0;min-height:230px}
   .habitat .thermal-frame{aspect-ratio:auto;flex:1;min-height:80px}
   .habitat .history{display:flex;flex-direction:column;flex:1 1 0;min-height:230px}
-  .habitat .history-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(150px,36%);grid-template-rows:minmax(0,1fr)}
+  .habitat .history-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(150px,46%);grid-template-rows:minmax(0,1fr)}
   .habitat .weigh-ins{border-top:0;border-left:1px solid var(--line);padding:0 0 0 16px}
   .habitat .scale-grid{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
   .habitat .live{grid-template-columns:none;align-items:stretch}

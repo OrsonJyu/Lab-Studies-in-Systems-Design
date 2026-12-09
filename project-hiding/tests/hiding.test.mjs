@@ -75,6 +75,11 @@ function sandbox() {
             if (storedSettings.has(filter._id) || upsert) storedSettings.set(replacement._id, replacement);
         }
         if (operation === 'aggregate') result = mock.rows;
+        if (operation === 'deleteOne' && msg.collection === 'hiding_weights') {
+            const oid = msg.payload[0].$expr.$eq[1].$toObjectId.toLowerCase();
+            const row = [...storedWeights].find(([, value]) => value._id === oid);
+            result = { acknowledged: true, deletedCount: row && storedWeights.delete(row[0]) ? 1 : 0 };
+        }
         if (operation === 'bulkWrite') {
             let upsertedCount = 0;
             for (const entry of msg.payload[0]) {
@@ -137,14 +142,21 @@ function sandbox() {
     }
 
     function http(method, path, payload, query = {}) {
-        const endpoint = [...nodes.values()].find(node =>
-            node.type === 'http in' && node.method === method.toLowerCase() &&
-            (node.url === path || (node.url.endsWith('/:table') &&
-                path.startsWith('/hiding-api/history/'))));
+        let params = {};
+        const endpoint = [...nodes.values()].find(node => {
+            if (node.type !== 'http in' || node.method !== method.toLowerCase()) return false;
+            if (node.url === path) return true;
+            const [base, parameter] = node.url.split('/:');
+            if (!parameter || !path.startsWith(base + '/')) return false;
+            const value = path.slice(base.length + 1);
+            if (!value || value.includes('/')) return false;
+            params = { [parameter]: decodeURIComponent(value) };
+            return true;
+        });
         assert.ok(endpoint, path);
         const id = 'request-' + (++seq);
         send(endpoint.id, {
-            _msgid: id, req: { method, path, query, params: { table: path.split('/').at(-1) } },
+            _msgid: id, req: { method, path, query, params },
             res: { id }, payload
         }, id);
         flush();
@@ -714,6 +726,56 @@ test('weights validates the whole batch, accepts bounds and upserts by at', () =
     assert.equal(ops[1].updateOne.filter.at.getTime(), epoch + 1);
     assert.equal(ops[1].updateOne.upsert, true);
     assert.equal(options.ordered, false);
+});
+
+const weighInId = '672a6a46f53a38ec2432efc1';
+
+test('DELETE validates a 24-character hexadecimal weigh-in id', () => {
+    const s = sandbox();
+    const invalid = ['short', 'g'.repeat(24), weighInId + '1', weighInId + '\n', ' ' + weighInId];
+    for (const id of invalid) {
+        const request = s.http('DELETE', weights + '/' + encodeURIComponent(id));
+        assert.match(s.response(request, 400).error, /24 hexadecimal/);
+    }
+    assert.equal(s.calls.length, 0);
+    assert.equal(s.replies.length, invalid.length);
+});
+
+test('DELETE removes exactly the matched weigh-in and returns 404 on retry', () => {
+    const s = sandbox();
+    const other = { _id: '672a6a46f53a38ec2432efc2', weight_g: 51 };
+    s.storedWeights.set(epoch, { _id: weighInId, weight_g: 52 });
+    s.storedWeights.set(epoch + 1, other);
+    const uppercase = weighInId.toUpperCase();
+    const request = s.http('DELETE', weights + '/' + uppercase);
+    assert.deepEqual(s.response(request, 200), { deleted: 1 });
+    const [call] = s.calls;
+    assert.equal(call.collection, 'hiding_weights');
+    assert.equal(call.operation, 'deleteOne');
+    assert.deepEqual(plain(call.payload), [{ $expr: { $eq: ['$_id', { $toObjectId: uppercase }] } }]);
+    assert.equal(s.storedWeights.has(epoch), false);
+    assert.deepEqual([...s.storedWeights.values()], [other]);
+    const retry = s.http('DELETE', weights + '/' + weighInId);
+    assert.match(s.response(retry, 404).error, /not found/);
+    assert.equal(s.replies.length, 2);
+});
+
+test('DELETE answers a database error or timeout exactly once', () => {
+    const s = sandbox();
+    const path = weights + '/' + weighInId;
+    s.mock.error = 'deleteOne';
+    assert.match(s.response(s.http('DELETE', path), 500).error, /database request failed/);
+    s.mock.error = null;
+
+    s.mock.hold = 'deleteOne';
+    const slow = s.http('DELETE', path);
+    s.advance(7999);
+    assert.equal(s.replies.some(reply => reply.id === slow), false);
+    s.advance(1);
+    s.mock.hold = null;
+    s.release();
+    assert.match(s.response(slow, 500).error, /request timed out/);
+    assert.equal(s.replies.length, 2);
 });
 
 const ranges = {
