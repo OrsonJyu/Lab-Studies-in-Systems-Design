@@ -5,6 +5,7 @@
 | 状态 | id | 内容 |
 | --- | --- | --- |
 | active | [ws-preroll-recording](active/ws-preroll-recording.md) | 摄像头接收、循环缓存、事件触发与预录片段 |
+| active | [ws-hiding-history](active/ws-hiding-history.md) | Hiding 组加热总开关与历史数据页 |
 | active | [ws-archive-gaps](active/ws-archive-gaps.md) | 档案缺项与课堂证据复核 |
 | completed | [ws-archive-baseline](completed/ws-archive-baseline.md) | v1.0.0 资料档案基线 |
 
