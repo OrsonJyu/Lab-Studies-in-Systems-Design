@@ -90,7 +90,11 @@ function sandbox() {
             const descriptor = nodes.get(id);
             assert.ok(descriptor, id);
             if (descriptor.type === 'function') {
-                if (!contexts.has(id)) contexts.set(id, memory());
+                if (!contexts.has(id)) {
+                    const context = memory();
+                    if (descriptor.initialize) vm.runInNewContext(descriptor.initialize, { context });
+                    contexts.set(id, context);
+                }
                 const result = vm.runInNewContext('(function () {\n' + descriptor.func + '\n})()', {
                     msg,
                     node: { send: output => send(id, output, msg._msgid), warn: message => warnings.push(message) },
@@ -165,6 +169,7 @@ function sandbox() {
 
     return {
         http, response, advance, release, mock, calls, replies, commands, states, warnings, storedWeights,
+        heaterCommands: () => commands.filter(command => command.c === 'SetHeaterRange'),
         start: () => enter('h4_hiding_startup', {}),
         read: overrides => enter('dfba426b966d6e32', {
             payload: { e: 'SensorData', data: {
@@ -217,10 +222,124 @@ test('GET returns the exact default shape and a consistent recent device config'
     assert.deepEqual(s.latest(), initial);
     const device = { heater_configured: true, heater_min_c: 29, heater_max_c: 30 };
     s.packet({ e: 'ConfigChanged', config: { ...device, unrelated: 73 } });
-    assert.deepEqual(s.response(s.http('GET', heater), 200), { ...initial, device });
-    assert.deepEqual(s.latest(), { ...initial, device });
+    const synced = {
+        ...initial, mode: 'maintain', low_c: 29, high_c: 30,
+        message: 'Synced from device', device
+    };
+    assert.deepEqual(s.response(s.http('GET', heater), 200), synced);
+    assert.deepEqual(s.latest(), synced);
     s.read();
     assert.equal(s.state().data.weight_g, 55);
+    s.advance(31000);
+    assert.deepEqual(s.commands, []);
+    assert.deepEqual(plain(s.events('heater_mode')), [{
+        at: initial.since, kind: 'heater_mode', mode: 'maintain',
+        low_c: 29, high_c: 30, target_c: null, min_c: 29, max_c: 30, sn: null, source: 'device'
+    }]);
+});
+
+test('first reading probes once and retries once after 30 seconds without config', () => {
+    const s = sandbox();
+    s.start();
+    s.advance(2000);
+    assert.deepEqual(s.commands, []);
+    s.read();
+    const [first] = s.commands;
+    assert.equal(first.c, 'GetConfig');
+    assert.ok(Number.isInteger(first.sn) && first.sn >= 4000000000 && first.sn <= 4294967295);
+    s.read();
+    s.packet({ r: 'GetConfig', sn: first.sn, s: false });
+    s.advance(29999);
+    assert.equal(s.commands.length, 1);
+    s.advance(1);
+    assert.deepEqual(s.commands[1], { c: 'GetConfig', sn: first.sn + 1 });
+    s.advance(90000);
+    s.read();
+    assert.equal(s.commands.length, 2);
+    assert.equal(s.events('heater_mode').length, 0);
+});
+
+test('GetConfig reply adopts the actual range, prevents retry and can be restored', () => {
+    const s = sandbox();
+    s.read();
+    s.advance(1000);
+    const device = { heater_configured: true, heater_min_c: 29.3, heater_max_c: 30.5 };
+    const [{ sn }] = s.commands;
+    s.packet({ r: 'GetConfig', sn, s: true, config: device });
+    const state = {
+        mode: 'maintain', low_c: 29.3, high_c: 30.5, target_c: null,
+        since: new Date(epoch + 1000).toISOString(), status: 'idle',
+        message: 'Synced from device', device
+    };
+    assert.deepEqual(s.latest(), state);
+    assert.deepEqual(s.response(s.http('GET', heater), 200), state);
+    const [event] = s.events('heater_mode');
+    assert.equal(event.sn, sn);
+    assert.equal(event.source, 'device');
+    s.advance(31000);
+    s.packet({ e: 'ConfigChanged', config: device });
+    assert.equal(s.commands.length, 1);
+    assert.equal(s.events('heater_mode').length, 1);
+
+    const next = sandbox();
+    next.mock.restore = event;
+    next.start();
+    assert.deepEqual(next.latest(), { ...state, message: '', device: null });
+    assert.deepEqual(next.commands, []);
+});
+
+test('the config retry shares the sequence without replacing a pending heater command', () => {
+    const s = sandbox();
+    s.read();
+    s.advance(25000);
+    s.read();
+    s.response(s.http('POST', heater, { mode: 'maintain', low_c: 29, high_c: 30 }), 200);
+    s.advance(5000);
+    const [first, set, retry] = s.commands;
+    assert.equal(set.sn, first.sn + 1);
+    assert.deepEqual(retry, { c: 'GetConfig', sn: set.sn + 1 });
+    const config = { heater_configured: true, heater_min_c: 25, heater_max_c: 26 };
+    s.packet({ r: 'GetConfig', sn: retry.sn, s: true, config });
+    assert.equal(s.latest().status, 'sending');
+    assert.equal(s.latest().low_c, 29);
+    assert.deepEqual(s.latest().device, config);
+    assert.equal(s.events('heater_mode').length, 1);
+    s.packet({ r: 'SetHeaterRange', sn: set.sn, s: true });
+    s.advance(10000);
+    assert.equal(s.latest().status, 'confirmed');
+});
+
+test('reconciliation preserves a matching until range and adopts valid off and maintain ranges', () => {
+    const s = sandbox();
+    s.mock.restore = { at: new Date(epoch - day), mode: 'until', target_c: 30 };
+    s.start();
+    for (const config of [
+        { heater_configured: false, heater_min_c: 29, heater_max_c: 30 },
+        { heater_configured: true, heater_min_c: '29', heater_max_c: 30 },
+        { heater_configured: true, heater_min_c: 30, heater_max_c: 30.5 }
+    ]) {
+        s.packet({ e: 'ConfigChanged', config });
+        assert.equal(s.latest().mode, 'until');
+    }
+    assert.equal(s.events('heater_mode').length, 0);
+
+    s.packet({ e: 'ConfigChanged', config: {
+        heater_configured: true, heater_min_c: 28, heater_max_c: 30
+    } });
+    assert.equal(s.latest().mode, 'maintain');
+    assert.equal(s.latest().target_c, null);
+
+    s.packet({ e: 'ConfigChanged', config: {
+        heater_configured: true, heater_min_c: 4.9, heater_max_c: 5.5
+    } });
+    assert.equal(s.latest().mode, 'off');
+    assert.equal(s.latest().low_c, null);
+    assert.equal(s.latest().status, 'idle');
+    assert.equal(s.latest().message, 'Synced from device');
+    assert.deepEqual(s.events('heater_mode').map(event => [event.mode, event.min_c, event.source]), [
+        ['maintain', 28, 'device'], ['off', 4.9, 'device']
+    ]);
+    assert.deepEqual(s.commands, []);
 });
 
 test('heater POST returns exactly one 400 for every invalid request', () => {
@@ -238,7 +357,7 @@ test('heater POST returns exactly one 400 for every invalid request', () => {
     ];
     s.read();
     for (const body of invalid) assert.equal(typeof s.response(s.http('POST', heater, body), 400).error, 'string');
-    assert.equal(s.commands.length, 0);
+    assert.equal(s.heaterCommands().length, 0);
     assert.equal(s.events('heater_mode').length, 0);
 });
 
@@ -284,7 +403,7 @@ test('each mode sends its exact range through the validator and persists a mode 
             target_c: reply.target_c, min_c, max_c, sn: command.sn
         });
     }
-    assert.equal(new Set(s.commands.map(command => command.sn)).size, cases.length);
+    assert.equal(new Set(s.heaterCommands().map(command => command.sn)).size, cases.length);
 });
 
 test('until reaches once and issues off while keeping reached after its reply', () => {
@@ -292,7 +411,7 @@ test('until reaches once and issues off while keeping reached after its reply', 
     s.read();
     s.response(s.http('POST', heater, { mode: 'until', target_c: 30 }), 200);
     s.read({ pad_temperature_c: 29.99 });
-    assert.equal(s.commands.length, 1);
+    assert.equal(s.heaterCommands().length, 1);
     s.advance(2000);
     s.read({ pad_temperature_c: 30 });
     const off = s.commands.at(-1);
@@ -308,11 +427,14 @@ test('until reaches once and issues off while keeping reached after its reply', 
     assert.deepEqual(plain(s.events('heater_reached')), [{
         at: new Date(epoch + 2000).toISOString(), kind: 'heater_reached', target_c: 30, pad_c: 30
     }]);
-    s.packet({ r: 'SetHeaterRange', sn: off.sn, s: true });
+    s.packet({ r: 'SetHeaterRange', sn: off.sn, s: true, config: {
+        heater_configured: true, heater_min_c: 5, heater_max_c: 5.5
+    } });
     s.read({ pad_temperature_c: 31 });
     s.advance(11000);
     assert.equal(s.latest().status, 'reached');
-    assert.equal(s.commands.length, 2);
+    assert.equal(s.heaterCommands().length, 2);
+    assert.equal(s.events('heater_mode').length, 2);
     assert.equal(s.events('heater_reached').length, 1);
 });
 
@@ -385,6 +507,39 @@ test('a delayed restore never overwrites a live command', () => {
     assert.equal(s.latest().status, 'sending');
 });
 
+test('a delayed restore cannot overwrite a newer device range', () => {
+    const s = sandbox();
+    s.mock.hold = 'findOne';
+    s.mock.restore = { at: new Date(epoch - day), mode: 'until', target_c: 30 };
+    s.start();
+    s.read();
+    s.packet({ e: 'ConfigChanged', config: {
+        heater_configured: true, heater_min_c: 28, heater_max_c: 30
+    } });
+    const latest = s.latest();
+    s.release();
+    assert.deepEqual(s.latest(), latest);
+    assert.equal(s.latest().mode, 'maintain');
+    assert.equal(s.events('heater_mode').length, 1);
+    assert.equal(s.heaterCommands().length, 0);
+});
+
+test('a cached off range overrides a delayed restore of an old heating mode', () => {
+    const s = sandbox();
+    s.mock.hold = 'findOne';
+    s.mock.restore = { at: new Date(epoch - day), mode: 'until', target_c: 30 };
+    s.start();
+    s.packet({ e: 'ConfigChanged', config: {
+        heater_configured: true, heater_min_c: 5, heater_max_c: 5.5
+    } });
+    assert.equal(s.events('heater_mode').length, 0);
+    s.release();
+    assert.equal(s.latest().mode, 'off');
+    assert.equal(s.latest().message, 'Synced from device');
+    assert.equal(s.events('heater_mode').at(-1).source, 'device');
+    assert.deepEqual(s.commands, []);
+});
+
 test('heating sessions use consecutive readings and drop long gaps', () => {
     const s = sandbox();
     s.read({ pad_on: false });
@@ -416,7 +571,7 @@ test('UI calibration logs send, matching reply and first following weight in wri
     s.read({ weight_g: 55.7 });
     s.mock.hold = 'insertOne';
     s.deviceCommand({ c: 'CalibrateScale', sn: 17, weight_g: 50 });
-    assert.deepEqual(s.commands[0], { c: 'CalibrateScale', sn: 17, weight_g: 50 });
+    assert.deepEqual(s.commands.at(-1), { c: 'CalibrateScale', sn: 17, weight_g: 50 });
     s.packet({ r: 'ZeroScale', sn: 17, s: true });
     s.packet({ r: 'CalibrateScale', sn: 18, s: true });
     s.packet({ r: 'CalibrateScale', sn: 17, s: true, message: 'calibrated' });
@@ -435,7 +590,7 @@ test('UI calibration logs send, matching reply and first following weight in wri
         [{ _id: event._id }, { $set: { weight_after_g: 50.1 } }]
     ]);
     s.deviceCommand({ c: 'CalibrateScale', sn: 19, weight_g: -1 });
-    assert.equal(s.commands.length, 1);
+    assert.equal(s.commands.filter(command => command.c === 'CalibrateScale').length, 1);
     s.deviceCommand({ c: 'ZeroScale', sn: 19 });
     s.packet({ r: 'ZeroScale', sn: 19, s: false, message: 'scale busy' });
     s.read();
