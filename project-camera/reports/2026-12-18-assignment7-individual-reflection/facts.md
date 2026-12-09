@@ -56,7 +56,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 | 9 Dec | Board temperature and load written to `sd5531.camera_system` every minute, after the thermal shutdown. | `b30de54` |
 | 9 Dec | Console layout fixes; read-only demo preflight for the A5 live demo. | PR #19, PR #21, PR #22 |
 | 9 Dec | Three cameras (camera01–03) recording on the shared ROCK. | `exp/2026-12-09-school-overnight-empty-enclosure` |
-| — | **Who installed Docker, Node-RED and MongoDB on the ROCK is not recorded in the repository.** TASK says the owner deployed the shared server. A5 BRIEF lists "server framework (ROCK 4C+ + hard disk, Docker with Node-RED and MongoDB)" as the teammates' presentation part. Teammate docs record the MongoDB container cutover to the external disk on 3 Dec (see 3.1). Needs the owner's confirmation before the draft states it. | TASK, A5 BRIEF, thermal: `project-thermal/AGENTS.md` |
+| — | Who installed Docker, Node-RED and MongoDB on the ROCK is not recorded in the repository. A5 BRIEF lists "server framework (ROCK 4C+ + hard disk, Docker with Node-RED and MongoDB)" as the teammates' presentation part, and teammate docs record the MongoDB container cutover to the external disk on 3 Dec (see 3.1). **The owner confirmed (batch 3) that teammates installed the stack; the owner debugged it and helped each team connect and get its data in** (see 7). | A5 BRIEF, thermal: `project-thermal/AGENTS.md`, owner batch 3 |
 
 ### 2.3 Repository and project standards
 
@@ -94,7 +94,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 | Fact | Source |
 | --- | --- |
 | A3 presentation order: IP Camera → Thermal Sensor → Thermal Data Communication → Placement → System & Next Steps. | `project-camera/reports/2026-11-06-assignment3-presentation/README.md` |
-| Wiring and vivarium/placement work: no record in the repository of who did it. Teammate names other than YANG Haolin are not in the repository. | — (ask owner) |
+| Team members and roles, as stated by the owner: Haolin Yang (the YANG Haolin of 3.1) — server stack (ROCK, Docker, Node-RED, MongoDB) and, with Eric James Liu, the thermal camera; Yichen Zhang — wiring, cable routing and hardware accessories, plus communication between teams; Eric James Liu — thermal camera, with Haolin Yang. Not otherwise recorded in the repository. | owner batch 3 (see 7) |
 
 ## 4. Work with other teams
 
@@ -131,7 +131,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 
 ## 7. Owner's own statements
 
-Source: owner's answers, written in Chinese and translated by the coordinator (Orca messages `msg_0f32ad5636aa` batch 1 and `msg_d5a30eb600d6` batch 2, 9 Dec). These are the owner's views, not repository facts.
+Source: owner's answers, written in Chinese and translated by the coordinator (Orca messages `msg_0f32ad5636aa` batch 1, `msg_d5a30eb600d6` batch 2 and `msg_56a2412a10b1` batch 3, 9 Dec). These are the owner's views, not repository facts.
 
 | Topic | Statement |
 | --- | --- |
@@ -140,8 +140,10 @@ Source: owner's answers, written in Chinese and translated by the coordinator (O
 | AI agents | Did a lot of "vibe coding" with AI agents and thinks it is a very important skill now. Setting up their own GitHub repository made the workflow smoother and turned many ideas into deployed code. Wants this mentioned honestly. |
 | Weaknesses | Managed the brief and their time less well than they should have, so the team reacted more slowly to problems and changes. The course schedule and constantly changing tasks added difficulty. In the end almost all problems were solved and the project was finished together through everyone's effort. |
 | Collaboration (batch 2, `msg_d5a30eb600d6`) | Inside the team: set up the GitHub repository management rules. Across teams: helped set up shared design guidelines and communication guidelines. Team 07: "we" caught the flicker in time, discussed it together and agreed a solution (Team 07 raised PWM from 1 kHz to 19 kHz; "we" improved the camera algorithm so flicker no longer affects detection); the problem was solved. The coordinator asked that the batch 1 weaknesses serve as the difficult experience. |
-| Server | Supports "debugged the database and Node-RED and helped every team get its data in". Does **not** yet support "installed Docker, Node-RED or MongoDB" (coordinator, same message). |
+| Server (batch 3) | Teammates installed Docker, Node-RED and MongoDB on the ROCK. The owner's part was debugging them and helping each team connect and get its data in. Do not claim the owner installed any of it. |
+| Teammates (batch 3) | Haolin Yang: server stack (ROCK, Docker, Node-RED, MongoDB) and the thermal camera with Eric James Liu. Yichen Zhang: wiring, cable routing and hardware accessories, plus communication between teams. Eric James Liu: thermal camera, with Haolin Yang. |
+| Background (batch 3) | Studied Industrial Design. A previous team project was an electric vendor van. No further details given; the draft does not add any. |
 
-## 8. Still not in any source (owner only)
+## 8. Still not in any source
 
-Who installed Docker, Node-RED and MongoDB on the ROCK; the other teammates' names and roles; previous studies and team projects.
+Nothing the draft needs. Details of the electric vendor van project were not given and are not used.
