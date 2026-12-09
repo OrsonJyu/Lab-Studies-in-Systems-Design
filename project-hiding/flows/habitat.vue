@@ -1,82 +1,93 @@
 <template>
   <main class="habitat">
     <header class="habitat-heading">
-      <div><h1>Habitat</h1><p>Live thermal view, sensors and habitat controls</p></div>
+      <h1>Habitat</h1>
+      <p :class="['feedback', messageTone]" role="status">{{ message }}</p>
       <div class="habitat-links">
         <span :class="['badge', online ? 'ok' : 'neutral']"><i></i>{{ online ? 'Connected' : 'Offline' }}</span>
+        <button class="small" @click="openRanges">Edit ranges</button>
         <a href="/dashboard/habitat-history">History data</a>
         <a href="/#flow/17cd93861a9bb2a6" target="_blank" rel="noopener">Flow editor ↗</a>
       </div>
     </header>
 
-    <div class="layout">
-      <section class="card camera">
-        <header><h2>Thermal camera</h2><span :class="['badge', thermalLive ? 'ok' : 'neutral']"><i></i>{{ thermalLive ? 'Live' : 'Waiting' }}</span></header>
-        <div class="thermal-frame">
-          <canvas v-show="thermalLive" ref="thermal" width="32" height="24" role="img" aria-label="Live thermal image"></canvas>
-          <span v-if="!thermalLive">Waiting for the thermal camera</span>
-        </div>
-        <div class="spectrum" :class="{ muted: !thermalLive }"></div>
-        <div class="thermal-range hint">
-          <span>{{ thermalLive ? num(th.min, 1) + ' °C' : '—' }}</span>
-          <span>Frame range</span>
-          <span>{{ thermalLive ? num(th.max, 1) + ' °C' : '—' }}</span>
-        </div>
-        <div class="thermal-meta hint">
-          <span>Temperature difference <strong>{{ Number.isFinite(thermalDifference) ? num(thermalDifference, 1) + ' °C' : '—' }}</strong></span>
-          <span>Last frame <time v-if="lastThermalFrame" :datetime="lastThermalFrame.iso">{{ lastThermalFrame.clock }}</time><strong v-else>—</strong></span>
-        </div>
-      </section>
-
-      <div class="sensor-column">
-        <section v-for="metric in metrics" :key="metric.key" class="card metric">
-          <header><h2>{{ metric.label }}</h2></header>
-          <div class="value">{{ num(d[metric.key], metric.decimals) }} <small>{{ metric.unit }}</small></div>
-          <div class="metric-detail"><div class="hint">{{ metric.key === 'weight_g' ? 'Current weight' : metric.key === 'sht_temperature_c' ? 'Air temperature' : 'Relative humidity' }}</div></div>
-          <div class="cycle"><span class="hint">{{ metric.key === 'weight_g' ? 'HX711 · Load cell' : 'SHT40 · Environment' }}</span><span :class="['badge', online && Number.isFinite(d[metric.key]) ? 'ok' : 'neutral']">{{ !online ? 'Offline' : Number.isFinite(d[metric.key]) ? 'Live reading' : 'No reading' }}</span></div>
+    <div ref="layout" class="layout" :style="fitHeight ? { height: fitHeight + 'px' } : null">
+      <div class="column">
+        <section class="card camera">
+          <header><h2>Thermal camera</h2><span :class="['badge', thermalLive ? 'ok' : 'neutral']"><i></i>{{ thermalLive ? 'Live' : 'Waiting' }}</span></header>
+          <div class="thermal-frame">
+            <canvas v-show="thermalLive" ref="thermal" width="32" height="24" role="img" aria-label="Live thermal image"></canvas>
+            <span v-if="!thermalLive">Waiting for the thermal camera</span>
+          </div>
+          <div class="spectrum" :class="{ muted: !thermalLive }"></div>
+          <div class="thermal-range hint">
+            <span>{{ thermalLive ? num(th.min, 1) + ' °C' : '—' }}</span>
+            <span>Frame range</span>
+            <span>{{ thermalLive ? num(th.max, 1) + ' °C' : '—' }}</span>
+          </div>
+          <div class="thermal-meta hint">
+            <span>Temperature difference <strong>{{ Number.isFinite(thermalDifference) ? num(thermalDifference, 1) + ' °C' : '—' }}</strong></span>
+            <span>Last frame <time v-if="lastThermalFrame" :datetime="lastThermalFrame.iso">{{ lastThermalFrame.clock }}</time><strong v-else>—</strong></span>
+          </div>
         </section>
+        <div class="metrics">
+          <section v-for="metric in metrics" :key="metric.key" class="card metric">
+            <header><h2>{{ metric.label }}</h2><span :class="['badge', metricBadge(metric).tone]">{{ metricBadge(metric).text }}</span></header>
+            <div class="value">{{ num(d[metric.key], metric.decimals) }} <small>{{ metric.unit }}</small></div>
+            <div class="hint">{{ rangeText(metric.range, metric.unit) }}</div>
+          </section>
+        </div>
+      </div>
+
+      <div class="column">
+        <section class="card history">
+          <header><h2>Weight history</h2><div class="segments" aria-label="Weight history period"><button v-for="period in periods" :key="period.days" :class="{ selected: days === period.days }" :aria-pressed="days === period.days" @click="days = period.days">{{ period.label }}</button></div></header>
+          <div class="history-grid">
+            <div ref="weightChart" class="chart">
+              <svg v-if="plot" v-bind="{ viewBox: '0 0 ' + plot.width + ' ' + plot.height }" :height="plot.height" role="img" aria-label="Recorded weight trend">
+                <g v-for="tick in plot.ticks" :key="tick.y"><line :x1="plot.left" :y1="tick.y" :x2="plot.right" :y2="tick.y"/><text :x="plot.left - 8" :y="tick.y + 4" text-anchor="end">{{ tick.label }} g</text></g>
+                <polygon :points="plot.area" fill="#007aff16"/>
+                <polyline :points="plot.line" fill="none" stroke="#087dff" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                <circle v-for="(point, index) in plot.markers" :key="index" :cx="point.x" :cy="point.y" :r="point.out ? 4 : 3.2" :fill="point.out ? '#c2570c' : '#087dff'"/>
+                <text v-for="date in plot.dates" :key="date.x" :x="date.x" :y="plot.height - 11" :text-anchor="date.anchor">{{ date.label }}</text>
+              </svg>
+              <div v-else class="empty">No weigh-ins in the last {{ days }} days.</div>
+            </div>
+            <div class="weigh-ins">
+              <header><h3>Weigh-ins</h3><span class="hint">{{ rows.length }} {{ rows.length === 1 ? 'record' : 'records' }}</span></header>
+              <div v-if="rows.length" class="records" tabindex="0" aria-label="Scrollable weigh-in records">
+                <div v-for="(recorded, index) in rows" :key="index" class="row"><time :datetime="new Date(recorded.t).toISOString()">{{ recordDate(recorded.t) }}</time><span v-if="weightTag(recorded.w)" class="badge warn">{{ weightTag(recorded.w) }}</span><strong>{{ num(recorded.w, 1) }} g</strong></div>
+              </div>
+              <p v-else-if="!weightsError" class="hint">Use Record weight to save a reading.</p>
+              <p v-if="weightsError" class="invalid" role="alert">Could not load weigh-ins: {{ weightsError }} <button @click="loadWeights">Retry</button></p>
+              <p class="hint storage">Saved on the lab server.</p>
+            </div>
+          </div>
+        </section>
+        <section class="card controls scale">
+          <header><h3>Scale</h3><span class="hint">{{ rangeText('weight_g', 'g') }}</span></header>
+          <div class="scale-grid">
+            <div class="live">
+              <div><div class="hint">Live weight</div><div class="value">{{ num(d.weight_g, 1) }} <small>g</small></div></div>
+              <button class="tinted" :disabled="!online || recording || !Number.isFinite(d.weight_g)" @click="record">Record weight</button>
+            </div>
+            <div class="calibrate">
+              <label>Reference weight (g)<input v-model="mass" type="number" min="0.01" step="any"></label>
+              <div class="buttons"><button :disabled="!online || pending" @click="run('ZeroScale')">Zero scale</button><button :class="{ primary: Number.isFinite(Number(mass)) && Number(mass) > 0 }" :disabled="!online || pending || !Number.isFinite(Number(mass)) || !(Number(mass) > 0)" @click="run('CalibrateScale')">Calibrate</button></div>
+              <p class="hint">Zero the empty platform before calibration.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="column">
         <section class="card metric heating">
           <header><h2>Heating</h2><span :class="['badge', !heaterKnown ? 'neutral' : d.pad_on ? 'ok' : 'off']"><i></i>{{ !heaterKnown ? 'Unknown' : d.pad_on ? 'Heating' : 'Off' }}</span></header>
           <div class="heating-values">
             <div><div class="value">{{ num(d.pad_temperature_c, 1) }} <small>°C</small></div><div class="hint">Current pad</div></div>
-            <div><div class="value">{{ duration(warmup.seconds) }}</div><div class="hint">{{ Number.isFinite(warmup.target) ? 'Time to ' + num(warmup.target, 1).replace(/\.0$/, '') + ' °C' : 'Warm-up time' }}</div><div class="hint">From switch-on</div></div>
+            <div><div class="value">{{ duration(warmup.seconds) }}</div><div class="hint">{{ Number.isFinite(warmup.target) ? 'Time to ' + num(warmup.target, 1).replace(/\.0$/, '') + ' °C' : 'Warm-up time' }}</div></div>
           </div>
-          <div class="cycle"><span class="hint">Initial warm-up</span><span :class="['badge', warmup.status === 'complete' ? 'ok' : 'neutral']">{{ warmup.status === 'complete' ? 'Reached target' : warmup.status === 'heating' && online ? 'Timing' : 'Waiting' }}</span></div>
-        </section>
-      </div>
-
-      <section class="card history">
-        <header><h2>Weight history</h2><div class="segments" aria-label="Weight history period"><button v-for="period in periods" :key="period.days" :class="{ selected: days === period.days }" :aria-pressed="days === period.days" @click="days = period.days">{{ period.label }}</button></div></header>
-        <div class="history-grid">
-          <div ref="weightChart" class="chart">
-            <svg v-if="plot" v-bind="{ viewBox: '0 0 ' + plot.width + ' 306' }" role="img" aria-label="Recorded weight trend">
-              <g v-for="tick in plot.ticks" :key="tick.y"><line :x1="plot.left" :y1="tick.y" :x2="plot.right" :y2="tick.y"/><text :x="plot.left - 8" :y="tick.y + 4" text-anchor="end">{{ tick.label }} g</text></g>
-              <polygon :points="plot.area" fill="#007aff16"/>
-              <polyline :points="plot.line" fill="none" stroke="#087dff" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-              <circle v-for="(point, index) in plot.markers" :key="index" :cx="point.x" :cy="point.y" r="3.2" fill="#087dff"/>
-              <text v-for="date in plot.dates" :key="date.x" :x="date.x" y="295" :text-anchor="date.anchor">{{ date.label }}</text>
-            </svg>
-            <div v-else class="empty">No weigh-ins in the last {{ days }} days.</div>
-          </div>
-          <div class="weigh-ins">
-            <header><h3>Recent weigh-ins</h3><span class="hint">{{ rows.length }} {{ rows.length === 1 ? 'record' : 'records' }}</span></header>
-            <div v-if="rows.length" class="records" tabindex="0" aria-label="Scrollable weigh-in records">
-              <div v-for="(recorded, index) in rows" :key="index" class="row"><time :datetime="new Date(recorded.t).toISOString()">{{ recordDate(recorded.t) }}</time><strong>{{ num(recorded.w, 1) }} g</strong></div>
-            </div>
-            <p v-else-if="!weightsError" class="hint">Use Record weight to save a reading.</p>
-            <p v-if="weightsError" class="invalid" role="alert">Could not load weigh-ins: {{ weightsError }} <button @click="loadWeights">Retry</button></p>
-            <p class="hint storage">Weigh-ins are saved on the lab server.</p>
-          </div>
-        </div>
-      </section>
-      <aside class="controls-column" aria-labelledby="gecko-controls">
-        <h2 id="gecko-controls">Controls</h2>
-        <section class="card controls">
-          <h3>Scale</h3>
-          <div class="row"><div><div class="hint">Live weight</div><strong>{{ num(d.weight_g, 1) }} g</strong></div><button class="tinted" :disabled="!online || recording || !Number.isFinite(d.weight_g)" @click="record">Record weight</button></div>
-          <label>Reference weight (g)<input v-model="mass" type="number" min="0.01" step="any"></label>
-          <div class="buttons"><button :disabled="!online || pending" @click="run('ZeroScale')">Zero scale</button><button :class="{ primary: Number.isFinite(Number(mass)) && Number(mass) > 0 }" :disabled="!online || pending || !Number.isFinite(Number(mass)) || !(Number(mass) > 0)" @click="run('CalibrateScale')">Calibrate</button></div>
-          <p class="hint">Zero the empty platform before calibration.</p>
+          <div class="cycle"><span class="hint">Initial warm-up, from switch-on</span><span :class="['badge', warmup.status === 'complete' ? 'ok' : 'neutral']">{{ warmup.status === 'complete' ? 'Reached target' : warmup.status === 'heating' && online ? 'Timing' : 'Waiting' }}</span></div>
         </section>
         <section class="card controls heater">
           <header>
@@ -84,9 +95,9 @@
             <div class="switch-wrap"><span class="hint">{{ switchOn ? 'On' : 'Off' }}</span><button class="switch" role="switch" :aria-checked="switchOn ? 'true' : 'false'" aria-label="Heater" :disabled="!online || posting" @click="toggleHeater"><i></i></button></div>
           </header>
           <div class="readings">
-            <div><div class="hint">Pad</div><strong>{{ num(d.pad_temperature_c, 1) }} °C</strong></div>
-            <div><div class="hint">Air</div><strong>{{ num(d.sht_temperature_c, 1) }} °C</strong></div>
-            <span :class="['badge', !heaterKnown ? 'neutral' : d.pad_on ? 'ok' : 'off']"><i></i>{{ !heaterKnown ? 'Unknown' : d.pad_on ? 'Heating now' : 'Not heating' }}</span>
+            <div><span class="hint">Pad</span> <strong>{{ num(d.pad_temperature_c, 1) }} °C</strong></div>
+            <div><span class="hint">Air</span> <strong>{{ num(d.sht_temperature_c, 1) }} °C</strong></div>
+            <span :class="['badge', !heaterKnown ? 'neutral' : d.pad_on ? 'ok' : 'off']"><i></i>{{ !heaterKnown ? 'Unknown' : d.pad_on ? 'Heating' : 'Off' }}</span>
           </div>
           <template v-if="switchOn">
             <div class="segments" role="group" aria-label="Heater mode"><button v-for="option in heaterModes" :key="option.mode" :class="{ selected: mode === option.mode }" :aria-pressed="mode === option.mode" :disabled="!online" @click="mode = option.mode">{{ option.label }}</button></div>
@@ -94,17 +105,29 @@
               <label>Start below (°C)<input v-model="low" type="number" min="20" max="34.5" step="0.5" :disabled="!online"></label>
               <label>Stop at (°C)<input v-model="high" type="number" min="20.5" max="35" step="0.5" :disabled="!online"></label>
             </div>
-            <label v-else>Target (°C)<input v-model="target" type="number" min="20" max="35" step="0.5" :disabled="!online"></label>
-            <p v-if="heaterInvalid" class="invalid" aria-live="polite">{{ heaterInvalid }}</p>
-            <p v-else class="hint">{{ mode === 'maintain' ? 'Heating starts below the first temperature and stops at the second.' : 'Heats until the pad reaches the target, then switches itself off.' }}</p>
+            <label v-else>Target (°C) · switches itself off when reached<input v-model="target" type="number" min="20" max="35" step="0.5" :disabled="!online"></label>
           </template>
           <p v-else class="hint">The pad is not heated while the heater is off.</p>
           <div class="buttons"><button :disabled="!online || pending" @click="run('GetConfig')">Read settings</button><button v-if="switchOn" class="primary" :disabled="!online || posting || !!heaterInvalid" @click="applyHeater">Apply</button></div>
           <p :class="heaterStatus.tone" role="status">{{ heaterStatus.text }}</p>
         </section>
-        <p v-if="message" class="feedback hint" role="status">{{ message }}</p>
-      </aside>
+      </div>
     </div>
+
+    <dialog ref="ranges" aria-labelledby="habitat-ranges-title">
+      <form novalidate @submit.prevent="saveRanges">
+        <h2 id="habitat-ranges-title">Healthy ranges</h2>
+        <fieldset v-for="field in rangeFields" :key="field.key">
+          <legend>{{ field.label }}</legend>
+          <label>Min<input v-model="draft[field.key].min" type="number" min="0" :max="field.limit" step="any"></label>
+          <label>Max<input v-model="draft[field.key].max" type="number" min="0" :max="field.limit" step="any"></label>
+          <p v-if="draftProblems[field.key]" class="invalid" aria-live="polite">{{ draftProblems[field.key] }}</p>
+        </fieldset>
+        <p class="hint">Temperature and humidity start from common leopard-gecko care guidance, not veterinary advice. Weight has no default. Leave both boxes empty to switch a range off.</p>
+        <p v-if="rangeError" class="invalid" role="alert">Not saved: {{ rangeError }}</p>
+        <div class="buttons"><button type="button" @click="$refs.ranges.close()">Cancel</button><button class="primary" :disabled="saving || Object.keys(draftProblems).length > 0">Save</button></div>
+      </form>
+    </dialog>
   </main>
 </template>
 
@@ -114,17 +137,22 @@ export default {
     return {
       history: [], periods: [{days: 7, label: 'Week'}, {days: 30, label: 'Month'}, {days: 90, label: 'Quarter'}],
       days: 30, dayMs: 86400000, historyKey: 'habitat-h4-weighins',
-      chartWidth: 700, chartObserver: null,
+      chartWidth: 700, chartHeight: 306, chartObserver: null, fitHeight: 0,
       thermalColors: [[14,42,165], [95,78,224], [227,53,167], [255,161,44], [235,35,37]],
-      now: Date.now(), timer: null, mass: '', pending: 0, sentAt: 0, message: '',
+      now: Date.now(), timer: null, mass: '', pending: 0, sentAt: 0, message: '', messageTone: '',
+      ranges: {}, rangesRetryAt: 0, draft: {air_c: {}, humidity_pct: {}, weight_g: {}}, rangeError: '', saving: false,
+      rangeFields: [
+        {key: 'air_c', label: 'Air temperature (°C)', limit: 50},
+        {key: 'humidity_pct', label: 'Humidity (%)', limit: 100},
+        {key: 'weight_g', label: 'Weight (g)', limit: 10000}
+      ],
       weightsError: '', weightsRequest: 0, recording: false,
       heater: null, heaterKey: '', heaterPollAt: 0, heaterError: '', posting: false,
       switchOn: false, mode: 'maintain', low: 29, high: 30, target: 30, lastTarget: null,
       heaterModes: [{mode: 'maintain', label: 'Keep at'}, {mode: 'until', label: 'Heat to'}],
       metrics: [
-        {key: 'weight_g', label: 'Weight', unit: 'g', decimals: 1},
-        {key: 'sht_temperature_c', label: 'Temperature', unit: '°C', decimals: 2},
-        {key: 'humidity_pct', label: 'Humidity', unit: '%', decimals: 1}
+        {key: 'sht_temperature_c', range: 'air_c', label: 'Temperature', unit: '°C', decimals: 2},
+        {key: 'humidity_pct', range: 'humidity_pct', label: 'Humidity', unit: '%', decimals: 1}
       ]
     };
   },
@@ -163,6 +191,7 @@ export default {
     heaterStatus() {
       const h = this.heater;
       if (this.posting) return {text: 'Sending…', tone: 'hint'};
+      if (this.switchOn && this.heaterInvalid) return {text: this.heaterInvalid, tone: 'invalid'};
       if (this.heaterError) return {text: this.heaterError, tone: 'invalid'};
       if (!h) return {text: 'Waiting for heater status', tone: 'hint'};
       if (this.switchOn && h.mode === 'off') return {text: 'Heater is still off. Press Apply to start.', tone: 'hint'};
@@ -177,6 +206,18 @@ export default {
       }
       return {text: h.mode === 'maintain' ? 'Keep at ' + this.num(h.low_c, 1) + '–' + this.num(h.high_c, 1) + ' °C' : h.mode === 'until' ? 'Heat to ' + this.num(h.target_c, 1) + ' °C' : 'Heater off', tone: 'hint'};
     },
+    draftProblems() {
+      // Same rules as PUT /hiding-api/settings: both empty, or two numbers inside the limits with min below max.
+      const problems = {};
+      this.rangeFields.forEach(({key, limit}) => {
+        const {min, max} = this.draftRange(key);
+        if (min === null && max === null) return;
+        if (!Number.isFinite(min) || !Number.isFinite(max)) problems[key] = 'Enter both, or leave both empty.';
+        else if (min < 0 || max > limit) problems[key] = 'Use 0–' + limit + '.';
+        else if (min >= max) problems[key] = 'Min must be below Max.';
+      });
+      return problems;
+    },
     rows() { return this.history.filter(row => row.t >= this.now - this.days * this.dayMs); },
     plot() {
       if (!this.rows.length) return null;
@@ -189,14 +230,15 @@ export default {
       const decimals = Math.max(Math.abs(min), Math.abs(max)) < 1000 ? 1 : 0;
       const left = Math.max(this.num(min, decimals).length, this.num(max, decimals).length) * 8 + 24;
       const right = width - 8;
-      const bottom = 269;
-      const verticalRange = 250;
-      const dateIntervals = width >= 520 ? 4 : 2;
+      const height = this.chartHeight;
+      const bottom = height - 37;
+      const verticalRange = height - 56;
+      const dateIntervals = width >= 520 ? 4 : width >= 260 ? 2 : 1;
       const y = value => bottom - (value - min) / (max - min) * verticalRange;
       const x = time => left + Math.min(1, (time - begin) / periodMs) * (right - left);
       const line = ordered.map(({t, w}) => x(t) + ',' + y(w)).join(' ');
       return {
-        width, left, right, line,
+        width, height, left, right, line,
         area: x(ordered[0].t) + ',' + bottom + ' ' + line + ' ' + x(ordered.at(-1).t) + ',' + bottom,
         ticks: [0, 1, 2, 3].map(i => ({ y: bottom - i * verticalRange / 3, label: this.num(min + i * (max - min) / 3, decimals) })),
         dates: Array.from({length: dateIntervals + 1}, (_, i) => {
@@ -204,7 +246,8 @@ export default {
           return { x: x(t), anchor: i === 0 ? 'start' : i === dateIntervals ? 'end' : 'middle',
             label: new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) };
         }),
-        markers: ordered.length <= 40 ? ordered.map(({t, w}) => ({ x: x(t), y: y(w) })) : []
+        // Past 40 points only the out-of-range ones keep a dot.
+        markers: ordered.map(({t, w}) => ({ x: x(t), y: y(w), out: !!this.weightTag(w) })).filter(point => point.out || ordered.length <= 40)
       };
     }
   },
@@ -220,7 +263,7 @@ export default {
         const reply = packet.reply;
         if (!this.pending || reply?.sn !== this.pending) return;
         this.pending = 0;
-        this.message = reply.s ? 'Device confirmed: ' + reply.r : 'Device rejected: ' + reply.r + ' ' + (reply.message || reply.msg || reply.error || '');
+        this.say(reply.s ? 'Device confirmed: ' + reply.r : 'Device rejected: ' + reply.r + ' ' + (reply.message || reply.msg || reply.error || ''));
       }
     }
   },
@@ -243,10 +286,71 @@ export default {
       });
       ctx.putImageData(image, 0, 0);
     },
-    async api(path, body) {
+    say(text, tone = '') {
+      this.message = text;
+      this.messageTone = tone;
+    },
+    fit() {
+      // On a laptop the page fills the window exactly. The Dashboard's bar and paddings differ per install, so measure them.
+      const layout = this.$refs.layout;
+      if (!layout || !matchMedia('(min-width:1024px) and (min-height:700px)').matches) { this.fitHeight = 0; return; }
+      let below = 0;
+      for (let node = layout; node && node !== document.body; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        below += parseFloat(style.marginBottom) + (node === layout ? 0 : parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth));
+      }
+      // Capped so the cards do not stretch into blank space on a large monitor.
+      this.fitHeight = Math.max(420, Math.min(780, Math.floor(window.innerHeight - layout.getBoundingClientRect().top - window.scrollY - below)));
+    },
+    rangeStatus(key, value) {
+      const range = this.ranges[key];
+      if (!Number.isFinite(value) || !Number.isFinite(range?.min) || !Number.isFinite(range?.max)) return '';
+      return value < range.min ? 'low' : value > range.max ? 'high' : 'ok';
+    },
+    rangeText(key, unit) {
+      const range = this.ranges[key];
+      return Number.isFinite(range?.min) && Number.isFinite(range?.max) ? 'Healthy ' + range.min + '–' + range.max + ' ' + unit : 'No healthy range set';
+    },
+    metricBadge(metric) {
+      if (!this.online) return {text: 'Offline', tone: 'neutral'};
+      if (!Number.isFinite(this.d[metric.key])) return {text: 'No reading', tone: 'neutral'};
+      return {ok: {text: 'In range', tone: 'ok'}, high: {text: 'Too high', tone: 'warn'}, low: {text: 'Too low', tone: 'warn'}}[this.rangeStatus(metric.range, this.d[metric.key])] || {text: 'No range', tone: 'neutral'};
+    },
+    weightTag(weight) { return {high: 'Overweight', low: 'Underweight'}[this.rangeStatus('weight_g', weight)] || ''; },
+    draftRange(key) {
+      const value = input => input === '' || input === null || input === undefined ? null : Number(input);
+      return {min: value(this.draft[key].min), max: value(this.draft[key].max)};
+    },
+    async loadRanges() {
+      this.rangesRetryAt = Date.now() + 10000;
+      try {
+        this.ranges = await this.api('/hiding-api/settings') || {};
+        this.rangesRetryAt = Infinity;
+      } catch {}
+    },
+    openRanges() {
+      this.rangeFields.forEach(({key}) => { this.draft[key] = {min: this.ranges[key]?.min ?? '', max: this.ranges[key]?.max ?? ''}; });
+      this.rangeError = '';
+      this.$refs.ranges.showModal();
+    },
+    async saveRanges() {
+      if (this.saving || Object.keys(this.draftProblems).length) return;
+      this.saving = true;
+      this.rangeError = '';
+      try {
+        this.ranges = await this.api('/hiding-api/settings', Object.fromEntries(this.rangeFields.map(({key}) => [key, this.draftRange(key)])), 'PUT');
+        this.$refs.ranges.close();
+        this.say('Healthy ranges saved.');
+      } catch (error) {
+        this.rangeError = error.message;
+      } finally {
+        this.saving = false;
+      }
+    },
+    async api(path, body, method = 'POST') {
       let response;
       try {
-        response = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
+        response = await fetch(path, body ? {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
       } catch {
         throw new Error('Cannot reach the server');
       }
@@ -335,7 +439,7 @@ export default {
       try {
         await this.api('/hiding-api/weights', {rows});
       } catch (error) {
-        this.message = 'Weigh-ins saved in this browser were not copied to the server: ' + error.message;
+        this.say('Weigh-ins saved in this browser were not copied to the server: ' + error.message);
         return;
       }
       try { localStorage.setItem(this.historyKey + '-imported', '1'); } catch {}
@@ -344,11 +448,13 @@ export default {
       if (!this.online || this.recording || !Number.isFinite(this.d.weight_g)) return;
       this.recording = true;
       try {
-        await this.api('/hiding-api/weights', {weight_g: this.d.weight_g});
-        this.message = 'Weight saved.';
+        const weight = this.d.weight_g;
+        await this.api('/hiding-api/weights', {weight_g: weight});
+        const reminder = {high: 'Above the healthy range — avoid overfeeding.', low: 'Below the healthy range — check feeding and health.'}[this.rangeStatus('weight_g', weight)];
+        this.say('Weight saved.' + (reminder ? ' ' + reminder : ''), reminder ? 'warn' : '');
         await this.loadWeights();
       } catch (error) {
-        this.message = 'Weight not saved: ' + error.message;
+        this.say('Weight not saved: ' + error.message);
       } finally {
         this.recording = false;
       }
@@ -368,179 +474,170 @@ export default {
       if (command === 'CalibrateScale') payload.weight_g = Number(this.mass);
       this.pending = sn;
       this.sentAt = Date.now();
-      this.message = 'Waiting for device confirmation…';
+      this.say('Waiting for device confirmation…');
       this.send({ payload });
     }
   },
   mounted() {
     this.importWeighIns().then(this.loadWeights);
     this.loadHeater();
+    this.loadRanges();
+    this.fit();
+    window.addEventListener('resize', this.fit);
     this.chartObserver = new ResizeObserver(([entry]) => {
       this.chartWidth = Math.max(180, Math.floor(entry.contentRect.width));
+      this.chartHeight = Math.max(120, Math.floor(entry.contentRect.height));
     });
     this.chartObserver.observe(this.$refs.weightChart);
     this.drawThermal();
     this.timer = setInterval(() => {
       this.now = Date.now();
+      this.fit();
+      if (this.now >= this.rangesRetryAt) this.loadRanges();
       // Until the backend pushes state.heater, poll for it.
       if (!this.msg?.payload?.heater && this.now >= this.heaterPollAt) this.loadHeater();
       if (this.pending && this.now - this.sentAt > 10000) {
         this.pending = 0;
-        this.message = 'No confirmation received. Check the device before retrying.';
+        this.say('No confirmation received. Check the device before retrying.');
       }
     }, 1000);
   },
   unmounted() {
     clearInterval(this.timer);
+    window.removeEventListener('resize', this.fit);
     this.chartObserver?.disconnect();
   }
 };
 </script>
 
 <style>
-.habitat{--ink:#1c1c1e;--muted:#62636a;--blue:#0068db;--border:#e4e4eb;--line:#e9e9ee;--thermal-gradient:linear-gradient(90deg,#0e2aa5,#5f4ee0,#e335a7,#ffa12c,#eb2325);container-type:inline-size;padding:clamp(12px,2vw,27px);background:#f2f2f7;color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.habitat{--ink:#1c1c1e;--muted:#62636a;--blue:#0068db;--border:#e4e4eb;--line:#e9e9ee;--thermal-gradient:linear-gradient(90deg,#0e2aa5,#5f4ee0,#e335a7,#ffa12c,#eb2325);container-type:inline-size;padding:10px 14px 12px;background:#f2f2f7;color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 .habitat *, .habitat *::before, .habitat *::after{box-sizing:border-box}
 .habitat h1,.habitat h2,.habitat h3,.habitat p{margin:0}
-.habitat h1{font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.04em;font-weight:670}
+.habitat h1{font-size:26px;line-height:1.1;letter-spacing:-.04em;font-weight:670}
 .habitat h2{font-size:17px;font-weight:660;letter-spacing:-.015em}
 .habitat h3{font-size:14px;font-weight:650}
 .habitat header,.habitat .row,.habitat .cycle,.habitat .thermal-range{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.habitat .habitat-heading{margin-bottom:19px}
-.habitat .habitat-heading p{color:var(--muted);margin-top:4px}
-.habitat .habitat-links{display:flex;align-items:center;gap:12px;flex:none}
+.habitat .habitat-heading{min-height:32px;margin-bottom:10px}
+.habitat .habitat-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px}
+.habitat .feedback{flex:1;min-width:0;color:var(--muted);font-size:12px;text-align:right}
+.habitat .feedback.warn{color:#8a4600;font-weight:650}
 .habitat a{color:var(--blue)}
 .habitat .hint{color:var(--muted);font-size:12px}
-.habitat .layout{display:grid;grid-template-columns:minmax(540px,.92fr) minmax(0,1.16fr) 34%;grid-template-areas:"camera sensors controls" "history history controls";gap:12px;align-items:stretch}
-.habitat .card,.habitat .controls-column{min-width:0;border:1px solid var(--border);border-radius:16px}
-.habitat .card{padding:15px;background:#fff;box-shadow:0 2px 4px #19193107}
-.habitat .camera,.habitat .controls{display:flex;flex-direction:column;min-width:0}
-.habitat .camera{grid-area:camera}
+.habitat .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.habitat .column{display:flex;flex-direction:column;gap:12px;min-width:0}
+.habitat .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.habitat .card{min-width:0;padding:15px;border:1px solid var(--border);border-radius:16px;background:#fff;box-shadow:0 2px 4px #19193107}
+.habitat .camera,.habitat .controls{display:flex;flex-direction:column}
+.habitat .history,.habitat .scale{container-type:inline-size}
 .habitat .camera header,.habitat .history>header{margin-bottom:12px}
 .habitat .thermal-frame{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:4/3;flex:none;overflow:hidden;border-radius:10px;background:#15132c;color:#eeeef2;text-align:center}
-.habitat .thermal-frame canvas{position:absolute;inset:0;width:100%;height:100%}
+.habitat .thermal-frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .habitat .spectrum{height:4px;margin-top:10px;border-radius:5px;background:var(--thermal-gradient)}
 .habitat .spectrum.muted{background:var(--line)}
 .habitat .thermal-range{margin-top:4px}
 .habitat .thermal-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
 .habitat .thermal-meta strong,.habitat .thermal-meta time{margin-left:4px;color:var(--ink);font-weight:650;white-space:nowrap}
-.habitat .sensor-column{grid-area:sensors;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:11px;min-width:0}
-.habitat .metric{display:grid;grid-template-rows:minmax(26px,auto) auto minmax(0,1fr);align-items:start;gap:11px;min-height:92px;padding-inline:clamp(10px,1.15vw,15px);container-type:inline-size}
-.habitat .metric header{min-height:26px;gap:6px}
-.habitat .metric h2{font-size:16px}
+.habitat .metric{display:flex;flex-direction:column;gap:8px;padding-inline:clamp(10px,1.15vw,15px);container-type:inline-size}
+.habitat .metric header{min-height:26px;gap:4px 6px;flex-wrap:wrap}
+.habitat .metric h2{font-size:15px}
+.habitat .metric:not(.heating) .badge{padding:3px 6px;font-size:11px}
 .habitat .value{font-size:29px;line-height:1.12;font-weight:640;letter-spacing:-.045em;white-space:nowrap}
-.habitat .metric .value{font-size:clamp(38px,16.5cqw,54px)}
+.habitat .metric .value{font-size:clamp(28px,16.5cqw,44px)}
+.habitat .heating .value{font-size:clamp(28px,13cqw,40px)}
 .habitat .value small{font-size:15px;color:var(--muted);font-weight:500;letter-spacing:0}
-.habitat .heating-values,.habitat .fields,.habitat .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.habitat .heating-values{grid-template-columns:repeat(auto-fit,minmax(101px,1fr))}
+.habitat .heating-values,.habitat .fields,.habitat .buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .habitat .heating-values .value+.hint{margin-top:4px}
-.habitat .cycle{align-self:end;padding-top:9px;border-top:1px solid var(--line)}
-.habitat .heating header,.habitat .cycle{flex-wrap:wrap}
+.habitat .cycle{flex-wrap:wrap;margin-top:auto;padding-top:9px;border-top:1px solid var(--line)}
 .habitat .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:650;white-space:nowrap}
 .habitat .badge i{width:6px;height:6px;border-radius:50%;background:currentColor}
 .habitat .badge.ok{color:#216f40;background:#edf7ef}
 .habitat .badge.off{color:#a13436;background:#fcebec}
+.habitat .badge.warn{color:#8a4600;background:#fff1de}
 .habitat .badge.neutral{color:#53545c;background:#efeff4}
-.habitat .controls-column{grid-area:controls;display:grid;grid-template-rows:min-content;grid-auto-rows:auto;gap:8px;padding:9px;background:#e9ecf3;border-color:#dcdfe8}
-.habitat .controls-column>h2{grid-column:1/-1;padding:3px 5px}
-.habitat .controls{justify-content:space-between;gap:9px;padding:14px;border-radius:12px}
+.habitat .controls{gap:16px}
 .habitat .controls h3{font-size:16px}
-.habitat .controls .row strong{font-size:24px}
 .habitat label{display:block;color:#414248;font-size:12px;min-width:0}
 .habitat button,.habitat input{font:inherit}
-.habitat input{display:block;width:100%;margin-top:5px;padding:7px 8px;border:1px solid #dedee7;border-radius:7px;background:#fff;color:var(--ink)}
-.habitat button{padding:8px 9px;border:0;border-radius:8px;background:#efeff3;color:var(--ink);font-weight:600;cursor:pointer}
-.habitat .controls input{font-size:16px;padding-block:6px}
-.habitat .controls button{padding-block:9px}
+.habitat input{display:block;width:100%;margin-top:6px;padding:6px 8px;border:1px solid #dedee7;border-radius:7px;background:#fff;color:var(--ink);font-size:16px}
+.habitat input:disabled{opacity:.46;cursor:not-allowed}
+.habitat button{padding:9px;white-space:nowrap;border:0;border-radius:8px;background:#efeff3;color:var(--ink);font-weight:600;cursor:pointer}
 .habitat button:disabled{opacity:.46;cursor:not-allowed}
 .habitat button:focus-visible,.habitat .records:focus-visible,.habitat input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.habitat .small{padding:5px 11px;font-size:13px}
 .habitat .tinted{background:#e8f2ff;color:var(--blue)}
 .habitat .primary{background:#006fe8;color:#fff}
 .habitat .confirmed{color:#216f40;font-size:12px;font-weight:600}
 .habitat .invalid{color:#a13436;font-size:12px;font-weight:600}
 .habitat .invalid button{margin-left:6px;padding:3px 9px;font-size:12px}
+.habitat .scale-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:16px 20px}
+.habitat .live,.habitat .calibrate{display:grid;align-content:space-between;gap:14px}
+.habitat .live .value{font-size:32px}
 .habitat .switch-wrap{display:flex;align-items:center;gap:8px}
 .habitat .switch{position:relative;flex:none;width:46px;height:28px;padding:0;border-radius:999px;background:#c9c9d1;transition:background-color .15s}
-.habitat .controls .switch{padding:0}
 .habitat .switch i{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #19193144;transition:transform .28s cubic-bezier(.32,.72,0,1)}
 .habitat .switch[aria-checked="true"]{background:#248a3d}
 .habitat .switch[aria-checked="true"] i{transform:translateX(18px)}
-.habitat .readings{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:9px 11px;border-radius:9px;background:#f5f5f7}
-.habitat .readings strong{font-size:19px;white-space:nowrap}
+.habitat .readings{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 10px;border-radius:9px;background:#f5f5f7}
+.habitat .readings strong{font-size:16px;white-space:nowrap}
+.habitat .readings .badge{padding:3px 7px;font-size:11px}
 .habitat .readings .badge{margin-left:auto}
-.habitat .heater .segments{align-self:flex-start}
-.habitat .heater .segments button{padding:6px 14px;font-size:13px}
-.habitat input:disabled{opacity:.46;cursor:not-allowed}
-@media (prefers-reduced-motion:reduce){.habitat .switch,.habitat .switch i{transition:none}}
-.habitat .feedback{grid-column:1/-1;padding:0 4px}
-.habitat .controls-column>.feedback{align-self:start}
-.habitat .controls-column:has(>.feedback){grid-template-rows:min-content repeat(2,auto) min-content}
-.habitat .history{grid-area:history}
-.habitat .history-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,25%);gap:18px}
-.habitat .history-grid>.chart{min-width:0}
 .habitat .segments{display:flex;padding:3px;background:#efeff4;border-radius:8px}
 .habitat .segments button{padding:4px 8px;background:transparent;font-size:12px;color:var(--muted)}
 .habitat .segments .selected{background:#fff;color:var(--ink);box-shadow:0 1px 3px #19193122}
-.habitat .chart svg{display:block;width:100%;height:306px}
+.habitat .heater .segments{align-self:flex-start}
+.habitat .heater .segments button{padding:6px 14px;font-size:13px}
+.habitat .history-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,36%);grid-template-rows:minmax(0,1fr);gap:16px}
+.habitat .chart{min-width:0;height:306px;overflow:hidden}
+.habitat .chart svg{display:block;width:100%}
 .habitat .chart svg line{stroke:var(--line)}
 .habitat .chart svg text{fill:var(--muted);font-size:13px}
-.habitat .empty{display:grid;min-height:160px;place-items:center;border-radius:9px;background:#f5f5f7;color:var(--muted)}
+.habitat .empty{display:grid;height:100%;place-items:center;border-radius:9px;background:#f5f5f7;color:var(--muted);text-align:center}
 .habitat .weigh-ins{display:flex;flex-direction:column;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
 .habitat .weigh-ins header{margin-bottom:5px}
 .habitat .records{flex:1 0 auto;max-height:258px;overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#bdbdc8 #f0f0f4}
-.habitat .records .row{min-height:43px;padding-right:6px;border-bottom:1px solid var(--line)}
-.habitat .records strong{font-size:19px;white-space:nowrap}
+.habitat .records .row{flex-wrap:wrap;gap:2px 8px;min-height:38px;padding:4px 6px 4px 0;border-bottom:1px solid var(--line)}
+.habitat .records time{margin-right:auto}
+.habitat .records .badge{padding:2px 6px;font-size:11px}
+.habitat .records strong{font-size:16px;white-space:nowrap}
 .habitat .storage{margin-top:auto;padding-top:7px}
-@container (1320px < width < 1550px){
-  .habitat .layout{grid-template-columns:minmax(510px,1fr) minmax(0,1.12fr) 31%}
-  .habitat .sensor-column{grid-auto-rows:auto}
-}
-@container (max-width:1320px){
-  .habitat .layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"camera sensors" "history history" "controls controls"}
-  .habitat .sensor-column{grid-auto-rows:auto}
-  .habitat .controls-column{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .habitat .controls-column:has(>.feedback){grid-template-rows:min-content auto min-content}
-}
-@container (max-width:900px){
-  .habitat .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"camera" "sensors" "history" "controls"}
-}
+.habitat dialog{width:min(420px,calc(100vw - 32px));padding:18px;border:0;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 24px 60px #00000047}
+.habitat dialog::backdrop{background:#0000004d}
+.habitat dialog form{display:grid;gap:16px}
+.habitat fieldset{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;min-width:0;margin:0;padding:0;border:0}
+.habitat legend{margin-bottom:4px;padding:0;font-weight:650}
+.habitat fieldset .invalid{grid-column:1/-1}
+@media (prefers-reduced-motion:reduce){.habitat .switch,.habitat .switch i{transition:none}}
 @container (max-width:660px){
-  .habitat .history-grid,.habitat .controls-column{grid-template-columns:minmax(0,1fr)}
-  .habitat .controls-column:has(>.feedback){grid-template-rows:min-content repeat(2,auto) min-content}
-  .habitat .habitat-heading{align-items:flex-start}
-  .habitat .habitat-links{align-items:flex-end;flex-direction:column;gap:5px}
+  .habitat .habitat-heading{flex-wrap:wrap}
+  .habitat .feedback{order:3;flex-basis:100%;text-align:left}
+}
+@container (max-width:460px){
+  .habitat .history-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
   .habitat .weigh-ins{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}
+  .habitat .scale-grid{grid-template-columns:minmax(0,1fr)}
+  .habitat .live{grid-template-columns:1fr auto;align-items:end}
 }
-@container (max-width:110px){
-  .habitat .heating header .badge{font-size:10px;gap:3px;padding-inline:4px}
-  .habitat .heating header .badge i{width:4px;height:4px}
+@container (min-width:700px){
+  .habitat .layout{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .habitat .column:last-child{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-
-/* Compact desktop overview; scoped to this page's content only. */
-.habitat{padding:10px 14px 12px}
-.habitat .habitat-heading{margin-bottom:12px}
-.habitat h1{font-size:26px}
-.habitat .habitat-heading p{font-size:12px;margin-top:2px}
-.habitat .metric:not(.heating){grid-template-rows:min-content min-content min-content 1fr;gap:8px}
-.habitat .metric-detail{margin-top:-3px}
-.habitat .metric:not(.heating) .cycle{width:100%;gap:6px}
-.habitat .metric:not(.heating) .badge{font-size:11px}
-.habitat .controls{justify-content:flex-start;gap:16px}
-.habitat .controls>p:last-child{margin-top:auto}
-@media(min-height:760px){
- @container(min-width:1321px){
-  .habitat .layout{height:calc(100dvh - 170px);min-height:570px;grid-template-rows:minmax(0,1.35fr) minmax(0,1fr)}
-  .habitat .camera,.habitat .history,.habitat .sensor-column{min-height:0}
-  .habitat .thermal-frame{aspect-ratio:auto;min-height:120px;flex:1}
-  .habitat .history{display:flex;flex-direction:column}
-  .habitat .history-grid{min-height:0;flex:1}
-  .habitat .chart{height:100%;min-height:0}
-  .habitat .chart svg{height:100%;max-height:306px}
+/* Laptop and larger: three columns that fill the window, so the page itself never scrolls. */
+@media (min-width:1024px) and (min-height:700px){
+  .habitat{padding:8px 12px}
+  .habitat .layout{grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr) minmax(300px,.8fr)}
+  .habitat .column,.habitat .column:last-child{grid-column:auto;display:flex;min-height:0;overflow:auto;scrollbar-width:thin}
+  .habitat .camera{flex:1 1 0;min-height:230px}
+  .habitat .thermal-frame{aspect-ratio:auto;flex:1;min-height:80px}
+  .habitat .history{display:flex;flex-direction:column;flex:1 1 0;min-height:230px}
+  .habitat .history-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(150px,36%);grid-template-rows:minmax(0,1fr)}
+  .habitat .weigh-ins{border-top:0;border-left:1px solid var(--line);padding:0 0 0 16px}
+  .habitat .scale-grid{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+  .habitat .live{grid-template-columns:none;align-items:stretch}
+  .habitat .chart{height:auto}
   .habitat .weigh-ins{min-height:0}
   .habitat .records{flex:1 1 0;min-height:0;max-height:none}
-  .habitat .controls-column{grid-template-rows:min-content minmax(0,1fr) minmax(0,1fr)}
-  .habitat .controls-column:has(>.feedback){grid-template-rows:min-content minmax(0,1fr) minmax(0,1fr) min-content}
-  .habitat .controls{gap:10px;padding:12px}
-  .habitat .metric .value{font-size:clamp(32px,14cqw,48px)}
- }
+  .habitat .heating{flex:1 0 auto}
+  .habitat .metrics,.habitat .scale,.habitat .heater{flex:none}
 }
 </style>

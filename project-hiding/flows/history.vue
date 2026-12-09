@@ -24,7 +24,7 @@
       <div v-else-if="loading && !rows.length" class="state" role="status">Loading…</div>
       <div v-else-if="!rows.length" class="state">No records in this period</div>
       <template v-else>
-        <p class="hint summary" role="status">{{ rows.length.toLocaleString('en-GB') }} {{ rows.length === 1 ? 'row' : 'rows' }}{{ loading ? ' · Loading…' : '' }}{{ rows.length >= 5000 ? ' · Only the newest 5,000 are shown. Shorten the range to see older records.' : '' }}{{ usedBucket && usedBucket !== bucket ? ' · Averaged over ' + duration(usedBucket) + ' steps to fit the range.' : '' }}</p>
+        <p class="hint summary" role="status">{{ rows.length.toLocaleString('en-GB') }} {{ rows.length === 1 ? 'row' : 'rows' }}{{ loading ? ' · Loading…' : '' }}{{ rows.length >= 5000 ? ' · Only the newest 5,000 are shown. Shorten the range to see older records.' : '' }}{{ usedBucket && usedBucket !== bucket ? ' · Averaged over ' + duration(usedBucket) + ' steps to fit the range.' : '' }}{{ table === 'weights' && !weightRange ? ' · No healthy weight range set (Habitat page, Edit ranges).' : '' }}</p>
         <div :class="['table-wrap', { stale: loading }]" tabindex="0" aria-label="Scrollable records table">
           <table>
             <thead><tr><th>Time</th><th v-for="column in columns" :key="column.label" :class="{ numeric: 'digits' in column }">{{ column.label }}</th></tr></thead>
@@ -49,7 +49,7 @@ export default {
       presets: [{hours: 24, label: '24 h'}, {hours: 168, label: '7 days'}, {hours: 720, label: '30 days'}],
       buckets: [{seconds: 60, label: '1 min'}, {seconds: 600, label: '10 min'}, {seconds: 3600, label: '1 h'}],
       table: 'climate', preset: 24, bucket: 60, from: '', to: '',
-      rows: [], loaded: null, usedBucket: 0, loading: false, error: '', request: 0,
+      weightRange: null, rows: [], loaded: null, usedBucket: 0, loading: false, error: '', request: 0,
       tables: {
         calibration: [
           {label: 'Command', text: row => ({ZeroScale: 'Zero scale', CalibrateScale: 'Calibrate'})[row.c] || row.c},
@@ -71,7 +71,7 @@ export default {
           {label: 'Event', text: row => ({heater_mode: 'Mode set', heater_reply: 'Device reply', heater_reached: 'Target reached', heating_session: 'Heating cycle'})[row.kind] || row.kind},
           {label: 'Details', text: row => this.heatingDetails(row)}
         ],
-        weights: [{label: 'Weight (g)', key: 'weight_g', digits: 1}]
+        weights: [{label: 'Weight (g)', key: 'weight_g', digits: 1}, {label: 'Status', text: row => this.weightStatus(row)}]
       }
     };
   },
@@ -143,6 +143,12 @@ export default {
       if (typeof value !== 'number' || !('digits' in column)) return String(value);
       return column.digits === 'auto' ? String(Math.round(value * 10) / 10) : this.num(value, column.digits);
     },
+    weightStatus(row) {
+      // Judged against the range set on the Habitat page as it is now; the record itself stores no status.
+      const range = this.weightRange;
+      if (!range || !Number.isFinite(row.weight_g)) return '';
+      return row.weight_g < range.min ? 'Underweight' : row.weight_g > range.max ? 'Overweight' : 'In range';
+    },
     heatingDetails(row) {
       const c = value => this.num(value, 1);
       switch (row.kind) {
@@ -161,7 +167,8 @@ export default {
     },
     csv() {
       const keys = [];
-      this.rows.forEach(row => Object.keys(row).forEach(key => key === 't' || keys.includes(key) || keys.push(key)));
+      const rows = this.table === 'weights' ? this.rows.map(row => ({...row, status: this.weightStatus(row)})) : this.rows;
+      rows.forEach(row => Object.keys(row).forEach(key => key === 't' || keys.includes(key) || keys.push(key)));
       const quote = value => {
         if (value === null || value === undefined) return '';
         let text = typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -169,7 +176,7 @@ export default {
         if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
         return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
       };
-      const lines = [['time_utc', 'time_local', ...keys]].concat(this.rows.map(row => [row.t, this.localTime(row.t), ...keys.map(key => row[key])]));
+      const lines = [['time_utc', 'time_local', ...keys]].concat(rows.map(row => [row.t, this.localTime(row.t), ...keys.map(key => row[key])]));
       // The BOM makes Excel read the file as UTF-8.
       return '﻿' + lines.map(line => line.map(quote).join(',')).join('\r\n') + '\r\n';
     },
@@ -182,7 +189,13 @@ export default {
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     }
   },
-  mounted() { this.load(); }
+  mounted() {
+    this.load();
+    fetch('/hiding-api/settings').then(response => response.ok ? response.json() : null).then(settings => {
+      const range = settings?.weight_g;
+      this.weightRange = Number.isFinite(range?.min) && Number.isFinite(range?.max) ? range : null;
+    }).catch(() => {});
+  }
 };
 </script>
 
