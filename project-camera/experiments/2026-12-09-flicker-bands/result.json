@@ -1,0 +1,462 @@
+{
+ "experiment": "exp-flicker-bands-20261209",
+ "environment": "local_replay",
+ "host": {
+  "platform": "Mac arm64",
+  "python": "3.10.10",
+  "ffmpeg": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+ },
+ "baseline": "d79e17d",
+ "recorder_sha256": "b177aebe6a8a44137645726f8f20f6dcbd6f76d0473d17c5bd203c62b2a0463b",
+ "tracker_sha256": "9939f99305755a7ee738a63c80f2f6faec89e4e4053844bc19e5c637f995e2c8",
+ "motion": {
+  "fps": 10,
+  "width": 160,
+  "height": 90,
+  "pixel_threshold": 15,
+  "size_filter": false,
+  "global_fraction": 0.3
+ },
+ "roi": {
+  "camera01_20261209": [
+   [
+    0.0878,
+    0.6907
+   ],
+   [
+    0.5242,
+    0.0468
+   ],
+   [
+    0.8627,
+    0.2797
+   ],
+   [
+    0.6935,
+    0.9989
+   ],
+   [
+    0.3653,
+    0.9874
+   ]
+  ],
+  "live_gecko_20261112": [
+   [
+    0.01,
+    0.57
+   ],
+   [
+    0.99,
+    0.57
+   ],
+   [
+    0.99,
+    0.99
+   ],
+   [
+    0.01,
+    0.99
+   ]
+  ],
+  "school_20261105": [
+   [
+    0.1194,
+    0.1092
+   ],
+   [
+    0.0937,
+    0.904
+   ],
+   [
+    0.9526,
+    0.9186
+   ],
+   [
+    0.895,
+    0.1637
+   ]
+  ]
+ },
+ "expected": {
+  "20261209-191545-f94ad0.mp4": "no_trigger",
+  "20261209-192908-be3c9b.mp4": "no_trigger",
+  "20261209-192510-68a479.mp4": "trigger"
+ },
+ "night_switch_check": {
+  "script": "../2026-12-09-tracker-background-learning/replay.py --switch 5",
+  "scene_global_share": {
+   "20261112-062114": 0.999,
+   "20261112-062255": 0.996
+  }
+ },
+ "results": [
+  {
+   "source": "20261209-191545-f94ad0.mp4",
+   "old_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.001,
+    "global_share_max": 0.014,
+    "moving_frames": 20,
+    "gecko_trigger_s": [
+     [
+      3.2,
+      5.1
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.014,
+    "moving_frames": 2,
+    "gecko_trigger_s": []
+   }
+  },
+  {
+   "source": "20261209-192510-68a479.mp4",
+   "old_filter": {
+    "frames": 235,
+    "scene_frames": 188,
+    "global_share_median": 0.373,
+    "global_share_max": 0.909,
+    "moving_frames": 0,
+    "gecko_trigger_s": []
+   },
+   "new_filter": {
+    "frames": 235,
+    "scene_frames": 2,
+    "global_share_median": 0.018,
+    "global_share_max": 0.945,
+    "moving_frames": 80,
+    "gecko_trigger_s": [
+     [
+      5.6,
+      9.9
+     ],
+     [
+      13.0,
+      15.3
+     ],
+     [
+      16.4,
+      16.9
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261209-192908-be3c9b.mp4",
+   "old_filter": {
+    "frames": 289,
+    "scene_frames": 1,
+    "global_share_median": 0.237,
+    "global_share_max": 0.395,
+    "moving_frames": 147,
+    "gecko_trigger_s": [
+     [
+      5.2,
+      6.8
+     ],
+     [
+      8.9,
+      13.6
+     ],
+     [
+      15.1,
+      15.8
+     ],
+     [
+      21.7,
+      22.2
+     ],
+     [
+      26.1,
+      27.6
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 289,
+    "scene_frames": 0,
+    "global_share_median": 0.002,
+    "global_share_max": 0.006,
+    "moving_frames": 0,
+    "gecko_trigger_s": []
+   }
+  },
+  {
+   "source": "20261112-062114-5ee7a7.mp4",
+   "old_filter": {
+    "frames": 139,
+    "scene_frames": 0,
+    "global_share_median": 0.007,
+    "global_share_max": 0.126,
+    "moving_frames": 52,
+    "gecko_trigger_s": [
+     [
+      3.6,
+      5.3
+     ],
+     [
+      7.6,
+      8.5
+     ],
+     [
+      11.2,
+      13.5
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 139,
+    "scene_frames": 0,
+    "global_share_median": 0.004,
+    "global_share_max": 0.122,
+    "moving_frames": 52,
+    "gecko_trigger_s": [
+     [
+      3.6,
+      5.3
+     ],
+     [
+      7.6,
+      8.5
+     ],
+     [
+      11.2,
+      13.5
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261112-062255-a9bb21.mp4",
+   "old_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.06,
+    "moving_frames": 14,
+    "gecko_trigger_s": [
+     [
+      4.2,
+      5.5
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.052,
+    "moving_frames": 14,
+    "gecko_trigger_s": [
+     [
+      4.2,
+      5.5
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261112-062305-029af3.mp4",
+   "old_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.054,
+    "moving_frames": 18,
+    "gecko_trigger_s": [
+     [
+      4.2,
+      5.5
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.054,
+    "moving_frames": 18,
+    "gecko_trigger_s": [
+     [
+      4.2,
+      5.5
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261105-094746-534389.mp4",
+   "old_filter": {
+    "frames": 179,
+    "scene_frames": 0,
+    "global_share_median": 0.003,
+    "global_share_max": 0.092,
+    "moving_frames": 50,
+    "gecko_trigger_s": [
+     [
+      5.0,
+      8.7
+     ],
+     [
+      9.8,
+      10.7
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 179,
+    "scene_frames": 0,
+    "global_share_median": 0.002,
+    "global_share_max": 0.093,
+    "moving_frames": 50,
+    "gecko_trigger_s": [
+     [
+      5.0,
+      8.7
+     ],
+     [
+      9.8,
+      10.7
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261105-094913-bdc6c7.mp4",
+   "old_filter": {
+    "frames": 159,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.02,
+    "moving_frames": 22,
+    "gecko_trigger_s": [
+     [
+      4.8,
+      7.3
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 159,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.019,
+    "moving_frames": 20,
+    "gecko_trigger_s": [
+     [
+      4.6,
+      6.1
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261105-094924-0a9f83.mp4",
+   "old_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.216,
+    "moving_frames": 12,
+    "gecko_trigger_s": [
+     [
+      5.4,
+      6.3
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 119,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.216,
+    "moving_frames": 12,
+    "gecko_trigger_s": [
+     [
+      5.4,
+      6.3
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261105-100358-a23c52.mp4",
+   "old_filter": {
+    "frames": 179,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.024,
+    "moving_frames": 66,
+    "gecko_trigger_s": [
+     [
+      5.2,
+      11.7
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 179,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.023,
+    "moving_frames": 66,
+    "gecko_trigger_s": [
+     [
+      5.2,
+      11.7
+     ]
+    ]
+   }
+  },
+  {
+   "source": "20261105-104526-38039e.mp4",
+   "old_filter": {
+    "frames": 208,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.049,
+    "moving_frames": 62,
+    "gecko_trigger_s": [
+     [
+      4.6,
+      6.3
+     ],
+     [
+      8.6,
+      11.1
+     ],
+     [
+      12.2,
+      13.9
+     ]
+    ]
+   },
+   "new_filter": {
+    "frames": 208,
+    "scene_frames": 0,
+    "global_share_median": 0.0,
+    "global_share_max": 0.048,
+    "moving_frames": 56,
+    "gecko_trigger_s": [
+     [
+      4.6,
+      6.3
+     ],
+     [
+      8.6,
+      10.9
+     ],
+     [
+      12.2,
+      13.9
+     ]
+    ]
+   }
+  }
+ ]
+}
