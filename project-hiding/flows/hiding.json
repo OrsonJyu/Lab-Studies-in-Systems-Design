@@ -1,0 +1,256 @@
+[
+  {
+    "id": "17cd93861a9bb2a6",
+    "type": "tab",
+    "label": "Hiding",
+    "disabled": false,
+    "info": "",
+    "env": []
+  },
+  {
+    "id": "5ad4e0e0728dbf2e",
+    "type": "websocket-client",
+    "z": "17cd93861a9bb2a6",
+    "path": "ws://ESP32_ADDRESS/ws",
+    "tls": "",
+    "wholemsg": "false",
+    "hb": "15",
+    "subprotocol": "",
+    "headers": []
+  },
+  {
+    "id": "c50149df1619bb04",
+    "type": "websocket in",
+    "z": "17cd93861a9bb2a6",
+    "name": "Gecko WebSocket",
+    "server": "",
+    "client": "5ad4e0e0728dbf2e",
+    "x": 590,
+    "y": 360,
+    "wires": [
+      [
+        "dfba426b966d6e32"
+      ]
+    ]
+  },
+  {
+    "id": "dfba426b966d6e32",
+    "type": "json",
+    "z": "17cd93861a9bb2a6",
+    "name": "Parse Gecko JSON",
+    "property": "payload",
+    "action": "obj",
+    "pretty": false,
+    "x": 820,
+    "y": 360,
+    "wires": [
+      [
+        "3a0e45199cd830d7",
+        "h4_gecko_prepare_db",
+        "h4_gecko_ui_merge"
+      ]
+    ]
+  },
+  {
+    "id": "3a0e45199cd830d7",
+    "type": "debug",
+    "z": "17cd93861a9bb2a6",
+    "name": "Gecko telemetry",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1050,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "id": "h4_36972d8f32ebaf25",
+    "type": "mongodb4",
+    "z": "17cd93861a9bb2a6",
+    "clientNode": "6b3fe996d1ae085f",
+    "mode": "collection",
+    "collection": "hiding_sensor_data",
+    "operation": "insertOne",
+    "output": "toArray",
+    "maxTimeMS": "0",
+    "handleDocId": false,
+    "name": "insertOne → hiding_sensor_data",
+    "x": 700,
+    "y": 560,
+    "wires": [
+      [
+        "h4_gecko_db_result"
+      ]
+    ]
+  },
+  {
+    "id": "h4_gecko_prepare_db",
+    "type": "function",
+    "z": "17cd93861a9bb2a6",
+    "name": "Prepare MongoDB",
+    "func": "if (!msg.payload || msg.payload.e !== \"SensorData\") return null;\nmsg.payload = [Object.assign({}, msg.payload, {received_at: new Date()})];\nreturn msg;",
+    "outputs": 1,
+    "x": 470,
+    "y": 560,
+    "wires": [
+      [
+        "h4_36972d8f32ebaf25"
+      ]
+    ]
+  },
+  {
+    "id": "h4_gecko_ui_merge",
+    "type": "function",
+    "z": "17cd93861a9bb2a6",
+    "name": "Merge telemetry, config & replies",
+    "func": "const packet = msg.payload;\nif (!packet || typeof packet !== \"object\") return null;\n\nconst state = context.get(\"state\") || {};\nconst now = Date.now();\n\nfunction applyConfig(config) {\n    if (!config || typeof config !== \"object\") return;\n    const target = config.heater_configured === true && Number.isFinite(config.heater_max_c)\n        ? config.heater_max_c : null;\n    if (state.warmup?.target !== target) {\n        state.warmup = target === null ? null : { target, status: \"waiting\", seconds: null };\n    }\n    state.config = config;\n}\n\nfunction trackWarmup(reading, previous, previousAt) {\n    const cycle = state.warmup;\n    if (!cycle || cycle.status === \"complete\") return;\n    if (!Number.isFinite(reading.pad_temperature_c) || typeof reading.pad_on !== \"boolean\") return;\n\n    const continuous = now - previousAt <= 5000;\n    if (cycle.status === \"heating\" && !continuous) {\n        cycle.status = \"waiting\";\n        cycle.seconds = null;\n        delete cycle.startedAt;\n    }\n    if (cycle.status === \"waiting\") {\n        if (!reading.pad_on || reading.pad_temperature_c >= cycle.target) return;\n        const observedSwitchOn = continuous && previous?.pad_on === false;\n        const deviceSeconds = !reading.heating_completed && Number.isFinite(reading.heating_duration_s)\n            ? Math.max(0, reading.heating_duration_s) : 0;\n        cycle.startedAt = now - (observedSwitchOn ? 0 : deviceSeconds * 1000);\n        cycle.status = \"heating\";\n    }\n\n    // The probe can reach the target after power switches off due to residual heat.\n    // Keep the first switch-on time through those pulses.\n    cycle.seconds = Math.floor(Math.max(0, now - cycle.startedAt) / 1000);\n    if (reading.pad_temperature_c >= cycle.target) {\n        cycle.status = \"complete\";\n        delete cycle.startedAt;\n    }\n}\n\nif (packet.e === \"SensorData\") {\n    if (!packet.data || typeof packet.data !== \"object\") return null;\n    if (!Object.hasOwn(state, \"warmup\")) applyConfig(state.config);\n    trackWarmup(packet.data, state.data, state.lastSeen);\n    state.data = packet.data;\n    state.lastSeen = now;\n    state.did = packet.did;\n} else if (packet.e === \"ConfigChanged\") {\n    applyConfig(packet.config);\n} else if (Array.isArray(packet.pixels) && packet.pixels.length === 768) {\n    if (now - (state.thermal?.at || 0) < 250) return null;\n    let min = Infinity;\n    let max = -Infinity;\n    for (const value of packet.pixels) {\n        if (!Number.isFinite(value)) return null;\n        min = Math.min(min, value);\n        max = Math.max(max, value);\n    }\n    state.thermal = { pixels: packet.pixels, min, max, frame_id: packet.frame_id ?? null, at: now };\n} else if (packet.r) {\n    state.reply = packet;\n    applyConfig(packet.config);\n} else {\n    return null;\n}\n\ncontext.set(\"state\", state);\nreturn { payload: state };\n",
+    "outputs": 1,
+    "x": 490,
+    "y": 720,
+    "wires": [
+      [
+        "h4_gecko_ui_template"
+      ]
+    ]
+  },
+  {
+    "id": "h4_gecko_ui_template",
+    "type": "ui-template",
+    "z": "17cd93861a9bb2a6",
+    "group": "h4_gecko_ui_group",
+    "page": "",
+    "ui": "",
+    "name": "Habitat · Live & Controls",
+    "order": 1,
+    "width": 12,
+    "height": 0,
+    "format": "<template>\n  <main class=\"habitat\">\n    <header class=\"habitat-heading\">\n      <div><h1>Habitat</h1><p>Live thermal view, sensors and habitat controls</p></div>\n      <div class=\"habitat-links\">\n        <span :class=\"['badge', online ? 'ok' : 'neutral']\"><i></i>{{ online ? 'Connected' : 'Offline' }}</span>\n        <a href=\"/#flow/17cd93861a9bb2a6\" target=\"_blank\" rel=\"noopener\">Flow editor ↗</a>\n      </div>\n    </header>\n\n    <div class=\"layout\">\n      <section class=\"card camera\">\n        <header><h2>Thermal camera</h2><span :class=\"['badge', thermalLive ? 'ok' : 'neutral']\"><i></i>{{ thermalLive ? 'Live' : 'Waiting' }}</span></header>\n        <div class=\"thermal-frame\">\n          <canvas v-show=\"thermalLive\" ref=\"thermal\" width=\"32\" height=\"24\" role=\"img\" aria-label=\"Live thermal image\"></canvas>\n          <span v-if=\"!thermalLive\">Waiting for the thermal camera</span>\n        </div>\n        <div class=\"spectrum\" :class=\"{ muted: !thermalLive }\"></div>\n        <div class=\"thermal-range hint\">\n          <span>{{ thermalLive ? num(th.min, 1) + ' °C' : '—' }}</span>\n          <span>Frame range</span>\n          <span>{{ thermalLive ? num(th.max, 1) + ' °C' : '—' }}</span>\n        </div>\n        <div class=\"thermal-meta hint\">\n          <span>Temperature difference <strong>{{ Number.isFinite(thermalDifference) ? num(thermalDifference, 1) + ' °C' : '—' }}</strong></span>\n          <span>Last frame <time v-if=\"lastThermalFrame\" :datetime=\"lastThermalFrame.iso\">{{ lastThermalFrame.clock }}</time><strong v-else>—</strong></span>\n        </div>\n      </section>\n\n      <div class=\"sensor-column\">\n        <section v-for=\"metric in metrics\" :key=\"metric.key\" class=\"card metric\">\n          <header><h2>{{ metric.label }}</h2></header>\n          <div class=\"value\">{{ num(d[metric.key], metric.decimals) }} <small>{{ metric.unit }}</small></div>\n          <div class=\"metric-detail\"><div class=\"hint\">{{ metric.key === 'weight_g' ? 'Current weight' : metric.key === 'sht_temperature_c' ? 'Air temperature' : 'Relative humidity' }}</div></div>\n          <div class=\"cycle\"><span class=\"hint\">{{ metric.key === 'weight_g' ? 'HX711 · Load cell' : 'SHT40 · Environment' }}</span><span :class=\"['badge', online && Number.isFinite(d[metric.key]) ? 'ok' : 'neutral']\">{{ !online ? 'Offline' : Number.isFinite(d[metric.key]) ? 'Live reading' : 'No reading' }}</span></div>\n        </section>\n        <section class=\"card metric heating\">\n          <header><h2>Heating</h2><span :class=\"['badge', !heaterKnown ? 'neutral' : d.pad_on ? 'ok' : 'off']\"><i></i>{{ !heaterKnown ? 'Unknown' : d.pad_on ? 'Heating' : 'Off' }}</span></header>\n          <div class=\"heating-values\">\n            <div><div class=\"value\">{{ num(d.pad_temperature_c, 1) }} <small>°C</small></div><div class=\"hint\">Current pad</div></div>\n            <div><div class=\"value\">{{ duration(warmup.seconds) }}</div><div class=\"hint\">{{ Number.isFinite(warmup.target) ? 'Time to ' + num(warmup.target, 1).replace(/\\.0$/, '') + ' °C' : 'Warm-up time' }}</div><div class=\"hint\">From switch-on</div></div>\n          </div>\n          <div class=\"cycle\"><span class=\"hint\">Initial warm-up</span><span :class=\"['badge', warmup.status === 'complete' ? 'ok' : 'neutral']\">{{ warmup.status === 'complete' ? 'Reached target' : warmup.status === 'heating' && online ? 'Timing' : 'Waiting' }}</span></div>\n        </section>\n      </div>\n\n      <section class=\"card history\">\n        <header><h2>Weight history</h2><div class=\"segments\" aria-label=\"Weight history period\"><button v-for=\"period in periods\" :key=\"period.days\" :class=\"{ selected: days === period.days }\" :aria-pressed=\"days === period.days\" @click=\"days = period.days\">{{ period.label }}</button></div></header>\n        <div class=\"history-grid\">\n          <div ref=\"weightChart\" class=\"chart\">\n            <svg v-if=\"plot\" v-bind=\"{ viewBox: '0 0 ' + plot.width + ' 306' }\" role=\"img\" aria-label=\"Recorded weight trend\">\n              <g v-for=\"tick in plot.ticks\" :key=\"tick.y\"><line :x1=\"plot.left\" :y1=\"tick.y\" :x2=\"plot.right\" :y2=\"tick.y\"/><text :x=\"plot.left - 8\" :y=\"tick.y + 4\" text-anchor=\"end\">{{ tick.label }} g</text></g>\n              <polygon :points=\"plot.area\" fill=\"#007aff16\"/>\n              <polyline :points=\"plot.line\" fill=\"none\" stroke=\"#087dff\" stroke-width=\"2.5\" stroke-linejoin=\"round\" vector-effect=\"non-scaling-stroke\"/>\n              <circle v-for=\"(point, index) in plot.markers\" :key=\"index\" :cx=\"point.x\" :cy=\"point.y\" r=\"3.2\" fill=\"#087dff\"/>\n              <text v-for=\"date in plot.dates\" :key=\"date.x\" :x=\"date.x\" y=\"295\" :text-anchor=\"date.anchor\">{{ date.label }}</text>\n            </svg>\n            <div v-else class=\"empty\">No weigh-ins in the last {{ days }} days.</div>\n          </div>\n          <div class=\"weigh-ins\">\n            <header><h3>Recent weigh-ins</h3><span class=\"hint\">{{ rows.length }} {{ rows.length === 1 ? 'record' : 'records' }}</span></header>\n            <div v-if=\"rows.length\" class=\"records\" tabindex=\"0\" aria-label=\"Scrollable weigh-in records\">\n              <div v-for=\"(recorded, index) in rows\" :key=\"index\" class=\"row\"><time :datetime=\"new Date(recorded.t).toISOString()\">{{ recordDate(recorded.t) }}</time><strong>{{ num(recorded.w, 1) }} g</strong></div>\n            </div>\n            <p v-else class=\"hint\">Use Record weight to save a reading.</p>\n            <p class=\"hint storage\">Weigh-ins are stored in this browser.</p>\n          </div>\n        </div>\n      </section>\n      <aside class=\"controls-column\" aria-labelledby=\"gecko-controls\">\n        <h2 id=\"gecko-controls\">Controls</h2>\n        <section class=\"card controls\">\n          <h3>Scale</h3>\n          <div class=\"row\"><div><div class=\"hint\">Live weight</div><strong>{{ num(d.weight_g, 1) }} g</strong></div><button class=\"tinted\" :disabled=\"!online || !Number.isFinite(d.weight_g)\" @click=\"record\">Record weight</button></div>\n          <label>Reference weight (g)<input v-model=\"mass\" type=\"number\" min=\"0.01\" step=\"any\"></label>\n          <div class=\"buttons\"><button :disabled=\"!online || pending\" @click=\"run('ZeroScale')\">Zero scale</button><button :class=\"{ primary: Number.isFinite(Number(mass)) && Number(mass) > 0 }\" :disabled=\"!online || pending || !Number.isFinite(Number(mass)) || !(Number(mass) > 0)\" @click=\"run('CalibrateScale')\">Calibrate</button></div>\n          <p class=\"hint\">Zero the empty platform before calibration.</p>\n        </section>\n        <section class=\"card controls\">\n          <h3>Temperature range</h3>\n          <div class=\"fields\">\n            <label>Start below (°C)<input v-model=\"low\" type=\"number\" min=\"5\" max=\"37.5\" step=\"0.5\"></label>\n            <label>Stop at (°C)<input v-model=\"high\" type=\"number\" min=\"5.5\" max=\"38\" step=\"0.5\"></label>\n          </div>\n          <p class=\"hint\">Heating resumes when the pad drops below the start temperature.</p>\n          <div class=\"buttons\"><button :disabled=\"!online || pending\" @click=\"run('GetConfig')\">Read settings</button><button class=\"primary\" :disabled=\"!online || pending || !validRange\" @click=\"run('SetHeaterRange')\">Save range</button></div>\n          <p :class=\"c.heater_configured ? 'confirmed' : 'hint'\">{{ c.heater_configured ? 'Confirmed · ' + num(c.heater_min_c, 1) + '–' + num(c.heater_max_c, 1) + ' °C' : 'Waiting for device configuration' }}</p>\n        </section>\n        <p v-if=\"message\" class=\"feedback hint\" role=\"status\">{{ message }}</p>\n      </aside>\n    </div>\n  </main>\n</template>\n\n<script>\nexport default {\n  data() {\n    return {\n      history: [], periods: [{days: 7, label: 'Week'}, {days: 30, label: 'Month'}, {days: 90, label: 'Quarter'}],\n      days: 30, dayMs: 86400000, historyKey: 'habitat-h4-weighins',\n      chartWidth: 700, chartObserver: null,\n      thermalColors: [[14,42,165], [95,78,224], [227,53,167], [255,161,44], [235,35,37]],\n      now: Date.now(), timer: null, mass: '', low: '', high: '', pending: 0, sentAt: 0, message: '',\n      metrics: [\n        {key: 'weight_g', label: 'Weight', unit: 'g', decimals: 1},\n        {key: 'sht_temperature_c', label: 'Temperature', unit: '°C', decimals: 2},\n        {key: 'humidity_pct', label: 'Humidity', unit: '%', decimals: 1}\n      ]\n    };\n  },\n  computed: {\n    d() { return this.msg?.payload?.data || {}; },\n    c() { return this.msg?.payload?.config || {}; },\n    th() { return this.msg?.payload?.thermal || {}; },\n    thermalTimestamp() { return this.th.at; },\n    thermalDifference() {\n      return this.thermalLive && Number.isFinite(this.th.min) && Number.isFinite(this.th.max)\n        ? this.th.max - this.th.min : null;\n    },\n    lastThermalFrame() {\n      if (!Number.isFinite(this.thermalTimestamp) || this.thermalTimestamp <= 0) return null;\n      const received = new Date(this.thermalTimestamp);\n      return {\n        iso: received.toISOString(),\n        clock: received.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', second: '2-digit'})\n      };\n    },\n    warmup() { return this.msg?.payload?.warmup || {}; },\n    thermalLive() { return this.th.at > 0 && this.now - this.th.at < 5000; },\n    online() { const last = this.msg?.payload?.lastSeen; return last > 0 && this.now - last < 5000; },\n    heaterKnown() { return this.online && typeof this.d.pad_on === 'boolean'; },\n    validRange() { return this.low !== '' && this.high !== '' && Number(this.low) >= 5 && Number(this.high) <= 38 && Number(this.high) - Number(this.low) >= 0.5; },\n    rows() { return this.history.filter(row => row.t >= this.now - this.days * this.dayMs); },\n    plot() {\n      if (!this.rows.length) return null;\n      const ordered = this.rows.slice().reverse();\n      const min = Math.min(...ordered.map(row => row.w)) - 0.5;\n      const max = Math.max(...ordered.map(row => row.w)) + 0.5;\n      const periodMs = this.days * this.dayMs;\n      const begin = this.now - periodMs;\n      const width = this.chartWidth;\n      const decimals = Math.max(Math.abs(min), Math.abs(max)) < 1000 ? 1 : 0;\n      const left = Math.max(this.num(min, decimals).length, this.num(max, decimals).length) * 8 + 24;\n      const right = width - 8;\n      const bottom = 269;\n      const verticalRange = 250;\n      const dateIntervals = width >= 520 ? 4 : 2;\n      const y = value => bottom - (value - min) / (max - min) * verticalRange;\n      const x = time => left + Math.min(1, (time - begin) / periodMs) * (right - left);\n      const line = ordered.map(({t, w}) => x(t) + ',' + y(w)).join(' ');\n      return {\n        width, left, right, line,\n        area: x(ordered[0].t) + ',' + bottom + ' ' + line + ' ' + x(ordered.at(-1).t) + ',' + bottom,\n        ticks: [0, 1, 2, 3].map(i => ({ y: bottom - i * verticalRange / 3, label: this.num(min + i * (max - min) / 3, decimals) })),\n        dates: Array.from({length: dateIntervals + 1}, (_, i) => {\n          const t = begin + i * periodMs / dateIntervals;\n          return { x: x(t), anchor: i === 0 ? 'start' : i === dateIntervals ? 'end' : 'middle',\n            label: new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) };\n        }),\n        markers: ordered.length <= 40 ? ordered.map(({t, w}) => ({ x: x(t), y: y(w) })) : []\n      };\n    }\n  },\n  watch: {\n    thermalTimestamp() { this.$nextTick(this.drawThermal); },\n    msg: {\n      immediate: true,\n      handler(value) {\n        const packet = value?.payload;\n        if (!packet) return;\n        if (packet.config?.heater_configured && this.low === '' && this.high === '') {\n          this.low = packet.config.heater_min_c;\n          this.high = packet.config.heater_max_c;\n        }\n        const reply = packet.reply;\n        if (!this.pending || reply?.sn !== this.pending) return;\n        this.pending = 0;\n        this.message = reply.s ? 'Device confirmed: ' + reply.r : 'Device rejected: ' + reply.r + ' ' + (reply.message || reply.msg || reply.error || '');\n        if (reply.config) {\n          this.low = reply.config.heater_min_c ?? '';\n          this.high = reply.config.heater_max_c ?? '';\n        }\n      }\n    }\n  },\n  methods: {\n    drawThermal() {\n      const frame = this.th;\n      const canvas = this.$refs.thermal;\n      if (!canvas || !Array.isArray(frame.pixels) || frame.pixels.length !== 768) return;\n      const ctx = canvas.getContext('2d');\n      if (!ctx) return;\n      const image = ctx.createImageData(32, 24);\n      const span = Math.max(0.1, frame.max - frame.min);\n      frame.pixels.forEach((value, i) => {\n        const position = Math.max(0, Math.min(1, (value - frame.min) / span)) * 4;\n        const stop = Math.min(3, Math.floor(position));\n        const fraction = position - stop;\n        const low = this.thermalColors[stop];\n        const high = this.thermalColors[stop + 1];\n        image.data.set(low.map((channel, index) => channel + fraction * (high[index] - channel)).concat(255), i * 4);\n      });\n      ctx.putImageData(image, 0, 0);\n    },\n    record() {\n      if (!this.online || !Number.isFinite(this.d.weight_g)) return;\n      this.history.unshift({ t: Date.now(), w: this.d.weight_g });\n      this.history = this.history.slice(0, 500);\n      try {\n        localStorage.setItem(this.historyKey, JSON.stringify(this.history));\n        this.message = 'Weight saved in this browser.';\n      } catch {\n        this.message = 'Browser storage unavailable.';\n      }\n    },\n    num(value, decimals) { return Number.isFinite(value) ? value.toFixed(decimals) : '—'; },\n    duration(seconds) {\n      if (!Number.isFinite(seconds) || seconds < 0) return '—';\n      const n = Math.floor(seconds);\n      return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');\n    },\n    recordDate(timestamp) {\n      return new Date(timestamp).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });\n    },\n    run(command) {\n      const sn = Date.now() % 4000000000 || 1;\n      const payload = { c: command, sn };\n      if (command === 'CalibrateScale') payload.weight_g = Number(this.mass);\n      if (command === 'SetHeaterRange') {\n        payload.min_c = Number(this.low);\n        payload.max_c = Number(this.high);\n      }\n      this.pending = sn;\n      this.sentAt = Date.now();\n      this.message = 'Waiting for device confirmation…';\n      this.send({ payload });\n    }\n  },\n  mounted() {\n    try {\n      this.history = JSON.parse(localStorage.getItem(this.historyKey) || '[]').filter(row => Number.isFinite(row.t) && Number.isFinite(row.w)).sort((a, b) => b.t - a.t);\n    } catch {}\n    this.chartObserver = new ResizeObserver(([entry]) => {\n      this.chartWidth = Math.max(180, Math.floor(entry.contentRect.width));\n    });\n    this.chartObserver.observe(this.$refs.weightChart);\n    this.drawThermal();\n    this.timer = setInterval(() => {\n      this.now = Date.now();\n      if (this.pending && this.now - this.sentAt > 10000) {\n        this.pending = 0;\n        this.message = 'No confirmation received. Check the device before retrying.';\n      }\n    }, 1000);\n  },\n  unmounted() {\n    clearInterval(this.timer);\n    this.chartObserver?.disconnect();\n  }\n};\n</script>\n\n<style>\n.habitat{--ink:#1c1c1e;--muted:#62636a;--blue:#0068db;--border:#e4e4eb;--line:#e9e9ee;--thermal-gradient:linear-gradient(90deg,#0e2aa5,#5f4ee0,#e335a7,#ffa12c,#eb2325);container-type:inline-size;padding:clamp(12px,2vw,27px);background:#f2f2f7;color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums}\n.habitat *, .habitat *::before, .habitat *::after{box-sizing:border-box}\n.habitat h1,.habitat h2,.habitat h3,.habitat p{margin:0}\n.habitat h1{font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.04em;font-weight:670}\n.habitat h2{font-size:17px;font-weight:660;letter-spacing:-.015em}\n.habitat h3{font-size:14px;font-weight:650}\n.habitat header,.habitat .row,.habitat .cycle,.habitat .thermal-range{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.habitat .habitat-heading{margin-bottom:19px}\n.habitat .habitat-heading p{color:var(--muted);margin-top:4px}\n.habitat .habitat-links{display:flex;align-items:center;gap:12px;flex:none}\n.habitat a{color:var(--blue)}\n.habitat .hint{color:var(--muted);font-size:12px}\n.habitat .layout{display:grid;grid-template-columns:minmax(540px,.92fr) minmax(0,1.16fr) 34%;grid-template-areas:\"camera sensors controls\" \"history history controls\";gap:12px;align-items:stretch}\n.habitat .card,.habitat .controls-column{min-width:0;border:1px solid var(--border);border-radius:16px}\n.habitat .card{padding:15px;background:#fff;box-shadow:0 2px 4px #19193107}\n.habitat .camera,.habitat .controls{display:flex;flex-direction:column;min-width:0}\n.habitat .camera{grid-area:camera}\n.habitat .camera header,.habitat .history>header{margin-bottom:12px}\n.habitat .thermal-frame{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:4/3;flex:none;overflow:hidden;border-radius:10px;background:#15132c;color:#eeeef2;text-align:center}\n.habitat .thermal-frame canvas{position:absolute;inset:0;width:100%;height:100%}\n.habitat .spectrum{height:4px;margin-top:10px;border-radius:5px;background:var(--thermal-gradient)}\n.habitat .spectrum.muted{background:var(--line)}\n.habitat .thermal-range{margin-top:4px}\n.habitat .thermal-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}\n.habitat .thermal-meta strong,.habitat .thermal-meta time{margin-left:4px;color:var(--ink);font-weight:650;white-space:nowrap}\n.habitat .sensor-column{grid-area:sensors;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:11px;min-width:0}\n.habitat .metric{display:grid;grid-template-rows:minmax(26px,auto) auto minmax(0,1fr);align-items:start;gap:11px;min-height:92px;padding-inline:clamp(10px,1.15vw,15px);container-type:inline-size}\n.habitat .metric header{min-height:26px;gap:6px}\n.habitat .metric h2{font-size:16px}\n.habitat .value{font-size:29px;line-height:1.12;font-weight:640;letter-spacing:-.045em;white-space:nowrap}\n.habitat .metric .value{font-size:clamp(38px,16.5cqw,54px)}\n.habitat .value small{font-size:15px;color:var(--muted);font-weight:500;letter-spacing:0}\n.habitat .heating-values,.habitat .fields,.habitat .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n.habitat .heating-values{grid-template-columns:repeat(auto-fit,minmax(101px,1fr))}\n.habitat .heating-values .value+.hint{margin-top:4px}\n.habitat .cycle{align-self:end;padding-top:9px;border-top:1px solid var(--line)}\n.habitat .heating header,.habitat .cycle{flex-wrap:wrap}\n.habitat .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:650;white-space:nowrap}\n.habitat .badge i{width:6px;height:6px;border-radius:50%;background:currentColor}\n.habitat .badge.ok{color:#216f40;background:#edf7ef}\n.habitat .badge.off{color:#a13436;background:#fcebec}\n.habitat .badge.neutral{color:#53545c;background:#efeff4}\n.habitat .controls-column{grid-area:controls;display:grid;grid-template-rows:min-content;grid-auto-rows:auto;gap:8px;padding:9px;background:#e9ecf3;border-color:#dcdfe8}\n.habitat .controls-column>h2{grid-column:1/-1;padding:3px 5px}\n.habitat .controls{justify-content:space-between;gap:9px;padding:14px;border-radius:12px}\n.habitat .controls h3{font-size:16px}\n.habitat .controls .row strong{font-size:24px}\n.habitat label{display:block;color:#414248;font-size:12px;min-width:0}\n.habitat button,.habitat input{font:inherit}\n.habitat input{display:block;width:100%;margin-top:5px;padding:7px 8px;border:1px solid #dedee7;border-radius:7px;background:#fff;color:var(--ink)}\n.habitat button{padding:8px 9px;border:0;border-radius:8px;background:#efeff3;color:var(--ink);font-weight:600;cursor:pointer}\n.habitat .controls input{font-size:16px;padding-block:6px}\n.habitat .controls button{padding-block:9px}\n.habitat button:disabled{opacity:.46;cursor:not-allowed}\n.habitat button:focus-visible,.habitat .records:focus-visible,.habitat input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}\n.habitat .tinted{background:#e8f2ff;color:var(--blue)}\n.habitat .primary{background:#006fe8;color:#fff}\n.habitat .confirmed{color:#216f40;font-size:12px;font-weight:600}\n.habitat .feedback{grid-column:1/-1;padding:0 4px}\n.habitat .controls-column>.feedback{align-self:start}\n.habitat .controls-column:has(>.feedback){grid-template-rows:min-content repeat(2,auto) min-content}\n.habitat .history{grid-area:history}\n.habitat .history-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,25%);gap:18px}\n.habitat .history-grid>.chart{min-width:0}\n.habitat .segments{display:flex;padding:3px;background:#efeff4;border-radius:8px}\n.habitat .segments button{padding:4px 8px;background:transparent;font-size:12px;color:var(--muted)}\n.habitat .segments .selected{background:#fff;color:var(--ink);box-shadow:0 1px 3px #19193122}\n.habitat .chart svg{display:block;width:100%;height:306px}\n.habitat .chart svg line{stroke:var(--line)}\n.habitat .chart svg text{fill:var(--muted);font-size:13px}\n.habitat .empty{display:grid;min-height:160px;place-items:center;border-radius:9px;background:#f5f5f7;color:var(--muted)}\n.habitat .weigh-ins{display:flex;flex-direction:column;min-width:0;padding-left:16px;border-left:1px solid var(--line)}\n.habitat .weigh-ins header{margin-bottom:5px}\n.habitat .records{flex:1 0 auto;max-height:258px;overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#bdbdc8 #f0f0f4}\n.habitat .records .row{min-height:43px;padding-right:6px;border-bottom:1px solid var(--line)}\n.habitat .records strong{font-size:19px;white-space:nowrap}\n.habitat .storage{margin-top:auto;padding-top:7px}\n@container (1320px < width < 1550px){\n  .habitat .layout{grid-template-columns:minmax(510px,1fr) minmax(0,1.12fr) 31%}\n  .habitat .sensor-column{grid-auto-rows:auto}\n}\n@container (max-width:1320px){\n  .habitat .layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:\"camera sensors\" \"history history\" \"controls controls\"}\n  .habitat .sensor-column{grid-auto-rows:auto}\n  .habitat .controls-column{grid-template-columns:repeat(2,minmax(0,1fr))}\n  .habitat .controls-column:has(>.feedback){grid-template-rows:min-content auto min-content}\n}\n@container (max-width:900px){\n  .habitat .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:\"camera\" \"sensors\" \"history\" \"controls\"}\n}\n@container (max-width:660px){\n  .habitat .history-grid,.habitat .controls-column{grid-template-columns:minmax(0,1fr)}\n  .habitat .controls-column:has(>.feedback){grid-template-rows:min-content repeat(2,auto) min-content}\n  .habitat .habitat-heading{align-items:flex-start}\n  .habitat .habitat-links{align-items:flex-end;flex-direction:column;gap:5px}\n  .habitat .weigh-ins{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}\n}\n@container (max-width:110px){\n  .habitat .heating header .badge{font-size:10px;gap:3px;padding-inline:4px}\n  .habitat .heating header .badge i{width:4px;height:4px}\n}\n\n/* Compact desktop overview; scoped to this page's content only. */\n.habitat{padding:10px 14px 12px}\n.habitat .habitat-heading{margin-bottom:12px}\n.habitat h1{font-size:26px}\n.habitat .habitat-heading p{font-size:12px;margin-top:2px}\n.habitat .metric:not(.heating){grid-template-rows:min-content min-content min-content 1fr;gap:8px}\n.habitat .metric-detail{margin-top:-3px}\n.habitat .metric:not(.heating) .cycle{width:100%;gap:6px}\n.habitat .metric:not(.heating) .badge{font-size:11px}\n.habitat .controls{justify-content:flex-start;gap:16px}\n.habitat .controls>p:last-child{margin-top:auto}\n@media(min-height:760px){\n @container(min-width:1321px){\n  .habitat .layout{height:calc(100dvh - 170px);min-height:570px;grid-template-rows:minmax(0,1.35fr) minmax(0,1fr)}\n  .habitat .camera,.habitat .history,.habitat .sensor-column{min-height:0}\n  .habitat .thermal-frame{aspect-ratio:auto;min-height:120px;flex:1}\n  .habitat .history{display:flex;flex-direction:column}\n  .habitat .history-grid{min-height:0;flex:1}\n  .habitat .chart{height:100%;min-height:0}\n  .habitat .chart svg{height:100%;max-height:306px}\n  .habitat .weigh-ins{min-height:0}\n  .habitat .records{flex:1 1 0;min-height:0;max-height:none}\n  .habitat .controls-column{grid-template-rows:min-content minmax(0,1fr) minmax(0,1fr)}\n  .habitat .controls-column:has(>.feedback){grid-template-rows:min-content minmax(0,1fr) minmax(0,1fr) min-content}\n  .habitat .controls{gap:10px;padding:12px}\n  .habitat .metric .value{font-size:clamp(32px,14cqw,48px)}\n }\n}\n</style>\r\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "x": 750,
+    "y": 720,
+    "wires": [
+      [
+        "h4_gecko_command"
+      ]
+    ]
+  },
+  {
+    "id": "h4_gecko_command",
+    "type": "function",
+    "z": "17cd93861a9bb2a6",
+    "name": "Validate device commands",
+    "func": "const p=msg.payload;if(!p||![\"ZeroScale\",\"CalibrateScale\",\"SetHeaterRange\",\"GetConfig\",\"GetStatus\"].includes(p.c)||!Number.isInteger(p.sn)||p.sn<0||p.sn>4294967295)return null;if(p.c===\"CalibrateScale\"&&(!Number.isFinite(p.weight_g)||p.weight_g<=0))return null;if(p.c===\"SetHeaterRange\"&&(!Number.isFinite(p.min_c)||!Number.isFinite(p.max_c)||p.min_c<5||p.max_c>38||p.max_c-p.min_c<0.5))return null;return {payload:JSON.stringify(p)};",
+    "outputs": 1,
+    "x": 1020,
+    "y": 720,
+    "wires": [
+      [
+        "h4_gecko_ws_out"
+      ]
+    ]
+  },
+  {
+    "id": "h4_gecko_ws_out",
+    "type": "websocket out",
+    "z": "17cd93861a9bb2a6",
+    "name": "Commands → ESP32",
+    "server": "",
+    "client": "5ad4e0e0728dbf2e",
+    "x": 1270,
+    "y": 720,
+    "wires": []
+  },
+  {
+    "id": "h4_gecko_db_result",
+    "type": "debug",
+    "z": "17cd93861a9bb2a6",
+    "name": "MongoDB result",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 960,
+    "y": 560,
+    "wires": []
+  },
+  {
+    "id": "h4_thermal_in",
+    "type": "link in",
+    "z": "17cd93861a9bb2a6",
+    "name": "Thermal camera (Team2)",
+    "links": [
+      "51a2db29c2d2116c"
+    ],
+    "x": 210,
+    "y": 780,
+    "wires": [
+      [
+        "h4_gecko_ui_merge"
+      ]
+    ]
+  },
+  {
+    "id": "h4_gecko_ui_theme",
+    "type": "ui-theme",
+    "name": "Gecko Light",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#0079ed",
+      "bgPage": "#f5f5f7",
+      "groupBg": "#f5f5f7",
+      "groupOutline": "#f5f5f7"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "12px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "h4_gecko_ui_page",
+    "type": "ui-page",
+    "name": "Habitat",
+    "ui": "e3736a6d6bf994a8",
+    "path": "/habitat",
+    "icon": "home",
+    "layout": "grid",
+    "theme": "h4_gecko_ui_theme",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 12
+      }
+    ],
+    "order": 10,
+    "visible": true,
+    "disabled": false
+  },
+  {
+    "id": "h4_gecko_ui_group",
+    "type": "ui-group",
+    "name": "Overview",
+    "page": "h4_gecko_ui_page",
+    "width": 12,
+    "height": 1,
+    "order": 1,
+    "showTitle": false,
+    "visible": true,
+    "disabled": false,
+    "groupType": "default"
+  }
+]
