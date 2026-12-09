@@ -258,7 +258,8 @@
     "name": "database write failed",
     "scope": [
       "c5531ca000000024",
-      "c5531ca000000050"
+      "c5531ca000000050",
+      "c5531ca000000073"
     ],
     "uncaught": false,
     "x": 990,
@@ -588,8 +589,8 @@
     "type": "function",
     "z": "c5531ca000000001",
     "name": "respond with host metrics",
-    "func": "const raw = !msg.rc || msg.rc.code === 0 ? String(msg.payload ?? '') : '';\nconst samples = raw.split(/^\\[cpu\\]$/m).slice(1);\n\nfunction cpuStats(sample) {\n    const counters = sample.match(/^cpu[ \\t]+([^\\r\\n]+)/m)?.[1].trim().split(/\\s+/).slice(0, 8).map(Number);\n    if (!counters || counters.length < 4 || !counters.every(n => Number.isFinite(n) && n >= 0)) return null;\n    return {\n        total: counters.reduce((sum, counter) => sum + counter, 0),\n        idle: counters[3] + (counters[4] ?? 0)\n    };\n}\n\nconst round = n => Math.round(n * 10) / 10;\nconst [first, second] = samples.map(cpuStats);\nlet cpuPercent = null;\nif (first && second && second.total > first.total) {\n    const idleShare = (second.idle - first.idle) / (second.total - first.total);\n    cpuPercent = round(Math.min(100, Math.max(0, (1 - idleShare) * 100)));\n}\nconst cores = Math.max(0, ...samples.map(sample => (sample.match(/^cpu[0-9]+[ \\t]+/gm) || []).length)) || null;\n\nconst loads = raw.match(/^loadavg[ \\t]+(\\S+)[ \\t]+(\\S+)[ \\t]+(\\S+)/m)?.slice(1).map(Number);\nconst load = loads?.every(n => Number.isFinite(n) && n >= 0) ? loads : null;\n\nconst memoryTotal = Number(raw.match(/^MemTotal:[ \\t]+(\\d+)/m)?.[1]);\nconst memoryAvailable = Number(raw.match(/^MemAvailable:[ \\t]+(\\d+)/m)?.[1]);\nconst memPercent = memoryTotal > 0 && memoryAvailable >= 0 && memoryAvailable <= memoryTotal\n    ? round((memoryTotal - memoryAvailable) / memoryTotal * 100) : null;\n\nconst zones = [...raw.matchAll(/^\\[(thermal_zone\\d+)\\]\\r?\\n([^\\[]*)/gm)].map(([, name, lines]) => ({\n    name,\n    fields: new Map(Array.from(lines.matchAll(/^(\\w+)[ \\t]+(\\S+)/gm), ([, field, value]) => [field, value]))\n}));\nconst zone = zones.find(z => z.fields.get('type') === 'cpu-thermal') || zones.find(z => z.name === 'thermal_zone0');\nconst temp = Number(zone?.fields.get('temp'));\nconst trips = {passive: [], critical: []};\nfor (const [field, type] of zone?.fields ?? []) {\n    const point = field.match(/^(trip_point_\\d+)_type$/);\n    if (!point || (type !== 'passive' && type !== 'critical')) continue;\n    const value = Number(zone.fields.get(point[1] + '_temp'));\n    if (Number.isFinite(value)) trips[type].push(value / 1000);\n}\n\nconst criticalTrip = trips.critical.length ? Math.min(...trips.critical) : null;\nconst throttleTrips = trips.passive.filter(temp => criticalTrip === null || temp < criticalTrip);\n\nconst metrics = {\n    cpu_percent: cpuPercent,\n    cores,\n    load,\n    temp_c: Number.isFinite(temp) ? round(temp / 1000) : null,\n    temp_throttle_c: throttleTrips.length ? Math.max(...throttleTrips) : null,\n    temp_critical_c: criticalTrip,\n    mem_percent: memPercent\n};\nconst available = Object.values(metrics).some(value => value !== null);\nmsg.statusCode = available ? 200 : 503;\nmsg.payload = Buffer.from(JSON.stringify(available ? {t: Date.now(), ...metrics} : {error: 'system metrics unavailable'}));\nmsg.headers = {'Content-Type': 'application/json', 'Cache-Control': 'no-store'};\nreturn msg;",
-    "outputs": 1,
+    "func": "const raw = !msg.rc || msg.rc.code === 0 ? String(msg.payload ?? '') : '';\nconst samples = raw.split(/^\\[cpu\\]$/m).slice(1);\n\nfunction cpuStats(sample) {\n    const counters = sample.match(/^cpu[ \\t]+([^\\r\\n]+)/m)?.[1].trim().split(/\\s+/).slice(0, 8).map(Number);\n    if (!counters || counters.length < 4 || !counters.every(n => Number.isFinite(n) && n >= 0)) return null;\n    return {\n        total: counters.reduce((sum, counter) => sum + counter, 0),\n        idle: counters[3] + (counters[4] ?? 0)\n    };\n}\n\nconst round = n => Math.round(n * 10) / 10;\nconst [first, second] = samples.map(cpuStats);\nlet cpuPercent = null;\nif (first && second && second.total > first.total) {\n    const idleShare = (second.idle - first.idle) / (second.total - first.total);\n    cpuPercent = round(Math.min(100, Math.max(0, (1 - idleShare) * 100)));\n}\nconst cores = Math.max(0, ...samples.map(sample => (sample.match(/^cpu[0-9]+[ \\t]+/gm) || []).length)) || null;\n\nconst loads = raw.match(/^loadavg[ \\t]+(\\S+)[ \\t]+(\\S+)[ \\t]+(\\S+)/m)?.slice(1).map(Number);\nconst load = loads?.every(n => Number.isFinite(n) && n >= 0) ? loads : null;\n\nconst memoryTotal = Number(raw.match(/^MemTotal:[ \\t]+(\\d+)/m)?.[1]);\nconst memoryAvailable = Number(raw.match(/^MemAvailable:[ \\t]+(\\d+)/m)?.[1]);\nconst memPercent = memoryTotal > 0 && memoryAvailable >= 0 && memoryAvailable <= memoryTotal\n    ? round((memoryTotal - memoryAvailable) / memoryTotal * 100) : null;\n\nconst zones = [...raw.matchAll(/^\\[(thermal_zone\\d+)\\]\\r?\\n([^\\[]*)/gm)].map(([, name, lines]) => ({\n    name,\n    fields: new Map(Array.from(lines.matchAll(/^(\\w+)[ \\t]+(\\S+)/gm), ([, field, value]) => [field, value]))\n}));\nconst zone = zones.find(z => z.fields.get('type') === 'cpu-thermal') || zones.find(z => z.name === 'thermal_zone0');\nconst temp = Number(zone?.fields.get('temp'));\nconst trips = {passive: [], critical: []};\nfor (const [field, type] of zone?.fields ?? []) {\n    const point = field.match(/^(trip_point_\\d+)_type$/);\n    if (!point || (type !== 'passive' && type !== 'critical')) continue;\n    const value = Number(zone.fields.get(point[1] + '_temp'));\n    if (Number.isFinite(value)) trips[type].push(value / 1000);\n}\n\nconst criticalTrip = trips.critical.length ? Math.min(...trips.critical) : null;\nconst throttleTrips = trips.passive.filter(temp => criticalTrip === null || temp < criticalTrip);\n\nconst metrics = {\n    cpu_percent: cpuPercent,\n    cores,\n    load,\n    temp_c: Number.isFinite(temp) ? round(temp / 1000) : null,\n    temp_throttle_c: throttleTrips.length ? Math.max(...throttleTrips) : null,\n    temp_critical_c: criticalTrip,\n    mem_percent: memPercent\n};\nconst available = Object.values(metrics).some(value => value !== null);\nif (!msg.res) {\n    // The minute timer, not a request: keep a history row (skipped while MongoDB is failing).\n    if (!available || Date.now() - (flow.get('camera_db_fail_at') || 0) < 30000) return [null, null];\n    return [null, {payload: [{received_at: new Date(), ...metrics}]}];\n}\nmsg.statusCode = available ? 200 : 503;\nmsg.payload = Buffer.from(JSON.stringify(available ? {t: Date.now(), ...metrics} : {error: 'system metrics unavailable'}));\nmsg.headers = {'Content-Type': 'application/json', 'Cache-Control': 'no-store'};\nreturn [msg, null];",
+    "outputs": 2,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
@@ -600,7 +601,47 @@
     "wires": [
       [
         "c5531ca000000069"
+      ],
+      [
+        "c5531ca000000073"
       ]
+    ]
+  },
+  {
+    "id": "c5531ca000000072",
+    "type": "inject",
+    "z": "c5531ca000000001",
+    "name": "every 60 s",
+    "props": [],
+    "repeat": "60",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "10",
+    "topic": "",
+    "x": 400,
+    "y": 650,
+    "wires": [
+      [
+        "c5531ca000000070"
+      ]
+    ]
+  },
+  {
+    "id": "c5531ca000000073",
+    "type": "mongodb4",
+    "z": "c5531ca000000001",
+    "clientNode": "c5531ca000000030",
+    "mode": "collection",
+    "collection": "camera_system",
+    "operation": "insertOne",
+    "output": "toArray",
+    "maxTimeMS": "4000",
+    "handleDocId": false,
+    "name": "insert sd5531.camera_system",
+    "x": 1095,
+    "y": 650,
+    "wires": [
+      []
     ]
   }
 ]

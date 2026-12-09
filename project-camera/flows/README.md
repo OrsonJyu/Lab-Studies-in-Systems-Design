@@ -17,6 +17,7 @@ related: [D016, guide-node-red-mongodb-integration]
 | 转发接口 | `GET /camera-api/cameras` 返回摄像头列表。`GET /camera-api/system` 返回 Node-RED 所在主机的 CPU 使用率、核心数、系统负载、CPU 温度、温控阈值和内存使用率。各摄像头通过 `/camera-api/<id>/` 读取 `status`、`events`、`scenes` 和 `summary`，或 POST `roi` 和 `recorder`。`summary` 合并录制进程、硬盘和该摄像头的数据库写入计数。画面、截图和片段直接从该摄像头的 `base` 加载 |
 | 状态 | 对每个已设地址的摄像头，每 1 秒读 `/api/status`。离线的摄像头每 30 秒重试，其他摄像头照常轮询 |
 | 实时数据 | 每台在线摄像头每秒写一条到 `sd5531.camera_live`，含 `camera_id`、录制状态、守宫位置、画面变化量和程序状态 |
+| 主机记录 | 每 60 秒把 `/camera-api/system` 的同一份读数写一条到 `sd5531.camera_system`（`received_at`、CPU 使用率、负载、CPU 温度和阈值、内存），不管有没有人打开控制台。用来事后查过热或卡死前的温度和负载变化；数据库写失败时和其他集合一起暂停约 30 秒 |
 | 入库 | 每 15 秒读在线摄像头的 `/api/events`，把新出现或有变化的记录按 `event_id` 更新到 `sd5531.camera_events`，同时写入 `camera_id`、`synced_at` 和 `first_motion_at`（Date）。`clip_url` 只在片段还在 ROCK 上时保留。MongoDB 确认写入后才记为已同步，数据库写失败时暂停约 30 秒再试 |
 
 转发错误以 JSON 返回。未知摄像头或接口返回 404，摄像头没设地址返回 503，连接失败或超时返回 502。普通请求超时为 4 秒，录制控制为 35 秒。停止录制最多等 30 秒，让录制进程以 `partial` 保存未结束的事件。停止失败返回 409，实时画面继续由网页服务提供。

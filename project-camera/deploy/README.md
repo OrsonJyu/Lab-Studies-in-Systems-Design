@@ -29,6 +29,7 @@ python3 project-camera/deploy/gecko_rock.py start --camera camera02   # 只启�
 - MongoDB（库 `sd5531`）：
   - `camera_events`：每段录像一条，按 `event_id` 更新，带 `camera_id`、`first_motion_at` 和 `synced_at`。片段在 ROCK 上时有 `clip_url` 可直接播放。
   - `camera_live`：每台在线摄像头每秒一条，含 `camera_id`、录制状态、守宫位置（0–1 的相对坐标）、画面变化量和程序状态。
+  - `camera_system`：ROCK 每分钟一条，含 CPU 温度、使用率、负载和内存，用来事后查过热或卡死前的变化。
 
 `start`、`status` 和 `stop` 默认处理现场配置里的全部摄像头。加 `--camera camera02` 可只操作这一路。`status` 按相机显示进程、状态更新时间、硬盘用量和入库计数。`stop` 只停止选中相机的录制进程，网页和实时画面继续运行。
 
