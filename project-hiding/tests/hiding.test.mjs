@@ -540,30 +540,110 @@ test('a cached off range overrides a delayed restore of an old heating mode', ()
     assert.deepEqual(s.commands, []);
 });
 
-test('heating sessions use consecutive readings and drop long gaps', () => {
+test('the 08:56:52 chatter and 08:57:10 sustained heating form one session', () => {
     const s = sandbox();
-    s.read({ pad_on: false });
-    s.advance(1000);
-    s.read({ pad_on: true, pad_temperature_c: 26 });
-    s.advance(5500);
-    s.read({ pad_on: true, pad_temperature_c: 28 });
-    s.advance(30000);
-    s.read({ pad_on: false, pad_temperature_c: 31, sht_temperature_c: 25.2 });
-    const start = new Date(epoch + 1000).toISOString();
-    const end = new Date(epoch + 36500).toISOString();
+    const started = Date.parse('2026-12-09T08:56:52Z');
+    s.advance(started - epoch);
+    let previous = 0;
+
+    function sample(seconds, pad_on, pad_temperature_c, sht_temperature_c = 25) {
+        s.advance((seconds - previous) * 1000);
+        s.read({ pad_on, pad_temperature_c, sht_temperature_c });
+        previous = seconds;
+    }
+
+    // Reported timestamps and temperatures are retained. Fill the omitted slots with
+    // representative readings that account for the seven reported short pulses.
+    for (const [seconds, on, pad] of [
+        [0, true, 28.98], [1, false, null], [2, false, 29.02],
+        [3, true, 28.98], [4, false, null], [5, false, 29.02],
+        [6, true, 28.98], [7, false, null],
+        [8, true, null], [9, false, null], [10, true, 28.98], [11, false, null],
+        [12, true, 28.98], [13, false, null], [14, true, 28.98], [15, false, null],
+        [16, false, 29.02], [17, false, 29.02]
+    ]) sample(seconds, on, pad);
+    for (let seconds = 18; seconds <= 28; seconds++) sample(seconds, true, 28.98);
+    sample(29, false, null, null);
+    for (let seconds = 30; seconds <= 58; seconds++) sample(seconds, false, 29.02, 25.2);
+    assert.equal(s.events('heating_session').length, 0);
+    sample(59, false, 29.02, 25.2);
+
+    const start = '2026-12-09T08:56:52.000Z';
+    const end = '2026-12-09T08:57:21.000Z';
     assert.deepEqual(plain(s.events('heating_session')), [{
-        at: end, kind: 'heating_session', start, end, duration_s: 35.5,
-        start_pad_c: 26, end_pad_c: 31, air_c: 25.2
+        at: end, kind: 'heating_session', start, end, duration_s: 29, switches: 8,
+        start_pad_c: 28.98, end_pad_c: 29.02, air_c: 25.2
     }]);
-    s.read({ pad_on: true });
-    s.advance(30001);
-    s.read({ pad_on: false });
-    s.read({ pad_on: true });
-    s.advance(30001);
-    s.read({ pad_on: true });
+});
+
+test('a missing pad flag counts as off, and clean sessions use the closest finite temperatures', () => {
+    const s = sandbox();
+    s.read({ pad_on: false, pad_temperature_c: 26.5, sht_temperature_c: null });
+    s.advance(1000);
+    s.read({ pad_on: true, pad_temperature_c: null, sht_temperature_c: null });
     s.advance(2000);
+    s.read({ pad_on: true, pad_temperature_c: 28.5, sht_temperature_c: 24 });
+    s.advance(2000);
+    s.packet({ e: 'SensorData', data: { pad_temperature_c: null, sht_temperature_c: null } });
+    s.advance(500);
+    s.read({ pad_on: false, pad_temperature_c: 31.25, sht_temperature_c: null });
+    s.advance(500);
+    s.read({ pad_on: false, pad_temperature_c: null, sht_temperature_c: 25.2 });
+    s.advance(28999);
+    assert.equal(s.events('heating_session').length, 0);
+    s.advance(1);
+    s.read({ pad_on: true, pad_temperature_c: 30, sht_temperature_c: 25.5 });
+    const start = new Date(epoch + 1000).toISOString();
+    const end = new Date(epoch + 5000).toISOString();
+    assert.deepEqual(plain(s.events('heating_session')), [{
+        at: end, kind: 'heating_session', start, end, duration_s: 4, switches: 1,
+        start_pad_c: 26.5, end_pad_c: 31.25, air_c: 25.2
+    }]);
+    s.advance(1000);
     s.read({ pad_on: false });
+    s.advance(30000);
+    s.read({ pad_on: false });
+    const second = s.events('heating_session').at(-1);
+    assert.equal(s.events('heating_session').length, 2);
+    assert.equal(second.start.getTime(), epoch + 35000);
+    assert.equal(second.duration_s, 1);
+    assert.equal(second.switches, 1);
+});
+
+test('a telemetry gap over 30 seconds drops the session even during the off run', () => {
+    const s = sandbox();
+    s.read({ pad_on: true });
+    s.advance(30001);
+    s.read({ pad_on: false });
+    s.advance(30000);
+    s.read({ pad_on: false });
+    assert.equal(s.events('heating_session').length, 0);
+
+    s.read({ pad_on: true });
+    s.advance(1000);
+    s.read({ pad_on: false });
+    s.advance(30001);
+    s.read({ pad_on: false });
+    assert.equal(s.events('heating_session').length, 0);
+});
+
+test('after a telemetry gap, a new session uses only the newly observed samples', () => {
+    const s = sandbox();
+    s.read({ pad_on: true, pad_temperature_c: 28, sht_temperature_c: 25 });
+    s.advance(30001);
+    s.read({ pad_on: true, pad_temperature_c: null, sht_temperature_c: null });
+    s.advance(1000);
+    s.read({ pad_on: false, pad_temperature_c: null, sht_temperature_c: null });
+    s.advance(30000);
+    s.read({ pad_on: false, pad_temperature_c: null, sht_temperature_c: null });
+    const [record] = s.events('heating_session');
     assert.equal(s.events('heating_session').length, 1);
+    assert.equal(record.start.getTime(), epoch + 30001);
+    assert.equal(record.duration_s, 1);
+    assert.equal(record.switches, 1);
+    assert.equal(record.start_pad_c, null);
+    assert.equal(record.end_pad_c, null);
+    assert.equal(record.air_c, null);
 });
 
 test('UI calibration logs send, matching reply and first following weight in write order', () => {

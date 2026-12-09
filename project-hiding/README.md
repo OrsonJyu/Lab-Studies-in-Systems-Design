@@ -96,7 +96,7 @@ ESP32 的真实地址不进仓库：`hiding.json` 里写 `ws://ESP32_ADDRESS/ws`
 - `heater_mode`：`mode`、`low_c`、`high_c`、`target_c`、`min_c`、`max_c`（实际发给设备的范围）、`sn`。Node-RED 启动时读最近一条恢复总开关状态，不重发命令。
 - `heater_reply`：`sn`、`ok`、`message`、`config`。
 - `heater_reached`：`target_c`、`pad_c`。
-- `heating_session`：加热垫一次从开到关，`start`、`end`、`duration_s`、`start_pad_c`、`end_pad_c`、`air_c`。`t` 取 `end`。
+- `heating_session`：一次加热，从加热垫第一次打开算起，到它连续关闭 30 秒为止（`end` 取这段关闭的开始）；字段 `start`、`end`、`duration_s`、`switches`（其间打开的次数，正常为 1）、`start_pad_c`、`end_pad_c`、`air_c`。`t` 取 `end`。
 - `calibration`：发命令时写入 `c`、`sn`、`reference_g`（`CalibrateScale` 的参考重量）、`weight_before_g`（发命令前最后一次读数）；设备回复后补 `ok`、`message`；回复成功后的下一条读数补 `weight_after_g`。
 
 三个集合都按时间字段建升序索引（`received_at` / `at`），由流程启动时创建，已存在则跳过。

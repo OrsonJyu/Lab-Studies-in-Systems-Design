@@ -155,7 +155,7 @@ export default {
         case 'heater_reached':
           return 'Target ' + c(row.target_c) + ' °C, pad ' + c(row.pad_c) + ' °C · heater off';
         case 'heating_session':
-          return this.duration(row.duration_s) + ', pad ' + c(row.start_pad_c) + ' → ' + c(row.end_pad_c) + ' °C' + (Number.isFinite(row.air_c) ? ', air ' + c(row.air_c) + ' °C' : '');
+          return this.duration(row.duration_s) + ', pad ' + c(row.start_pad_c) + ' → ' + c(row.end_pad_c) + ' °C' + (Number.isFinite(row.air_c) ? ', air ' + c(row.air_c) + ' °C' : '') + (row.switches > 1 ? ', switched on ' + row.switches + ' times' : '');
       }
       return '';
     },
