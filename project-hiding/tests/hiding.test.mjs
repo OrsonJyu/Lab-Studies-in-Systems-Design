@@ -994,3 +994,11 @@ test('queued heater writes keep the correct HTTP correlation when completions ar
     assert.equal(s.response(first, 200).mode, 'off');
     assert.equal(s.response(second, 200).mode, 'until');
 });
+
+test('the heater off range is not shown as a warm-up target', () => {
+    const merge = state => vm.runInNewContext(`(function () {${nodes.get('h4_gecko_ui_merge').func}\n})()`, {
+        msg: { payload: state }, context: memory(), Date, Number, Object, Array, Math, Infinity
+    }).payload.warmup;
+    assert.equal(merge({ e: 'ConfigChanged', config: { heater_configured: true, heater_max_c: 5.5 } }), null);
+    assert.equal(merge({ e: 'ConfigChanged', config: { heater_configured: true, heater_max_c: 30 } }).target, 30);
+});
