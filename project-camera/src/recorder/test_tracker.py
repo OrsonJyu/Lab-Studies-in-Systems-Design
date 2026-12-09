@@ -364,6 +364,40 @@ class DetectorPipelineTest(unittest.TestCase):
         self.assertTrue(all(3.5 < t < 7.5 for t in events), events)          # only while it moves
         self.assertTrue(any(7.5 < t < 10 for t in shadow), shadow)          # the hand: logged only
 
+    # Rolling LED bands as camera01 showed them on 2026-12-09: horizontal, about 2.25
+    # rows apart at 90 rows, brightness +-30 %, shifting each frame, on the part of a
+    # textured floor the strip lights.
+    FLOOR = "color=c=0xc8c8c8:s=640x360:r=10,format=yuv420p,geq=lum='130+70*sin(X/13)*sin(Y/17)':cb=128:cr=128"
+    BANDS = ("geq=lum='lum(X,Y)*(1+0.3*sin(2*PI*(Y/9-3.7*T))*between(X,200,440)*between(Y,180,340))'"
+             ":cb='cb(X,Y)':cr='cr(X,Y)'")
+
+    def gecko_events(self, graph, seconds):
+        import recorder
+        tmp = Path(tempfile.mkdtemp())
+        cfg = recorder.load_config(None)
+        cfg['output_dir'] = str(tmp)
+        cfg['motion'].update(enabled=True, mask=[], roi_file=str(tmp / 'roi.json'), pixel_threshold=15,
+                             size_filter=False, input_args=['-re', '-f', 'lavfi', '-i', graph, '-t', str(seconds)])
+        t0 = time.time()
+        det = recorder.MotionDetector(cfg, lambda *a, **k: None)
+        det.proc.wait(seconds + 15)
+        det.thread.join(5)
+        det.proc.stdout.close()
+        shutil.rmtree(tmp)
+        return [t - t0 for t in det.drain()]
+
+    def test_rolling_bands_alone_do_not_trigger(self):
+        events = self.gecko_events(f"{self.FLOOR},{self.BANDS}", 8)
+        self.assertEqual(events, [])
+
+    def test_square_moving_under_rolling_bands_triggers(self):
+        graph = (f"{self.FLOOR}[bg];color=c=0x202020:s=48x24:r=10[fg];"
+                 "[bg][fg]overlay=x='if(lt(t,4),120,if(lt(t,6),120+120*(t-4),360))':y=200,"
+                 f"format=yuv420p,{self.BANDS}")
+        events = self.gecko_events(graph, 8)
+        self.assertTrue(events, 'the moving square should trigger')
+        self.assertTrue(all(3.5 < t < 7.5 for t in events), events)          # only while it moves
+
 
 if __name__ == '__main__':
     unittest.main()
