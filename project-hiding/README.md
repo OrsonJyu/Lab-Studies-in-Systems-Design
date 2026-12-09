@@ -55,7 +55,7 @@ ESP32 的真实地址不进仓库：`hiding.json` 里写 `ws://ESP32_ADDRESS/ws`
 }
 ```
 
-- `low_c`/`high_c` 只在 `maintain` 有值，`target_c` 只在 `until` 有值，其余为 `null`。
+- `low_c`/`high_c` 只在 `maintain` 有值，`target_c` 只在 `until` 有值，其余为 `null`；例外：`status` 为 `reached` 时 `target_c` 保留刚达到的目标温度。
 - `status`：命令已发未回为 `sending`；设备回 `s: true` 为 `confirmed`，回失败为 `rejected`（`message` 带设备原因）；10 秒没有回复为 `no_reply`；`until` 达到目标后自动关闭为 `reached`（此时 `mode` 已是 `off`）。
 - `device` 是最近一次设备回报的配置（`ConfigChanged` 或命令回复里的 `config`），没收到过为 `null`。
 - 同一份对象也随 Habitat 页面的实时状态推送，在 `state.heater`。
@@ -70,7 +70,7 @@ ESP32 的真实地址不进仓库：`hiding.json` 里写 `ws://ESP32_ADDRESS/ws`
 
 ### 历史数据 `GET /hiding-api/history/<表>`
 
-参数 `from`、`to`（ISO 时间，默认最近 24 小时；跨度最多 31 天，超出返回 400）。返回 `{"from", "to", "rows": [...]}`，`rows` 按时间从新到旧，最多 5000 行。
+参数 `from`、`to`（ISO 时间，默认最近 24 小时；跨度最多 31 天，超出返回 400）。返回 `{"from", "to", "rows": [...]}`（`climate` 另带实际使用的 `bucket` 秒数），`rows` 按时间从新到旧，最多 5000 行。
 
 | `<表>` | 每行字段 | 来源 |
 | --- | --- | --- |
