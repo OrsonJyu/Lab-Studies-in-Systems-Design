@@ -2,23 +2,6 @@
 <div class="sd5531-cam" :style="frame">
   <div class="body">
     <section class="col lives" aria-label="实时画面">
-      <div class="card sys" role="group" aria-label="ROCK 板卡状态">
-        <p class="muted" v-if="!board">{{ sys.failed ? '无法读取板卡状态，稍后自动重试。' : '正在读取板卡状态…' }}</p>
-        <template v-else>
-          <dl class="temp" :class="board.level">
-            <dt>CPU 温度{{ board.limits }}</dt>
-            <dd><b>{{ board.temp }}</b><span class="pill" :class="board.level" role="status" v-if="board.word"><i class="dot"></i>{{ board.word }}</span><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 温度"><polyline :points="board.tempLine"></polyline></svg></dd>
-          </dl>
-          <dl class="rest">
-            <div>
-              <dt>CPU 使用率</dt>
-              <dd><b>{{ board.cpu }}</b><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 使用率"><polyline :points="board.cpuLine"></polyline></svg></dd>
-            </div>
-            <div><dt>负载</dt><dd :class="{ over: board.over }"><b>{{ board.load }}</b><span v-if="board.cores"> / {{ board.cores }} 核</span></dd></div>
-            <div><dt>内存</dt><dd><b>{{ board.mem }}</b></dd></div>
-          </dl>
-        </template>
-      </div>
       <div class="scroll">
         <p class="note" v-if="notice">{{ notice }}</p>
         <article class="card cam" v-for="c in cams" :key="c.id">
@@ -33,7 +16,7 @@
             <span class="live-tag" :class="{ on: c.liveSrc && !c.down && !isEdit(c) }"><i class="dot"></i>{{ isEdit(c) ? '静止截图 · 设置检测区域' : 'Live stream' }}</span>
             <button type="button" class="btn" v-if="!isEdit(c)" :disabled="!c.configured || c.down" @click="editRoi(c)">设置检测区域</button>
           </div>
-          <div class="live" :class="{ editing: isEdit(c), vacant: !c.configured }" :style="{ aspectRatio: c.aspect }" @pointerdown="addPoint(c, $event)">
+          <div class="live" :class="{ editing: isEdit(c), vacant: !c.configured }" :style="{ aspectRatio: c.aspect, '--ar': c.aspect }" @pointerdown="addPoint(c, $event)">
             <template v-if="c.configured">
               <img class="live-img" :data-cam="c.id" alt="" v-show="c.liveSrc && !c.down" :src="c.liveSrc"
                    @load="fitBox(c, $event.target)" @error="liveFailed(c)">
@@ -82,6 +65,23 @@
     <section class="col side">
       <div class="card console">
         <h2 class="sec">控制台</h2>
+        <div class="sys" role="group" aria-label="ROCK 板卡状态">
+          <p class="muted" v-if="!board">{{ sys.failed ? '无法读取板卡状态，稍后自动重试。' : '正在读取板卡状态…' }}</p>
+          <template v-else>
+            <dl class="temp" :class="board.level">
+              <dt>CPU 温度{{ board.limits }}</dt>
+              <dd><b>{{ board.temp }}</b><span class="pill" :class="board.level" role="status" v-if="board.word"><i class="dot"></i>{{ board.word }}</span><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 温度"><polyline :points="board.tempLine"></polyline></svg></dd>
+            </dl>
+            <dl class="rest">
+              <div>
+                <dt>CPU 使用率</dt>
+                <dd><b>{{ board.cpu }}</b><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 使用率"><polyline :points="board.cpuLine"></polyline></svg></dd>
+              </div>
+              <div><dt>负载</dt><dd :class="{ over: board.over }"><b>{{ board.load }}</b><span v-if="board.cores"> / {{ board.cores }} 核</span></dd></div>
+              <div><dt>内存</dt><dd><b>{{ board.mem }}</b></dd></div>
+            </dl>
+          </template>
+        </div>
         <div class="seg" role="group" aria-label="操作哪台相机" v-if="cams.length > 1" :style="{ '--n': cams.length, '--i': targetIndex }">
           <i class="thumb"></i>
           <button type="button" v-for="c in cams" :key="c.id" :class="{ on: c.id === target }" :aria-pressed="c.id === target" @click="pick(c.id)">{{ c.name }}</button>
@@ -724,14 +724,14 @@ export default {
   font: 400 .875rem/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-.sd5531-cam .body { min-height: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); }
+.sd5531-cam .body { min-height: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) clamp(320px, 26%, 380px); }
 .sd5531-cam .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 /* Scroll edges fade out instead of ending at a hard line; the padding keeps resting content clear of the fade. */
 .sd5531-cam .scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
                       display: flex; flex-direction: column; gap: 12px; padding: 10px 2px; margin: 0 -2px -10px;
                       -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent);
                       mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent); }
-.sd5531-cam .lives .scroll { margin-top: -10px; }
+.sd5531-cam .lives .scroll { margin-top: -10px; container-type: size; }
 .sd5531-cam .side .scroll { min-height: 120px; }   /* an open status panel shrinks the console, not this list */
 .sd5531-cam .card { box-sizing: border-box; min-width: 0; flex: none; margin: 0; padding: 14px; border-radius: 16px;
                     background: var(--card); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .06), 0 1px 3px rgba(0, 0, 0, .05); }
@@ -764,14 +764,14 @@ export default {
 .sd5531-cam .live-tag { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 600; color: var(--ink2); letter-spacing: .01em; }
 .sd5531-cam .live-tag.on .dot { background: var(--green); }
 
-/* ---- board strip: stays above the live views while they scroll. One row of readings, label over value;
-   where the column is narrow the temperature keeps the first row and the other three move below it together. */
-.sd5531-cam .sys { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; min-height: 56px; margin-bottom: 12px; padding: 8px 14px;
-                   font-variant-numeric: tabular-nums; }
+/* ---- board strip: top of the console card, label over value. The temperature has the first row,
+   the other three readings share the row below it. */
+.sd5531-cam .sys { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; min-height: 56px; margin-top: 8px; padding-bottom: 12px;
+                   border-bottom: .5px solid var(--hair); font-variant-numeric: tabular-nums; }
 .sd5531-cam .sys .muted { align-self: center; font-size: .8125rem; }
 .sd5531-cam .sys dl { margin: 0; }
 .sd5531-cam .sys .temp { flex: 1 0 auto; }
-.sd5531-cam .sys .rest { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.sd5531-cam .sys .rest { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
 .sd5531-cam .sys dt { margin: 0; font-size: .75rem; line-height: 1.3; color: var(--ink2); }
 /* Every value line is set in the temperature's size, so the smaller figures sit on its baseline. */
 .sd5531-cam .sys dd { margin: 0; font-size: 1.0625rem; line-height: 1.4; white-space: nowrap; }
@@ -813,7 +813,7 @@ export default {
 .sd5531-cam .seg .thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n)); border-radius: 7px;
                           background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .04), 0 1px 3px rgba(0, 0, 0, .12);
                           transform: translateX(calc(var(--i) * 100%)); transition: transform .28s var(--ease); }
-.sd5531-cam .seg button { position: relative; min-height: 28px; padding: 3px 10px; border-radius: 7px; background: none; color: var(--ink);
+.sd5531-cam .seg button { position: relative; min-height: 28px; padding: 3px 6px; border-radius: 7px; background: none; color: var(--ink);
                           font-size: .8125rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd5531-cam .seg button.on { font-weight: 600; }
 .sd5531-cam .seg button:active { opacity: .6; }
@@ -822,6 +822,9 @@ export default {
 .sd5531-cam .live { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
 .sd5531-cam .live.editing { cursor: crosshair; touch-action: none; }
 .sd5531-cam .live.vacant { background: var(--fill); }
+/* The whole picture fits the column's height: past that the box narrows instead of growing below the fold.
+   106px is what sits above the picture in its card (scroll padding, card padding, name row, Live stream row) plus the bottom fade. */
+.sd5531-cam .lives .live { max-width: calc((100cqh - 106px) * var(--ar, 16 / 9)); margin-inline: auto; }
 .sd5531-cam .live-img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .sd5531-cam .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .sd5531-cam .overlay .roi { fill: rgba(10, 132, 255, .1); stroke: #64a8ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -980,13 +983,17 @@ export default {
   .sd5531-cam .btn, .sd5531-cam .seg button { min-height: 36px; }
   .sd5531-cam .x { width: 36px; height: 36px; }
 }
+/* Short laptop screens: the console card with the board readings keeps its full height; the status list below it scrolls in what is left. */
+@media (min-width: 761px) and (max-height: 860px) {
+  .sd5531-cam .side .scroll { min-height: 48px; }
+}
 /* One column: everything above the timeline scrolls together, the timeline stays pinned. */
 @media (max-width: 760px) {
   .sd5531-cam { padding: 8px; gap: 8px; border-radius: 16px; }
   .sd5531-cam .body { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .sd5531-cam .col { display: block; }
-  .sd5531-cam .scroll, .sd5531-cam .lives .scroll { overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
-  .sd5531-cam .sys .rest { column-gap: 16px; }
+  .sd5531-cam .scroll, .sd5531-cam .lives .scroll { overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; container-type: normal; }
+  .sd5531-cam .lives .live { max-width: none; }
   .sd5531-cam .side { margin-top: 12px; }
   .sd5531-cam .side .scroll { margin-top: 10px; }
   .sd5531-cam .console { overflow: visible; }
