@@ -19,7 +19,8 @@ related: [D016, hiding-node-red-flow]
 
 - 2026-12-09 从 ROCK 导出 Hiding 标签作为基线（flows rev `6d05ff43…`），写好接口约定。
 - 后端（Node-RED 节点、部署脚本、测试）由 Codex 实现，前端（`habitat.vue`、`history.vue`）由 claude-fable-5-2 实现，都在分支 `code/hiding-history`。
-- 这是 Hiding 组的作业，由他们自己导入到他们的 Node-RED；不需要改 ESP32 固件。我们不部署（用户 2026-12-09）。
+- 部署到共享 ROCK 的 Node-RED，只改 Hiding 标签，其他组的标签不动（用户 2026-12-09）。不改 ESP32 固件。部署本身不向 ESP32 发命令，加热设定只在有人操作总开关时改变。
+- 尚未部署。
 
 ## 已确认参数
 
