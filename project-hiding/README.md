@@ -83,6 +83,10 @@ ESP32 的真实地址不进仓库：`hiding.json` 里写 `ws://ESP32_ADDRESS/ws`
 
 请求体 `{"weight_g": 52.3}` 记一条当前时间的称重；或 `{"rows": [{"t": 1765260000000, "w": 52.3}, …]}` 导入浏览器里以前存的记录（`t` 为毫秒时间戳，按 `t` 去重，已存在的跳过）。返回 `{"saved": n}`。`weight_g` 必须是有限数，范围 −1000 到 10000。
 
+### `DELETE /hiding-api/weights/<id>`
+
+删除一条称重记录。`<id>` 是 `GET /hiding-api/history/weights` 每行的 `id`（24 位十六进制）。格式不对返回 400，找不到返回 404，成功返回 `{"deleted": 1}`。不可恢复，页面上删除前要确认。
+
 ### 健康范围 `GET` / `PUT /hiding-api/settings`
 
 用户在 Habitat 页面设定的健康范围，所有浏览器共用：
