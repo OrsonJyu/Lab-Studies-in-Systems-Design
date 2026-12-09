@@ -4,6 +4,7 @@
       <div><h1>Habitat</h1><p>Live thermal view, sensors and habitat controls</p></div>
       <div class="habitat-links">
         <span :class="['badge', online ? 'ok' : 'neutral']"><i></i>{{ online ? 'Connected' : 'Offline' }}</span>
+        <a href="/dashboard/habitat-history">History data</a>
         <a href="/#flow/17cd93861a9bb2a6" target="_blank" rel="noopener">Flow editor ↗</a>
       </div>
     </header>
@@ -62,8 +63,9 @@
             <div v-if="rows.length" class="records" tabindex="0" aria-label="Scrollable weigh-in records">
               <div v-for="(recorded, index) in rows" :key="index" class="row"><time :datetime="new Date(recorded.t).toISOString()">{{ recordDate(recorded.t) }}</time><strong>{{ num(recorded.w, 1) }} g</strong></div>
             </div>
-            <p v-else class="hint">Use Record weight to save a reading.</p>
-            <p class="hint storage">Weigh-ins are stored in this browser.</p>
+            <p v-else-if="!weightsError" class="hint">Use Record weight to save a reading.</p>
+            <p v-if="weightsError" class="invalid" role="alert">Could not load weigh-ins: {{ weightsError }} <button @click="loadWeights">Retry</button></p>
+            <p class="hint storage">Weigh-ins are saved on the lab server.</p>
           </div>
         </div>
       </section>
@@ -71,20 +73,34 @@
         <h2 id="gecko-controls">Controls</h2>
         <section class="card controls">
           <h3>Scale</h3>
-          <div class="row"><div><div class="hint">Live weight</div><strong>{{ num(d.weight_g, 1) }} g</strong></div><button class="tinted" :disabled="!online || !Number.isFinite(d.weight_g)" @click="record">Record weight</button></div>
+          <div class="row"><div><div class="hint">Live weight</div><strong>{{ num(d.weight_g, 1) }} g</strong></div><button class="tinted" :disabled="!online || recording || !Number.isFinite(d.weight_g)" @click="record">Record weight</button></div>
           <label>Reference weight (g)<input v-model="mass" type="number" min="0.01" step="any"></label>
           <div class="buttons"><button :disabled="!online || pending" @click="run('ZeroScale')">Zero scale</button><button :class="{ primary: Number.isFinite(Number(mass)) && Number(mass) > 0 }" :disabled="!online || pending || !Number.isFinite(Number(mass)) || !(Number(mass) > 0)" @click="run('CalibrateScale')">Calibrate</button></div>
           <p class="hint">Zero the empty platform before calibration.</p>
         </section>
-        <section class="card controls">
-          <h3>Temperature range</h3>
-          <div class="fields">
-            <label>Start below (°C)<input v-model="low" type="number" min="5" max="37.5" step="0.5"></label>
-            <label>Stop at (°C)<input v-model="high" type="number" min="5.5" max="38" step="0.5"></label>
+        <section class="card controls heater">
+          <header>
+            <h3>Heater</h3>
+            <div class="switch-wrap"><span class="hint">{{ switchOn ? 'On' : 'Off' }}</span><button class="switch" role="switch" :aria-checked="switchOn ? 'true' : 'false'" aria-label="Heater" :disabled="!online || posting" @click="toggleHeater"><i></i></button></div>
+          </header>
+          <div class="readings">
+            <div><div class="hint">Pad</div><strong>{{ num(d.pad_temperature_c, 1) }} °C</strong></div>
+            <div><div class="hint">Air</div><strong>{{ num(d.sht_temperature_c, 1) }} °C</strong></div>
+            <span :class="['badge', !heaterKnown ? 'neutral' : d.pad_on ? 'ok' : 'off']"><i></i>{{ !heaterKnown ? 'Unknown' : d.pad_on ? 'Heating now' : 'Not heating' }}</span>
           </div>
-          <p class="hint">Heating resumes when the pad drops below the start temperature.</p>
-          <div class="buttons"><button :disabled="!online || pending" @click="run('GetConfig')">Read settings</button><button class="primary" :disabled="!online || pending || !validRange" @click="run('SetHeaterRange')">Save range</button></div>
-          <p :class="c.heater_configured ? 'confirmed' : 'hint'">{{ c.heater_configured ? 'Confirmed · ' + num(c.heater_min_c, 1) + '–' + num(c.heater_max_c, 1) + ' °C' : 'Waiting for device configuration' }}</p>
+          <template v-if="switchOn">
+            <div class="segments" role="group" aria-label="Heater mode"><button v-for="option in heaterModes" :key="option.mode" :class="{ selected: mode === option.mode }" :aria-pressed="mode === option.mode" :disabled="!online" @click="mode = option.mode">{{ option.label }}</button></div>
+            <div v-if="mode === 'maintain'" class="fields">
+              <label>Start below (°C)<input v-model="low" type="number" min="20" max="34.5" step="0.5" :disabled="!online"></label>
+              <label>Stop at (°C)<input v-model="high" type="number" min="20.5" max="35" step="0.5" :disabled="!online"></label>
+            </div>
+            <label v-else>Target (°C)<input v-model="target" type="number" min="20" max="35" step="0.5" :disabled="!online"></label>
+            <p v-if="heaterInvalid" class="invalid" aria-live="polite">{{ heaterInvalid }}</p>
+            <p v-else class="hint">{{ mode === 'maintain' ? 'Heating starts below the first temperature and stops at the second.' : 'Heats until the pad reaches the target, then switches itself off.' }}</p>
+          </template>
+          <p v-else class="hint">The pad is not heated while the heater is off.</p>
+          <div class="buttons"><button :disabled="!online || pending" @click="run('GetConfig')">Read settings</button><button v-if="switchOn" class="primary" :disabled="!online || posting || !!heaterInvalid" @click="applyHeater">Apply</button></div>
+          <p :class="heaterStatus.tone" role="status">{{ heaterStatus.text }}</p>
         </section>
         <p v-if="message" class="feedback hint" role="status">{{ message }}</p>
       </aside>
@@ -100,7 +116,11 @@ export default {
       days: 30, dayMs: 86400000, historyKey: 'habitat-h4-weighins',
       chartWidth: 700, chartObserver: null,
       thermalColors: [[14,42,165], [95,78,224], [227,53,167], [255,161,44], [235,35,37]],
-      now: Date.now(), timer: null, mass: '', low: '', high: '', pending: 0, sentAt: 0, message: '',
+      now: Date.now(), timer: null, mass: '', pending: 0, sentAt: 0, message: '',
+      weightsError: '', weightsRequest: 0, recording: false,
+      heater: null, heaterKey: '', heaterPollAt: 0, heaterError: '', posting: false,
+      switchOn: false, mode: 'maintain', low: 29, high: 30, target: 30, lastTarget: null,
+      heaterModes: [{mode: 'maintain', label: 'Keep at'}, {mode: 'until', label: 'Heat to'}],
       metrics: [
         {key: 'weight_g', label: 'Weight', unit: 'g', decimals: 1},
         {key: 'sht_temperature_c', label: 'Temperature', unit: '°C', decimals: 2},
@@ -129,7 +149,34 @@ export default {
     thermalLive() { return this.th.at > 0 && this.now - this.th.at < 5000; },
     online() { const last = this.msg?.payload?.lastSeen; return last > 0 && this.now - last < 5000; },
     heaterKnown() { return this.online && typeof this.d.pad_on === 'boolean'; },
-    validRange() { return this.low !== '' && this.high !== '' && Number(this.low) >= 5 && Number(this.high) <= 38 && Number(this.high) - Number(this.low) >= 0.5; },
+    heaterInvalid() {
+      const value = input => input === '' || input === null ? NaN : Number(input);
+      if (this.mode === 'until') {
+        const target = value(this.target);
+        return !Number.isFinite(target) ? 'Enter a target temperature.' : target < 20 || target > 35 ? 'Use 20–35 °C.' : '';
+      }
+      const low = value(this.low), high = value(this.high);
+      if (!Number.isFinite(low) || !Number.isFinite(high)) return 'Enter both temperatures.';
+      if (low < 20 || high > 35) return 'Use 20–35 °C.';
+      return high - low < 0.5 ? 'Stop at must be at least 0.5 °C above Start below.' : '';
+    },
+    heaterStatus() {
+      const h = this.heater;
+      if (this.posting) return {text: 'Sending…', tone: 'hint'};
+      if (this.heaterError) return {text: this.heaterError, tone: 'invalid'};
+      if (!h) return {text: 'Waiting for heater status', tone: 'hint'};
+      if (this.switchOn && h.mode === 'off') return {text: 'Heater is still off. Press Apply to start.', tone: 'hint'};
+      const range = h.device?.heater_configured ? ' · ' + this.num(h.device.heater_min_c, 1) + '–' + this.num(h.device.heater_max_c, 1) + ' °C' : '';
+      const reached = h.target_c ?? this.lastTarget;
+      switch (h.status) {
+        case 'sending': return {text: 'Sending…', tone: 'hint'};
+        case 'confirmed': return {text: 'Confirmed by device' + (h.mode === 'off' ? ' · heater off' : range), tone: 'confirmed'};
+        case 'rejected': return {text: 'Rejected: ' + (h.message || 'no reason given'), tone: 'invalid'};
+        case 'no_reply': return {text: 'No reply from device', tone: 'invalid'};
+        case 'reached': return {text: (Number.isFinite(reached) ? 'Reached ' + this.num(reached, 1) + ' °C' : 'Target reached') + ' · heater off', tone: 'confirmed'};
+      }
+      return {text: h.mode === 'maintain' ? 'Keep at ' + this.num(h.low_c, 1) + '–' + this.num(h.high_c, 1) + ' °C' : h.mode === 'until' ? 'Heat to ' + this.num(h.target_c, 1) + ' °C' : 'Heater off', tone: 'hint'};
+    },
     rows() { return this.history.filter(row => row.t >= this.now - this.days * this.dayMs); },
     plot() {
       if (!this.rows.length) return null;
@@ -162,24 +209,18 @@ export default {
     }
   },
   watch: {
+    days() { this.loadWeights(); },
     thermalTimestamp() { this.$nextTick(this.drawThermal); },
     msg: {
       immediate: true,
       handler(value) {
         const packet = value?.payload;
         if (!packet) return;
-        if (packet.config?.heater_configured && this.low === '' && this.high === '') {
-          this.low = packet.config.heater_min_c;
-          this.high = packet.config.heater_max_c;
-        }
+        this.setHeater(packet.heater);
         const reply = packet.reply;
         if (!this.pending || reply?.sn !== this.pending) return;
         this.pending = 0;
         this.message = reply.s ? 'Device confirmed: ' + reply.r : 'Device rejected: ' + reply.r + ' ' + (reply.message || reply.msg || reply.error || '');
-        if (reply.config) {
-          this.low = reply.config.heater_min_c ?? '';
-          this.high = reply.config.heater_max_c ?? '';
-        }
       }
     }
   },
@@ -202,15 +243,114 @@ export default {
       });
       ctx.putImageData(image, 0, 0);
     },
-    record() {
-      if (!this.online || !Number.isFinite(this.d.weight_g)) return;
-      this.history.unshift({ t: Date.now(), w: this.d.weight_g });
-      this.history = this.history.slice(0, 500);
+    async api(path, body) {
+      let response;
       try {
-        localStorage.setItem(this.historyKey, JSON.stringify(this.history));
-        this.message = 'Weight saved in this browser.';
+        response = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
       } catch {
-        this.message = 'Browser storage unavailable.';
+        throw new Error('Cannot reach the server');
+      }
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw Object.assign(new Error(data?.error || 'Request failed (' + response.status + ')'), {status: response.status});
+      return data;
+    },
+    setHeater(heater) {
+      if (!heater || typeof heater !== 'object') return;
+      this.heater = heater;
+      // Only a real change on the server moves the form; the per-second push must not undo what the user is editing.
+      const key = [heater.mode, heater.since, heater.low_c, heater.high_c, heater.target_c].join('|');
+      if (key === this.heaterKey) return;
+      this.heaterKey = key;
+      this.switchOn = heater.mode !== 'off';
+      if (heater.mode === 'maintain') {
+        this.mode = 'maintain';
+        this.low = heater.low_c;
+        this.high = heater.high_c;
+      }
+      if (heater.mode === 'until') {
+        this.mode = 'until';
+        this.target = this.lastTarget = heater.target_c;
+      }
+    },
+    async loadHeater() {
+      this.heaterPollAt = Date.now() + 10000;
+      try {
+        this.setHeater(await this.api('/hiding-api/heater'));
+        this.heaterPollAt = Date.now() + 2000;
+      } catch {}
+    },
+    async postHeater(body) {
+      this.posting = true;
+      this.heaterError = '';
+      try {
+        this.setHeater(await this.api('/hiding-api/heater', body));
+        return true;
+      } catch (error) {
+        this.heaterError = error.status === 503 ? 'Device offline' : error.message;
+        return false;
+      } finally {
+        this.posting = false;
+      }
+    },
+    async toggleHeater() {
+      this.heaterError = '';
+      if (!this.switchOn) { this.switchOn = true; return; }
+      this.switchOn = false;
+      if (!await this.postHeater({mode: 'off'})) this.switchOn = !!this.heater && this.heater.mode !== 'off';
+    },
+    applyHeater() {
+      if (this.heaterInvalid) return;
+      this.postHeater(this.mode === 'until'
+        ? {mode: 'until', target_c: Number(this.target)}
+        : {mode: 'maintain', low_c: Number(this.low), high_c: Number(this.high)});
+    },
+    async loadWeights() {
+      const request = ++this.weightsRequest;
+      const end = Date.now(), begin = end - this.days * this.dayMs, span = 30 * this.dayMs;
+      // The API allows at most 31 days per request, so a quarter is three requests.
+      const windows = [];
+      for (let to = end; to > begin; to -= span) windows.push([Math.max(to - span, begin), to]);
+      try {
+        const pages = await Promise.all(windows.map(([from, to]) => this.api('/hiding-api/history/weights?from=' + encodeURIComponent(new Date(from).toISOString()) + '&to=' + encodeURIComponent(new Date(to).toISOString()))));
+        if (request !== this.weightsRequest) return;
+        const seen = new Set();
+        this.history = pages.flatMap(page => page?.rows || [])
+          .filter(row => !seen.has(row.id ?? row.t) && seen.add(row.id ?? row.t))
+          .map(row => ({ t: Date.parse(row.t), w: row.weight_g }))
+          .filter(row => Number.isFinite(row.t) && Number.isFinite(row.w))
+          .sort((a, b) => b.t - a.t);
+        this.weightsError = '';
+      } catch (error) {
+        if (request === this.weightsRequest) this.weightsError = error.message;
+      }
+    },
+    async importWeighIns() {
+      // One-time copy of the weigh-ins this browser used to keep; the old data stays in place.
+      let rows = [];
+      try {
+        if (localStorage.getItem(this.historyKey + '-imported')) return;
+        rows = JSON.parse(localStorage.getItem(this.historyKey) || '[]').filter(row => Number.isFinite(row?.t) && Number.isFinite(row?.w));
+      } catch {}
+      if (!rows.length) return;
+      try {
+        await this.api('/hiding-api/weights', {rows});
+      } catch (error) {
+        this.message = 'Weigh-ins saved in this browser were not copied to the server: ' + error.message;
+        return;
+      }
+      try { localStorage.setItem(this.historyKey + '-imported', '1'); } catch {}
+    },
+    async record() {
+      if (!this.online || this.recording || !Number.isFinite(this.d.weight_g)) return;
+      this.recording = true;
+      try {
+        await this.api('/hiding-api/weights', {weight_g: this.d.weight_g});
+        this.message = 'Weight saved.';
+        await this.loadWeights();
+      } catch (error) {
+        this.message = 'Weight not saved: ' + error.message;
+      } finally {
+        this.recording = false;
       }
     },
     num(value, decimals) { return Number.isFinite(value) ? value.toFixed(decimals) : '—'; },
@@ -226,10 +366,6 @@ export default {
       const sn = Date.now() % 4000000000 || 1;
       const payload = { c: command, sn };
       if (command === 'CalibrateScale') payload.weight_g = Number(this.mass);
-      if (command === 'SetHeaterRange') {
-        payload.min_c = Number(this.low);
-        payload.max_c = Number(this.high);
-      }
       this.pending = sn;
       this.sentAt = Date.now();
       this.message = 'Waiting for device confirmation…';
@@ -237,9 +373,8 @@ export default {
     }
   },
   mounted() {
-    try {
-      this.history = JSON.parse(localStorage.getItem(this.historyKey) || '[]').filter(row => Number.isFinite(row.t) && Number.isFinite(row.w)).sort((a, b) => b.t - a.t);
-    } catch {}
+    this.importWeighIns().then(this.loadWeights);
+    this.loadHeater();
     this.chartObserver = new ResizeObserver(([entry]) => {
       this.chartWidth = Math.max(180, Math.floor(entry.contentRect.width));
     });
@@ -247,6 +382,8 @@ export default {
     this.drawThermal();
     this.timer = setInterval(() => {
       this.now = Date.now();
+      // Until the backend pushes state.heater, poll for it.
+      if (!this.msg?.payload?.heater && this.now >= this.heaterPollAt) this.loadHeater();
       if (this.pending && this.now - this.sentAt > 10000) {
         this.pending = 0;
         this.message = 'No confirmation received. Check the device before retrying.';
@@ -319,6 +456,21 @@ export default {
 .habitat .tinted{background:#e8f2ff;color:var(--blue)}
 .habitat .primary{background:#006fe8;color:#fff}
 .habitat .confirmed{color:#216f40;font-size:12px;font-weight:600}
+.habitat .invalid{color:#a13436;font-size:12px;font-weight:600}
+.habitat .invalid button{margin-left:6px;padding:3px 9px;font-size:12px}
+.habitat .switch-wrap{display:flex;align-items:center;gap:8px}
+.habitat .switch{position:relative;flex:none;width:46px;height:28px;padding:0;border-radius:999px;background:#c9c9d1;transition:background-color .15s}
+.habitat .controls .switch{padding:0}
+.habitat .switch i{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #19193144;transition:transform .28s cubic-bezier(.32,.72,0,1)}
+.habitat .switch[aria-checked="true"]{background:#248a3d}
+.habitat .switch[aria-checked="true"] i{transform:translateX(18px)}
+.habitat .readings{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:9px 11px;border-radius:9px;background:#f5f5f7}
+.habitat .readings strong{font-size:19px;white-space:nowrap}
+.habitat .readings .badge{margin-left:auto}
+.habitat .heater .segments{align-self:flex-start}
+.habitat .heater .segments button{padding:6px 14px;font-size:13px}
+.habitat input:disabled{opacity:.46;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.habitat .switch,.habitat .switch i{transition:none}}
 .habitat .feedback{grid-column:1/-1;padding:0 4px}
 .habitat .controls-column>.feedback{align-self:start}
 .habitat .controls-column:has(>.feedback){grid-template-rows:min-content repeat(2,auto) min-content}
