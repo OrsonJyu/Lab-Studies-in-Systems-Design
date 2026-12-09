@@ -330,14 +330,50 @@
     ]
   },
   {
+    "id": "h4_get_settings",
+    "type": "http in",
+    "z": "17cd93861a9bb2a6",
+    "name": "GET /hiding-api/settings",
+    "x": 265,
+    "y": 1260,
+    "url": "/hiding-api/settings",
+    "method": "get",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "h4_hiding_settings"
+      ]
+    ]
+  },
+  {
+    "id": "h4_put_settings",
+    "type": "http in",
+    "z": "17cd93861a9bb2a6",
+    "name": "PUT /hiding-api/settings",
+    "x": 265,
+    "y": 1300,
+    "url": "/hiding-api/settings",
+    "method": "put",
+    "upload": false,
+    "skipBodyParsing": true,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "h4_hiding_parse_json"
+      ]
+    ]
+  },
+  {
     "id": "h4_hiding_parse_json",
     "type": "function",
     "z": "17cd93861a9bb2a6",
     "name": "Parse Hiding API JSON",
     "x": 540,
     "y": 940,
-    "func": "if (Buffer.isBuffer(msg.payload) || typeof msg.payload === \"string\") {\n    try {\n        msg.payload = JSON.parse(msg.payload.toString());\n    } catch {\n        msg.payload = null;\n    }\n}\nif (!msg.payload || typeof msg.payload !== \"object\" || Array.isArray(msg.payload)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"Expected a JSON object\" };\n    return [null, null, msg];\n}\nconst path = msg.req.path.toLowerCase().replace(/\\/$/, \"\");\nreturn path.endsWith(\"/heater\") ? [msg, null, null] : [null, msg, null];\n",
-    "outputs": 3,
+    "func": "if (Buffer.isBuffer(msg.payload) || typeof msg.payload === \"string\") {\n    try {\n        msg.payload = JSON.parse(msg.payload.toString());\n    } catch {\n        msg.payload = null;\n    }\n}\nif (!msg.payload || typeof msg.payload !== \"object\" || Array.isArray(msg.payload)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"Expected a JSON object\" };\n    return [null, null, msg];\n}\nconst path = msg.req.path.toLowerCase().replace(/\\/$/, \"\");\nif (path.endsWith(\"/heater\")) return [msg, null, null, null];\nif (path.endsWith(\"/settings\")) return [null, null, null, msg];\nreturn [null, msg, null, null];\n",
+    "outputs": 4,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
@@ -352,6 +388,9 @@
       ],
       [
         "h4_hiding_response"
+      ],
+      [
+        "h4_hiding_settings"
       ]
     ]
   },
@@ -516,6 +555,29 @@
     ]
   },
   {
+    "id": "h4_hiding_settings",
+    "type": "function",
+    "z": "17cd93861a9bb2a6",
+    "name": "Read and validate healthy ranges",
+    "x": 875,
+    "y": 1260,
+    "func": "const id = { _id: \"healthy_ranges\" };\nmsg.collection = \"hiding_settings\";\n\nif (msg.req.method === \"GET\") {\n    msg.hidingQuery = \"settings-get\";\n    msg.operation = \"findOne\";\n    msg.payload = [id, { maxTimeMS: 5000 }];\n    return [msg, null];\n}\n\nfunction invalid(error) {\n    return [null, { ...msg, statusCode: 400, payload: { error } }];\n}\n\nfunction hasKeys(value, keys) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) &&\n        Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));\n}\n\nconst bounds = { air_c: 50, humidity_pct: 100, weight_g: 10000 };\nconst body = msg.payload;\nif (!hasKeys(body, Object.keys(bounds))) {\n    return invalid(\"Expected exactly air_c, humidity_pct and weight_g\");\n}\nfor (const [field, upper] of Object.entries(bounds)) {\n    const range = body[field];\n    if (!hasKeys(range, [\"min\", \"max\"])) return invalid(field + \" requires exactly min and max\");\n    const { min, max } = range;\n    if (min === null && max === null) continue;\n    if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max || min < 0 || max > upper) {\n        return invalid(field + \" requires two nulls or 0 ≤ min < max ≤ \" + upper);\n    }\n}\n\nconst updatedAt = new Date();\nmsg.hidingQuery = \"settings-put\";\nmsg.hidingSuccess = { ...body, updated_at: updatedAt.toISOString() };\nmsg.operation = \"replaceOne\";\nmsg.payload = [id, { ...id, ...body, updated_at: updatedAt }, { upsert: true }];\nreturn [msg, null];\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "h4_hiding_db_http"
+      ],
+      [
+        "h4_hiding_response"
+      ]
+    ]
+  },
+  {
     "id": "h4_hiding_history",
     "type": "function",
     "z": "17cd93861a9bb2a6",
@@ -545,7 +607,7 @@
     "name": "Finish database-backed API requests",
     "x": 1160,
     "y": 1060,
-    "func": "const pending = context.get(\"pending\") || {};\nconst id = msg.hidingRequestId || msg._msgid;\n\nfunction respond(request, statusCode, payload) {\n    return { req: request.req, res: request.res, statusCode, payload };\n}\n\nif (!msg.hidingDbResult) {\n    if (!msg.hidingQuery) return [null, msg, null];\n    const request = {\n        req: msg.req, res: msg.res, query: msg.hidingQuery,\n        range: msg.hidingRange, heater: msg.hidingSuccess\n    };\n    request.timer = setTimeout(() => {\n        if (!pending[id]) return;\n        delete pending[id];\n        node.send([null, respond(request, 500, { error: \"Hiding database request timed out\" }), null]);\n    }, 8000);\n    pending[id] = request;\n    context.set(\"pending\", pending);\n    // Keep the HTTP handles in this function while MongoDB works.\n    const job = {\n        collection: msg.collection, operation: msg.operation, payload: msg.payload,\n        hidingDbResult: true, hidingRequestId: id\n    };\n    return request.query === \"heater\" ? [null, null, job] : [job, null, null];\n}\n\nconst request = pending[id];\nif (!request) return null;\ndelete pending[id];\nclearTimeout(request.timer);\nif (msg.error) return [null, respond(request, 500, { error: \"Hiding database request failed\" })];\nif (request.query === \"heater\" && msg.payload?.acknowledged === true) {\n    return [null, respond(request, 200, request.heater)];\n}\nif (request.query === \"weights\" && Number.isInteger(msg.payload?.upsertedCount)) {\n    return [null, respond(request, 200, { saved: msg.payload.upsertedCount })];\n}\nif (request.query === \"history\" && Array.isArray(msg.payload)) {\n    return [null, respond(request, 200, { ...request.range, rows: msg.payload })];\n}\nreturn [null, respond(request, 500, { error: \"Invalid Hiding database response\" })];\n",
+    "func": "const pending = context.get(\"pending\") || {};\nconst id = msg.hidingRequestId || msg._msgid;\n\nfunction respond(request, statusCode, payload) {\n    return { req: request.req, res: request.res, statusCode, payload };\n}\n\nif (!msg.hidingDbResult) {\n    if (!msg.hidingQuery) return [null, msg, null];\n    const request = {\n        req: msg.req, res: msg.res, query: msg.hidingQuery,\n        range: msg.hidingRange, success: msg.hidingSuccess\n    };\n    request.timer = setTimeout(() => {\n        if (!pending[id]) return;\n        delete pending[id];\n        node.send([null, respond(request, 500, { error: \"Hiding database request timed out\" }), null]);\n    }, 8000);\n    pending[id] = request;\n    context.set(\"pending\", pending);\n    // Keep the HTTP handles in this function while MongoDB works.\n    const job = {\n        collection: msg.collection, operation: msg.operation, payload: msg.payload,\n        hidingDbResult: true, hidingRequestId: id\n    };\n    return request.query === \"heater\" ? [null, null, job] : [job, null, null];\n}\n\nconst request = pending[id];\nif (!request) return null;\ndelete pending[id];\nclearTimeout(request.timer);\nif (msg.error) return [null, respond(request, 500, { error: \"Hiding database request failed\" })];\nif ((request.query === \"heater\" || request.query === \"settings-put\") && msg.payload?.acknowledged === true) {\n    return [null, respond(request, 200, request.success)];\n}\nif (request.query === \"weights\" && Number.isInteger(msg.payload?.upsertedCount)) {\n    return [null, respond(request, 200, { saved: msg.payload.upsertedCount })];\n}\nif (request.query === \"history\" && Array.isArray(msg.payload)) {\n    return [null, respond(request, 200, { ...request.range, rows: msg.payload })];\n}\nif (request.query === \"settings-get\") {\n    if (msg.payload === null) {\n        return [null, respond(request, 200, {\n            air_c: { min: 24, max: 29 },\n            humidity_pct: { min: 30, max: 40 },\n            weight_g: { min: null, max: null },\n            updated_at: null\n        })];\n    }\n    const saved = msg.payload;\n    const updated = new Date(saved?.updated_at ?? NaN);\n    const fields = [\"air_c\", \"humidity_pct\", \"weight_g\"];\n    if (Number.isFinite(updated.getTime()) && fields.every(field =>\n        saved[field] && Object.hasOwn(saved[field], \"min\") && Object.hasOwn(saved[field], \"max\"))) {\n        const payload = Object.fromEntries(fields.map(field => {\n            const { min, max } = saved[field];\n            return [field, { min, max }];\n        }));\n        return [null, respond(request, 200, { ...payload, updated_at: updated.toISOString() })];\n    }\n}\nreturn [null, respond(request, 500, { error: \"Invalid Hiding database response\" })];\n",
     "outputs": 3,
     "timeout": 0,
     "noerr": 0,

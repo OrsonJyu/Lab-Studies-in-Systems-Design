@@ -26,6 +26,7 @@ function sandbox() {
     const queue = [];
     const contexts = new Map();
     const storedWeights = new Map();
+    const storedSettings = new Map();
     const flow = memory();
     const global = memory();
     const calls = [];
@@ -65,7 +66,14 @@ function sandbox() {
             return;
         }
         let result = { acknowledged: true };
-        if (operation === 'findOne') result = mock.restore;
+        if (operation === 'findOne') {
+            result = msg.collection === 'hiding_settings' ?
+                storedSettings.get(msg.payload[0]._id) ?? null : mock.restore;
+        }
+        if (operation === 'replaceOne' && msg.collection === 'hiding_settings') {
+            const [filter, replacement, { upsert }] = msg.payload;
+            if (storedSettings.has(filter._id) || upsert) storedSettings.set(replacement._id, replacement);
+        }
         if (operation === 'aggregate') result = mock.rows;
         if (operation === 'bulkWrite') {
             let upsertedCount = 0;
@@ -168,7 +176,8 @@ function sandbox() {
     }
 
     return {
-        http, response, advance, release, mock, calls, replies, commands, states, warnings, storedWeights,
+        http, response, advance, release, mock, calls, replies, commands, states, warnings,
+        storedWeights, storedSettings,
         heaterCommands: () => commands.filter(command => command.c === 'SetHeaterRange'),
         start: () => enter('h4_hiding_startup', {}),
         read: overrides => enter('dfba426b966d6e32', {
@@ -187,6 +196,7 @@ function sandbox() {
 
 const heater = '/hiding-api/heater';
 const weights = '/hiding-api/weights';
+const settings = '/hiding-api/settings';
 const pathFor = table => '/hiding-api/history/' + table;
 
 test('baseline nodes and safe Dashboard wiring are present', () => {
@@ -704,6 +714,112 @@ test('weights validates the whole batch, accepts bounds and upserts by at', () =
     assert.equal(ops[1].updateOne.filter.at.getTime(), epoch + 1);
     assert.equal(ops[1].updateOne.upsert, true);
     assert.equal(options.ordered, false);
+});
+
+const ranges = {
+    air_c: { min: 0, max: 50 },
+    humidity_pct: { min: 0, max: 100 },
+    weight_g: { min: 0, max: 10000 }
+};
+
+test('healthy ranges GET returns the documented defaults when the singleton is absent', () => {
+    const s = sandbox();
+    assert.deepEqual(s.response(s.http('GET', settings), 200), {
+        air_c: { min: 24, max: 29 },
+        humidity_pct: { min: 30, max: 40 },
+        weight_g: { min: null, max: null },
+        updated_at: null
+    });
+    const [read] = s.calls;
+    assert.equal(read.collection, 'hiding_settings');
+    assert.equal(read.operation, 'findOne');
+    assert.deepEqual(plain(read.payload[0]), { _id: 'healthy_ranges' });
+    assert.equal(s.storedSettings.size, 0);
+});
+
+test('healthy ranges PUT replaces the singleton and round-trips ISO timestamps', () => {
+    const s = sandbox();
+    const first = s.response(s.http('PUT', settings, Buffer.from(JSON.stringify(ranges))), 200);
+    assert.deepEqual(first, { ...ranges, updated_at: new Date(epoch).toISOString() });
+
+    const [write] = s.calls;
+    assert.equal(write.collection, 'hiding_settings');
+    assert.equal(write.operation, 'replaceOne');
+    const [filter, replacement, options] = write.payload;
+    assert.deepEqual(plain(filter), { _id: 'healthy_ranges' });
+    assert.equal(replacement._id, filter._id);
+    assert.ok(replacement.updated_at instanceof Date);
+    assert.deepEqual(plain(replacement), { _id: 'healthy_ranges', ...first });
+    assert.deepEqual(plain(options), { upsert: true });
+    assert.deepEqual(s.response(s.http('GET', settings), 200), first);
+
+    s.advance(1000);
+    const next = {
+        air_c: { min: null, max: null }, humidity_pct: { min: 30.5, max: 40.25 },
+        weight_g: { min: 50, max: 100 }
+    };
+    s.storedSettings.set(filter._id, { ...replacement, obsolete: true });
+    const second = s.response(s.http('PUT', settings, next), 200);
+    assert.deepEqual(second, { ...next, updated_at: new Date(epoch + 1000).toISOString() });
+    assert.deepEqual(s.response(s.http('GET', settings), 200), second);
+    assert.equal(s.storedSettings.size, 1);
+    assert.equal(Object.hasOwn(s.storedSettings.get(filter._id), 'obsolete'), false);
+});
+
+test('healthy ranges GET exposes only the documented response fields', () => {
+    const s = sandbox();
+    s.storedSettings.set('healthy_ranges', {
+        ...ranges, _id: 'healthy_ranges', obsolete: true, updated_at: new Date(epoch),
+        air_c: { ...ranges.air_c, source: 'legacy' }
+    });
+    assert.deepEqual(s.response(s.http('GET', settings), 200), {
+        ...ranges, updated_at: new Date(epoch).toISOString()
+    });
+});
+
+test('healthy ranges PUT rejects malformed JSON, missing or unknown keys and invalid pairs', () => {
+    const s = sandbox();
+    const invalidBodies = [
+        Buffer.from('{'), null, [], {}, { air_c: ranges.air_c, humidity_pct: ranges.humidity_pct },
+        { ...ranges, updated_at: null }, { ...ranges, extra: true },
+        { air_c: ranges.air_c, humidity: ranges.humidity_pct, weight_g: ranges.weight_g }
+    ];
+    for (const [name, { max }] of Object.entries(ranges)) {
+        const invalidPairs = [
+            null, [], 'disabled', {}, { min: 0 }, { max: 1 }, { min: 0, max: 1, extra: 1 },
+            { min: null, max: 1 }, { min: 0, max: null }, { min: 0, max: 0 },
+            { min: 2, max: 1 }, { min: -0.1, max: 1 }, { min: 0, max: max + 0.1 },
+            { min: NaN, max: 1 }, { min: 0, max: Infinity }, { min: -Infinity, max: 1 },
+            { min: '0', max: 1 }, { min: 0, max: '1' }, { min: false, max: 1 }
+        ];
+        for (const pair of invalidPairs) invalidBodies.push({ ...ranges, [name]: pair });
+    }
+    for (const body of invalidBodies) {
+        assert.equal(typeof s.response(s.http('PUT', settings, body), 400).error, 'string');
+    }
+    assert.equal(s.calls.length, 0);
+    assert.equal(s.replies.length, invalidBodies.length);
+});
+
+test('healthy ranges GET and PUT answer database errors and timeouts exactly once', () => {
+    const s = sandbox();
+    for (const [method, operation, body] of [
+        ['GET', 'findOne', undefined], ['PUT', 'replaceOne', ranges]
+    ]) {
+        s.mock.error = operation;
+        assert.match(s.response(s.http(method, settings, body), 500).error, /database request failed/);
+        s.mock.error = null;
+
+        s.mock.hold = operation;
+        const slow = s.http(method, settings, body);
+        s.advance(7999);
+        assert.equal(s.replies.some(reply => reply.id === slow), false);
+        s.advance(1);
+        s.mock.hold = null;
+        s.release();
+        assert.match(s.response(slow, 500).error, /request timed out/);
+    }
+    assert.equal(s.replies.length, 4);
 });
 
 test('history validates dates, defaults to a day and limits each table to newest 5000', () => {
