@@ -131,7 +131,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 
 ## 7. Owner's own statements
 
-Source: owner's answers, batch 1, written in Chinese and translated by the coordinator (Orca message `msg_0f32ad5636aa`, 9 Dec). These are the owner's views, not repository facts.
+Source: owner's answers, written in Chinese and translated by the coordinator (Orca messages `msg_0f32ad5636aa` batch 1 and `msg_d5a30eb600d6` batch 2, 9 Dec). These are the owner's views, not repository facts.
 
 | Topic | Statement |
 | --- | --- |
@@ -139,8 +139,9 @@ Source: owner's answers, batch 1, written in Chinese and translated by the coord
 | Contribution | Sees themself as one of the main contributors to the team's direction, including refining the project brief early on and choosing the most complex part, the camera algorithm and application. |
 | AI agents | Did a lot of "vibe coding" with AI agents and thinks it is a very important skill now. Setting up their own GitHub repository made the workflow smoother and turned many ideas into deployed code. Wants this mentioned honestly. |
 | Weaknesses | Managed the brief and their time less well than they should have, so the team reacted more slowly to problems and changes. The course schedule and constantly changing tasks added difficulty. In the end almost all problems were solved and the project was finished together through everyone's effort. |
+| Collaboration (batch 2, `msg_d5a30eb600d6`) | Inside the team: set up the GitHub repository management rules. Across teams: helped set up shared design guidelines and communication guidelines. Team 07: "we" caught the flicker in time, discussed it together and agreed a solution (Team 07 raised PWM from 1 kHz to 19 kHz; "we" improved the camera algorithm so flicker no longer affects detection); the problem was solved. The coordinator asked that the batch 1 weaknesses serve as the difficult experience. |
 | Server | Supports "debugged the database and Node-RED and helped every team get its data in". Does **not** yet support "installed Docker, Node-RED or MongoDB" (coordinator, same message). |
 
 ## 8. Still not in any source (owner only)
 
-Who installed Docker, Node-RED and MongoDB on the ROCK; the other teammates' names and roles; how Team 07 and the Hiding team were contacted and what they said; a difficult collaboration experience between people; previous studies and team projects.
+Who installed Docker, Node-RED and MongoDB on the ROCK; the other teammates' names and roles; previous studies and team projects.

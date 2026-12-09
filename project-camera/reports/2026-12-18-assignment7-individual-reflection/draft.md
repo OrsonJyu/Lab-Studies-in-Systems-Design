@@ -27,15 +27,13 @@ I also set up my own GitHub repository under a common project standard. Each of 
 
 ## Collaborative experience
 
-The course schedule and the constantly changing tasks made the work harder. In the end almost all of the problems were solved, and we finished the project together through everyone's effort.
+Inside the team, I set up the rules for managing our GitHub repository. Across teams, I helped set up shared design guidelines and communication guidelines, and I wrote deployment scripts that back up all flows first and touch only one team's tab. Most cross-team work stayed at the interface level: agreeing on routes, database collections and pages, while each team kept its own firmware and UI.
 
-A good example came on the evening of 9 December. In the dark, rolling horizontal bands on camera01 were being recorded as a moving gecko. The bands appeared only at mid brightness, which pointed to Team 07's LED strip, dimmed by 1 kHz PWM. I added a smoothing step that removes about 97% of the bands before detection, and Team 07 raised their PWM to 19 kHz with the same duty cycle, so the light looks the same and the picture no longer flickers. Each team fixed its own side the same evening. [OWNER: how you reached Team 07 and how they responded.]
+A good example was the lighting team, Team 07. On the evening of 9 December, rolling horizontal bands on camera01 in the dark were being recorded as a moving gecko. The bands appeared only at mid brightness, which pointed to the PWM dimming of Team 07's LED strip. We caught the problem in time, discussed it together and agreed a solution: Team 07 raised their PWM frequency from 1 kHz to 19 kHz, and we improved the camera algorithm with a smoothing step that removes about 97% of the bands before detection, so flicker no longer affects it. In the end the problem was solved.
 
-A harder period was 6–9 December. Some classmates could not reach Node-RED, the ROCK hung three times on 7–8 December and again on 9 December, and that morning the CPU reached 105 °C and shut down. With every team's data on one board, one fault stopped everyone. YANG Haolin documented the outages and set up monitoring and backups; I added per-minute temperature logging to MongoDB. [OWNER: a difficult experience between people, not only machines, and how you handled it.]
+A difficult experience was reacting to change. The course schedule and the constantly changing tasks added difficulty, and I managed the brief and my time less well than I should have, so we reacted more slowly to problems and changes. Problems also came from the shared board: from 6 to 9 December some classmates could not reach Node-RED, the ROCK hung three times on 7–8 December and again on 9 December, and that morning the CPU reached 105 °C and shut down. With every team's data on one board, one fault stopped everyone. YANG Haolin documented the outages and set up monitoring and backups; I added per-minute temperature logging to MongoDB. In the end almost all of the problems were solved, and we finished the project together through everyone's effort.
 
-To make collaboration easier I wrote a front-end design guide for every team's Dashboard page, and deployment scripts that back up all flows first and touch only one team's tab. Most cross-team work stayed at the interface level: agreeing on routes, database collections and pages, while each team kept its own firmware and UI.
-
-My own weakness was that I managed the brief and my time less well than I should have, so we reacted more slowly to problems and changes during the project. Next time I would manage both more carefully, so that the team can respond sooner.
+Next time I would manage the brief and my time more carefully, so that the team can respond sooner.
 
 [OWNER: how this compares with your previous team projects, and why it was different.]
 
@@ -51,12 +49,12 @@ I also did a lot of "vibe coding" with AI agents, and I think this is a very imp
 
 ## Word count
 
-Counted on the three sections above (from "## Contribution" to the end of "Lessons learned"), headings included. Updated 9 Dec after the owner's first batch of answers.
+Counted on the three sections above (from "## Contribution" to the end of "Lessons learned"), headings included. Updated 9 Dec after the owner's second batch of answers.
 
-- With every `[OWNER: …]` and `[LINK: …]` marker removed: **769 words** (Contribution 387, Collaborative experience 290, Lessons learned 92).
-- With the markers as written: **874 words**.
+- With every `[OWNER: …]` and `[LINK: …]` marker removed: **801 words** (Contribution 387, Collaborative experience 322, Lessons learned 92).
+- With the markers as written: **882 words**.
 
-That leaves about 230 words for the six remaining owner answers before the 1000-word limit. If they run longer, cut from the Contribution test details first (the trigger versions and the overnight numbers are also on the A6 IP camera page).
+That leaves about 200 words for the three remaining owner answers before the 1000-word limit. If they run longer, cut from the Contribution test details first (the trigger versions and the overnight numbers are also on the A6 IP camera page).
 
 ## Placeholders
 
@@ -73,20 +71,16 @@ That leaves about 230 words for the six remaining owner answers before the 1000-
 
 1. Contribution — which parts of the shared server (Docker, Node-RED, MongoDB) you installed yourself.
 2. Contribution — the other teammates' names and parts, including wiring and vivarium.
-3. Collaborative — how you reached Team 07 and how they responded (good example).
-4. Collaborative — a difficult experience between people, and how you handled it.
-5. Collaborative — comparison with previous team projects, and why this one was different.
-6. Lessons — how this project relates to your previous studies and projects.
+3. Collaborative — comparison with previous team projects, and why this one was different.
+4. Lessons — how this project relates to your previous studies and projects.
 
 ## Questions for the owner
 
-Answered on 9 Dec (batch 1): growth, main contribution to the team's direction, AI agents, and what to change. The two lessons in the first draft that came from how the repository was run were removed, because you did not state them; they are in the Git history if you want them back.
+Answered on 9 Dec: growth, main contribution to the team's direction, AI agents and what to change (batch 1); repository rules, shared guidelines and the Team 07 example (batch 2). The difficult experience uses your batch 1 answer on the brief, time and changing tasks. The two lessons in the first draft that came from how the repository was run were removed, because you did not state them; they are in the Git history if you want them back.
 
 Still open:
 
 1. **Server set-up.** Who installed Docker, Node-RED and MongoDB on the ROCK? The draft says only that you debugged the database and Node-RED and helped every team get its data in.
 2. **Teammates.** What are the other teammates' names, and who did the thermal camera, wiring and vivarium/placement work? Only YANG Haolin is named in the repository (as the author of the 8 Dec server report; the GitHub account `Myt3ra` / `1nsight64` that committed it is assumed to be the same person).
-3. **Good example.** Is Team 07's flicker fix the good example you want? How did you contact Team 07, and how did they respond?
-4. **Difficult example.** What was a difficult experience with people (not the hardware), and what did you do about it? Did the Hiding team ask for the heater switch and history page, or did you offer, and how did it go?
-5. **Previous experience.** Which previous studies or team projects do you want to compare with, and why was this one different?
-6. **Assignment 5.** After the 11 Dec presentation and the 12 Dec demo, is there anything from them (feedback, a demo problem) worth adding?
+3. **Previous experience.** Which previous studies or team projects do you want to compare with, and why was this one different?
+4. **Assignment 5 (optional).** After the 11 Dec presentation and the 12 Dec demo, is there anything from them (feedback, a demo problem) worth adding?
