@@ -1,0 +1,43 @@
+{
+  "experiment": "exp-school-overnight-empty-enclosure-20261209",
+  "environment": "school",
+  "host": "shared ROCK 4C+ (Debian 12, Linux 6.1.115-8-rk2501)",
+  "window_hkt": {"start": "2026-12-09T02:47:16+08:00", "end": "2026-12-09T09:33:54+08:00", "duration_min": 406},
+  "ended_by": "kernel thermal protection: cpu-thermal critical temperature reached (105 C), HARDWARE PROTECTION shutdown",
+  "enclosure": "empty (no gecko)",
+  "rules": {"trigger": "gecko", "detection_area": "set on all three", "pre_roll_s": 4.0, "still_s": 5.0, "substream": "800x448 @ 10 fps", "main_stream": "2560x1440 @ 20 fps, stream copy"},
+  "tracker_code": "per-pixel still-sample median background learning, commit d97a204, tracker.py sha256 prefix 9939f99305755a7e",
+  "cameras": {
+    "camera01": {
+      "clips": 0,
+      "startup_background_s": "1-2",
+      "scene_changes": [
+        {"at": "06:43:44", "global_share": 0.837, "rebuild_s": 4, "cause": "dawn, IR to colour"},
+        {"at": "09:17:28", "global_share": 0.46, "rebuild_s": 4, "cause": "lab lights on"}
+      ],
+      "shadow_motion": 52,
+      "notes": "tracker followed a moving object 09:17:34-09:17:56 (then lost) and from 09:33:35; no clip"
+    },
+    "camera02": {
+      "clips": 0,
+      "startup_background_s": "1-2",
+      "scene_changes": [
+        {"at": "06:57:52", "global_share": 0.439, "rebuild_s": 3, "cause": "dawn, IR to colour"},
+        {"at": "09:17:28", "global_share": 0.457, "rebuild_s": 3, "cause": "lab lights on"}
+      ],
+      "shadow_motion": 70,
+      "notes": "stream gap 04:10:00-04:10:31, segmenter and detector exited with code 0 and restarted by 04:11:34; tracker followed a moving object 09:33:37-09:33:44; no clip"
+    },
+    "camera03": {
+      "clips": 0,
+      "startup_background_s": "1-2",
+      "scene_changes": [
+        {"at": "09:17:28", "global_share": 0.767, "rebuild_s": 4, "cause": "lab lights on"}
+      ],
+      "shadow_motion": 10,
+      "notes": "no scene change logged at dawn"
+    }
+  },
+  "totals": {"clips": 0, "shadow_motion": 132},
+  "not_shown": ["detection of a gecko at night", "night locking / re-locking", "temperature curve before the thermal shutdown"]
+}
