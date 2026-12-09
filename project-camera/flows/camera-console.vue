@@ -724,7 +724,10 @@ export default {
   font: 400 .875rem/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-.sd5531-cam .body { min-height: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) clamp(320px, 26%, 380px); }
+.sd5531-cam .body { min-height: 0; display: grid; gap: 12px; grid-template-columns: auto minmax(320px, 1fr); container-type: size; }
+/* The live column is as wide as the 16:9 picture that fits its height (see .lives .live below; 104px is the same chrome measured
+   against this column), plus the card padding; the console column takes the rest, at least 320px. */
+.sd5531-cam .lives { width: min(calc((100cqh - 104px) * 16 / 9 + 28px), calc(100cqw - 332px)); }
 .sd5531-cam .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 /* Scroll edges fade out instead of ending at a hard line; the padding keeps resting content clear of the fade. */
 .sd5531-cam .scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
@@ -990,7 +993,8 @@ export default {
 /* One column: everything above the timeline scrolls together, the timeline stays pinned. */
 @media (max-width: 760px) {
   .sd5531-cam { padding: 8px; gap: 8px; border-radius: 16px; }
-  .sd5531-cam .body { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .sd5531-cam .body { display: block; overflow-y: auto; overscroll-behavior: contain; container-type: normal; }
+  .sd5531-cam .lives { width: auto; }
   .sd5531-cam .col { display: block; }
   .sd5531-cam .scroll, .sd5531-cam .lives .scroll { overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; container-type: normal; }
   .sd5531-cam .lives .live { max-width: none; }

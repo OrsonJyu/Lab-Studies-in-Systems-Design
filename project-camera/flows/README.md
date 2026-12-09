@@ -13,7 +13,7 @@ related: [D016, guide-node-red-mongodb-integration]
 
 | 部分 | 做什么 |
 | --- | --- |
-| 控制台 | Dashboard 2.0 页面 `/dashboard/camera`，按 [前端设计规范](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/main/docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格）：左边是 camera01–03 的实时画面卡片（检测区域、运动红框、守宫绿框和轨迹、画检测区域），单独滚动，画面按栏高缩放，整幅 16:9 不被截断；右边一栏较窄（320–380 px），右上是控制台（顶部是 ROCK 板卡状态：CPU 温度和阈值、CPU 使用率、负载、内存；然后选摄像头，启动录制 / 停止录制 / 录制状态，对应 `gecko_rock.py` 的 start / stop / status）；右下是各相机状态，单独滚动；底部录像时间轴常驻，每个摄像头一条泳道，点开回放，可查看全部片段。界面源码在 [`camera-console.vue`](camera-console.vue)，放在 Camera console 节点里 |
+| 控制台 | Dashboard 2.0 页面 `/dashboard/camera`，按 [前端设计规范](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/main/docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格）：左边是 camera01–03 的实时画面卡片（检测区域、运动红框、守宫绿框和轨迹、画检测区域），单独滚动，画面按栏高缩放，整幅 16:9 不被截断，左栏宽度等于画面宽度；右边一栏占其余宽度（至少 320 px，窗口太窄时画面缩小），右上是控制台（顶部是 ROCK 板卡状态：CPU 温度和阈值、CPU 使用率、负载、内存；然后选摄像头，启动录制 / 停止录制 / 录制状态，对应 `gecko_rock.py` 的 start / stop / status）；右下是各相机状态，单独滚动；底部录像时间轴常驻，每个摄像头一条泳道，点开回放，可查看全部片段。界面源码在 [`camera-console.vue`](camera-console.vue)，放在 Camera console 节点里 |
 | 转发接口 | `GET /camera-api/cameras` 返回摄像头列表。`GET /camera-api/system` 返回 Node-RED 所在主机的 CPU 使用率、核心数、系统负载、CPU 温度、温控阈值和内存使用率。各摄像头通过 `/camera-api/<id>/` 读取 `status`、`events`、`scenes` 和 `summary`，或 POST `roi` 和 `recorder`。`summary` 合并录制进程、硬盘和该摄像头的数据库写入计数。画面、截图和片段直接从该摄像头的 `base` 加载 |
 | 状态 | 对每个已设地址的摄像头，每 1 秒读 `/api/status`。离线的摄像头每 30 秒重试，其他摄像头照常轮询 |
 | 实时数据 | 每台在线摄像头每秒写一条到 `sd5531.camera_live`，含 `camera_id`、录制状态、守宫位置、画面变化量和程序状态 |
@@ -56,3 +56,5 @@ related: [D016, guide-node-red-mongodb-integration]
 主机指标（2026-12-08）：共享 ROCK 实测返回 200，耗时 0.57 秒，报告 6 核和与主机一致的 71.7 °C。修正后的 `temp_throttle_c` 取低于临界温度的最高 `passive` 阈值，缺少临界温度时取最高 `passive` 阈值。Linux 样本按 ROCK 的 60 / 100 °C `passive` 和 105 °C `critical` 阈值验证，返回 100 / 105 °C。缺少温度文件时温度字段为 `null` 且返回 200，采集命令失败返回 503。
 
 控制台布局（2026-12-09）：板卡状态移进控制台卡片，右栏改为 320–380 px，实时画面宽度按栏高限制，整幅画面不被截断。本机 Node-RED 5.0.10 + Dashboard 1.37.0 运行改后的 flow，摄像头接口和画面读 ROCK 现有的只读接口，在 1280×800、1512×982、1920×1080 下用无界面 Chrome 检查：整幅画面可见，无横向溢出，控制台不出现内部滚动；390 宽度仍是单栏、无横向滚动（单栏时板卡状态随控制台排在实时画面之后）。未部署到 ROCK。
+
+左栏贴合画面（2026-12-09）：左栏宽度按栏高算出的 16:9 画面宽度加卡片内边距，画面两侧不再留空；右栏取其余宽度、至少 320 px。本机同版本 Node-RED 在 1280×800、1512×982、1920×1080、1836×1060 下检查：画面高度不变、整幅可见，画面与卡片边距 0–1 px，标题行和图例不溢出，控制台不出现内部滚动；900 宽时画面缩到 458 px、右栏 320 px；390 宽仍为单栏。
