@@ -83,6 +83,23 @@ ESP32 的真实地址不进仓库：`hiding.json` 里写 `ws://ESP32_ADDRESS/ws`
 
 请求体 `{"weight_g": 52.3}` 记一条当前时间的称重；或 `{"rows": [{"t": 1765260000000, "w": 52.3}, …]}` 导入浏览器里以前存的记录（`t` 为毫秒时间戳，按 `t` 去重，已存在的跳过）。返回 `{"saved": n}`。`weight_g` 必须是有限数，范围 −1000 到 10000。
 
+### 健康范围 `GET` / `PUT /hiding-api/settings`
+
+用户在 Habitat 页面设定的健康范围，所有浏览器共用：
+
+```json
+{
+  "air_c": {"min": 24, "max": 29},
+  "humidity_pct": {"min": 30, "max": 40},
+  "weight_g": {"min": null, "max": null},
+  "updated_at": null
+}
+```
+
+- 还没人保存过时返回上面的默认值：空气温度和湿度取豹纹守宫常见饲养建议（项目对象见 [STATUS](../docs/STATUS.md)），体重不设默认，要用户自己填。这些默认值只是建议，不是兽医结论。
+- `PUT` 请求体是同样结构的三项（不带 `updated_at`），整体替换。每项 `min`、`max` 要么都是有限数且 `min < max`，要么都是 `null`（不设）。范围：`air_c` 0–50，`humidity_pct` 0–100，`weight_g` 0–10000。不通过返回 400；成功返回保存后的对象（含 `updated_at`）。
+- 页面据此给读数和称重记录打标签：低于 `min` 为偏低（体重为 Underweight），高于 `max` 为偏高（体重为 Overweight），否则为正常。标签在显示时按当前范围计算，不写进记录。
+
 ## 数据库集合（数据库 `sd5531`）
 
 | 集合 | 文档 |
@@ -90,6 +107,7 @@ ESP32 的真实地址不进仓库：`hiding.json` 里写 `ws://ESP32_ADDRESS/ws`
 | `hiding_sensor_data`（已有） | 每条 `SensorData` 原样加 `received_at` |
 | `hiding_events`（新） | `{at: Date, kind, …}`，见下 |
 | `hiding_weights`（新） | `{at: Date, weight_g, source: "ui" \| "import"}` |
+| `hiding_settings`（新） | 一条 `_id: "healthy_ranges"`，字段同上，加 `updated_at: Date` |
 
 `hiding_events` 的 `kind`：
 
