@@ -218,16 +218,20 @@ test('baseline nodes and safe Dashboard wiring are present', () => {
     for (const address of flowText.match(/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g) || []) {
         if (isIP(address) === 4) assert.equal(address, '127.0.0.1', 'non-loopback IPv4 in flow');
     }
-    assert.equal(nodes.get('h4_history_page').path, '/habitat-history');
-    assert.equal(nodes.get('h4_history_page').name, 'History data');
-    assert.equal(nodes.get('h4_history_page').ui, 'e3736a6d6bf994a8');
-    assert.equal(nodes.get('h4_history_page').theme, 'h4_gecko_ui_theme');
-    assert.equal(nodes.get('h4_history_page').layout, 'grid');
-    assert.equal(nodes.get('h4_history_page').order, 11);
-    assert.equal(nodes.get('h4_history_page').icon, 'history');
-    assert.equal(nodes.get('h4_history_group').width, 12);
-    assert.equal(nodes.get('h4_history_group').showTitle, false);
-    assert.deepEqual(nodes.get('h4_history_template').wires, [[]]);
+    const pages = list.filter(node => node.type === 'ui-page');
+    assert.deepEqual(pages.map(page => page.id), ['h4_gecko_ui_page']);
+    const [page] = pages;
+    assert.equal(page.path, '/habitat');
+    assert.equal(page.name, 'Hiding habitat');
+    assert.equal(page.ui, 'e3736a6d6bf994a8');
+    assert.equal(page.theme, 'h4_gecko_ui_theme');
+    assert.equal(page.layout, 'grid');
+    assert.equal(page.order, 10);
+    assert.equal(nodes.get('h4_gecko_ui_group').page, page.id);
+    assert.equal(nodes.get('h4_gecko_ui_template').group, 'h4_gecko_ui_group');
+    for (const retired of ['h4_history_page', 'h4_history_group', 'h4_history_template']) {
+        assert.equal(flowText.includes(JSON.stringify(retired)), false);
+    }
     const mongodb = list.filter(node => node.type === 'mongodb4');
     assert.deepEqual(nodes.get('h4_hiding_db_catch').scope, mongodb.map(node => node.id));
     for (const node of mongodb) assert.equal(node.clientNode, '6b3fe996d1ae085f');

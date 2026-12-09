@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize Vue templates and deploy only the Hiding flow."""
+"""Synchronize the Habitat Vue template and deploy only the Hiding flow."""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -18,7 +18,7 @@ FLOW = Path("project-hiding/flows/hiding.json")
 TAB = "17cd93861a9bb2a6"
 BASELINE = "43023d4"
 PLACEHOLDER = "ws://ESP32_ADDRESS/ws"
-TEMPLATES = {"h4_gecko_ui_template": "habitat.vue", "h4_history_template": "history.vue"}
+TEMPLATE = "h4_gecko_ui_template"
 REF_FIELDS = {
     "z", "g", "clientNode", "client", "server", "ui", "page", "group", "theme",
     "links", "wires", "scope", "nodes", "tab", "tls",
@@ -40,13 +40,12 @@ def sync(root):
     path = root / FLOW
     nodes = json.loads(path.read_text(encoding="utf-8"))
     by_id = index(nodes)
-    for node_id, filename in TEMPLATES.items():
-        source = path.with_name(filename)
-        if not source.is_file():
-            raise DeployError(f"Missing Vue file: {source.relative_to(root)}")
-        if by_id.get(node_id, {}).get("type") != "ui-template":
-            raise DeployError(f"Missing ui-template node: {node_id}")
-        by_id[node_id]["format"] = source.read_bytes().decode("utf-8")
+    source = path.with_name("habitat.vue")
+    if not source.is_file():
+        raise DeployError(f"Missing Vue file: {source.relative_to(root)}")
+    if by_id.get(TEMPLATE, {}).get("type") != "ui-template":
+        raise DeployError(f"Missing ui-template node: {TEMPLATE}")
+    by_id[TEMPLATE]["format"] = source.read_bytes().decode("utf-8")
     rendered = json.dumps(nodes, ensure_ascii=False, indent=2) + "\n"
     if path.read_text(encoding="utf-8") != rendered:
         path.write_text(rendered, encoding="utf-8")
@@ -145,13 +144,13 @@ def reference_ids(value):
             yield from reference_ids(item)
 
 
-def check_refs(nodes, available):
+def check_refs(nodes, available, *, removed=None):
     missing = sorted({
         f"{node['id']}.{field} -> {ref}"
         for node in nodes
         for field in REF_FIELDS
         for ref in reference_ids(node.get(field))
-        if ref not in available
+        if ref not in available and (removed is None or ref in removed)
     })
     if missing:
         raise DeployError("Missing node references:\n" + "\n".join(missing))
@@ -159,14 +158,14 @@ def check_refs(nodes, available):
 
 def previous_nodes(root, marker, baseline_ref, address):
     if marker.exists():
-        return json.loads(marker.read_text(encoding="utf-8"))["nodes"]
+        return json.loads(marker.read_text(encoding="utf-8"))["nodes"], True
     ref = f"{baseline_ref}:{FLOW.as_posix()}"
     baseline = subprocess.run(
         ["git", "show", "--end-of-options", ref], cwd=root, capture_output=True, check=False
     )
     if baseline.returncode:
         raise DeployError(f"Cannot read baseline flow from Git ref {baseline_ref}")
-    return put_address(json.loads(baseline.stdout), address)
+    return put_address(json.loads(baseline.stdout), address), False
 
 
 def deploy(root, url, *, dry_run=False, force=False, baseline_ref=BASELINE):
@@ -175,7 +174,7 @@ def deploy(root, url, *, dry_run=False, force=False, baseline_ref=BASELINE):
     if not any(node.get("path") == PLACEHOLDER for node in nodes):
         raise DeployError("ESP32 WebSocket placeholder is missing from hiding.json")
     wanted = put_address(nodes, address)
-    owned_ids = index(wanted).keys()
+    wanted_ids = index(wanted).keys()
     marker = root / ".local/hiding-deployed.json"
 
     live = read_flows(url)
@@ -184,8 +183,8 @@ def deploy(root, url, *, dry_run=False, force=False, baseline_ref=BASELINE):
     write_private(backup, live)
     print(f"Backup: {backup.relative_to(root)}")
 
-    previous = previous_nodes(root, marker, baseline_ref, address)
-    expected_ids = set(owned_ids) | index(previous).keys()
+    previous, from_marker = previous_nodes(root, marker, baseline_ref, address)
+    expected_ids = wanted_ids | index(previous).keys()
     live_owned = [node for node in live["flows"] if belongs(node, expected_ids)]
     drift = node_diff(previous, live_owned, ignore_position=True)
     if any(drift):
@@ -194,10 +193,15 @@ def deploy(root, url, *, dry_run=False, force=False, baseline_ref=BASELINE):
         if not force:
             raise DeployError("Deployment refused due to live Hiding changes; review the backup")
 
+    owned_ids = expected_ids if from_marker else wanted_ids
     shared = [node for node in live["flows"] if not belongs(node, owned_ids)]
     replaced = [node for node in live["flows"] if belongs(node, owned_ids)]
     merged = shared + wanted
-    check_refs(wanted, index(merged))
+    available = index(merged).keys()
+    check_refs(wanted, available)
+    removed = (owned_ids | index(replaced).keys()) - available
+    if removed:
+        check_refs(shared, available, removed=removed)
     print_diff(node_diff(replaced, wanted))
     if dry_run:
         print("Dry run: no flows posted.")
@@ -220,7 +224,7 @@ def deploy(root, url, *, dry_run=False, force=False, baseline_ref=BASELINE):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("sync", help="Embed habitat.vue and history.vue in hiding.json")
+    commands.add_parser("sync", help="Embed habitat.vue in hiding.json")
     deployment = commands.add_parser("deploy", help="Replace only Hiding nodes")
     deployment.add_argument("--node-red", required=True, help="Node-RED admin base URL")
     deployment.add_argument("--dry-run", action="store_true")
@@ -230,7 +234,7 @@ def main(argv=None):
     try:
         if args.command == "sync":
             sync(ROOT)
-            print(f"Synchronized Vue templates in {FLOW}")
+            print(f"Synchronized the Habitat Vue template in {FLOW}")
         else:
             deploy(ROOT, args.node_red, dry_run=args.dry_run, force=args.force,
                    baseline_ref=args.baseline_ref)

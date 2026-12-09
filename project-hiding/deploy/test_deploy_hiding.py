@@ -71,9 +71,7 @@ class DeployHidingTest(unittest.TestCase):
         self.flow.parent.mkdir(parents=True)
         self.flow.write_text(self.source, encoding="utf-8")
         self.habitat = self.flow.with_name("habitat.vue")
-        self.history = self.flow.with_name("history.vue")
         self.habitat.write_text("<template>habitat\N{DEGREE SIGN}</template>\n", encoding="utf-8")
-        self.history.write_text("<template>history</template>\n", encoding="utf-8")
         self.address = "ws://esp32.example.invalid/ws"
         self.config = self.root / ".local/hiding-deploy.json"
         self.config.parent.mkdir()
@@ -116,13 +114,30 @@ class DeployHidingTest(unittest.TestCase):
     def backups(self):
         return sorted((self.root / ".local/backups").glob("hiding-*.json"))
 
-    def test_sync_embeds_both_vue_files_and_rejects_a_missing_file(self):
+    def seed_retired_history(self, *, recorded=True):
+        retired = [
+            {"id": "h4_history_page", "type": "ui-page", "path": "/habitat-history",
+             "ui": "e3736a6d6bf994a8"},
+            {"id": "h4_history_group", "type": "ui-group", "page": "h4_history_page"},
+            {"id": "h4_history_template", "type": "ui-template", "z": hiding.TAB,
+             "group": "h4_history_group"},
+        ]
+        if recorded:
+            wanted_before = hiding.put_address(copy.deepcopy(self.baseline), self.address) + retired
+            self.marker.write_text(json.dumps({"rev": "before", "nodes": wanted_before}),
+                                   encoding="utf-8")
+        else:
+            retired = retired[:2]
+        self.server.state["flows"].extend(copy.deepcopy(retired))
+        return retired
+
+    def test_sync_embeds_habitat_without_history_and_rejects_a_missing_habitat_file(self):
         result = hiding.index(hiding.sync(self.root))
         self.assertEqual(result["h4_gecko_ui_template"]["format"], self.habitat.read_text())
-        self.assertEqual(result["h4_history_template"]["format"], self.history.read_text())
+        self.assertNotIn("h4_history_template", result)
         unchanged = self.flow.read_bytes()
-        self.history.unlink()
-        with self.assertRaisesRegex(hiding.DeployError, r"Missing Vue file: .*history\.vue"):
+        self.habitat.unlink()
+        with self.assertRaisesRegex(hiding.DeployError, r"Missing Vue file: .*habitat\.vue"):
             hiding.sync(self.root)
         self.assertEqual(self.flow.read_bytes(), unchanged)
 
@@ -161,6 +176,70 @@ class DeployHidingTest(unittest.TestCase):
         self.assertIn("added: h4_", self.output.getvalue())
         self.assertIn("h4_gecko_command", self.output.getvalue())
         self.assertIn("Dry run: no flows posted.", self.output.getvalue())
+
+    def test_report_and_remove_retired_nodes_from_the_previous_deployment(self):
+        retired = self.seed_retired_history()
+        unrelated = [
+            {"id": "h4_untouched_page", "type": "ui-page", "name": "History data"},
+            {"id": "h4_untouched_group", "type": "ui-group", "page": "h4_untouched_page"},
+            {"id": "other-existing-dangling-group", "type": "ui-group", "page": "missing-other-page"},
+        ]
+        self.server.state["flows"].extend(copy.deepcopy(unrelated))
+        previous_marker = self.marker.read_bytes()
+        self.deploy(dry_run=True)
+        self.assertIn("removed: h4_history_group, h4_history_page, h4_history_template",
+                      self.output.getvalue())
+        self.assertFalse(self.server.posts)
+        self.assertEqual(self.marker.read_bytes(), previous_marker)
+
+        self.deploy()
+        for node in retired:
+            self.assertNotIn(node["id"], hiding.index(self.server.state["flows"]))
+        shared = self.shared + unrelated
+        self.assertEqual(self.server.state["flows"][:len(shared)], shared)
+        self.assertEqual(json.loads(self.marker.read_text())["nodes"],
+                         self.server.state["flows"][len(shared):])
+        self.git.assert_not_called()
+
+    def test_preserves_unrecorded_dashboard_configuration_nodes(self):
+        retired = self.seed_retired_history(recorded=False)
+        self.deploy()
+        by_id = hiding.index(self.server.state["flows"])
+        for node in retired:
+            self.assertEqual(by_id[node["id"]], node)
+        self.assertIn("removed: -", self.output.getvalue())
+
+    def test_refuses_a_remaining_shared_node_that_references_a_retired_group(self):
+        self.seed_retired_history()
+        self.server.state["flows"].append({
+            "id": "other-widget", "type": "ui-template", "z": "other", "group": "h4_history_group"
+        })
+        with self.assertRaisesRegex(hiding.DeployError, r"other-widget\.group -> h4_history_group"):
+            self.deploy(force=True)
+        self.server.state["flows"] = [node for node in self.server.state["flows"]
+                                      if node["id"] != "h4_history_group"]
+        with self.assertRaisesRegex(hiding.DeployError, r"other-widget\.group -> h4_history_group"):
+            self.deploy(force=True)
+        self.assertFalse(self.server.posts)
+
+    def test_refuses_a_wanted_node_that_references_a_retired_group(self):
+        self.seed_retired_history()
+        nodes = json.loads(self.flow.read_text())
+        hiding.index(nodes)["h4_gecko_ui_template"]["group"] = "h4_history_group"
+        self.flow.write_text(json.dumps(nodes), encoding="utf-8")
+        with self.assertRaisesRegex(hiding.DeployError,
+                                    r"h4_gecko_ui_template\.group -> h4_history_group"):
+            self.deploy()
+        self.assertFalse(self.server.posts)
+
+    def test_readback_refuses_a_retired_node_that_was_not_removed(self):
+        retired = self.seed_retired_history()
+        previous_marker = self.marker.read_bytes()
+        self.server.after_post = lambda flows: flows.append(retired[0])
+        with self.assertRaisesRegex(hiding.DeployError, "Read-back differs.*Hiding"):
+            self.deploy()
+        self.assertIn("h4_history_page", self.output.getvalue())
+        self.assertEqual(self.marker.read_bytes(), previous_marker)
 
     def test_live_drift_checks_template_and_function_whitespace_and_force_removes_orphan(self):
         before = hiding.index(self.server.state["flows"])

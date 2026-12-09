@@ -12,14 +12,13 @@ related: [D016, camera-node-red-flow]
 Hiding 组 Node-RED 的 “Hiding” 标签（Dashboard 页面 `/dashboard/habitat`）。ESP32 通过 WebSocket 每秒推一条 `SensorData`（称重、SHT40 温湿度、加热垫温度和开关状态），页面上可以称重、校准、设置加热垫温度。本目录保存这个标签的源码和新增功能，用部署脚本只替换共享 Node-RED 上的 Hiding 标签，其他组的标签不动。新增：
 
 1. **加热总开关**：关 / 维持在某个温度范围 / 加热到某个温度后自动关。
-2. **历史数据页** `/dashboard/habitat-history`：校准记录、温湿度、加热记录、称重记录四张表，可按时间筛选并导出 CSV。
+2. **同页历史数据**：在 Hiding habitat 内查看校准、温湿度、加热和称重记录，支持按时间筛选与导出 CSV。
 
 | 文件 | 内容 |
 | --- | --- |
 | [`flows/hiding.json`](flows/hiding.json) | 标签的全部节点和只属于本标签的配置节点（WebSocket 客户端、Dashboard 页面、分组、主题）。共享的 MongoDB 客户端 `6b3fe996d1ae085f` 只被引用，不在文件里 |
-| [`flows/habitat.vue`](flows/habitat.vue) | Habitat 页面（`h4_gecko_ui_template`）的界面源码 |
-| `flows/history.vue` | 历史数据页的界面源码 |
-| `deploy/` | 只替换 Hiding 标签的部署脚本和测试；部署前先把两个 `.vue` 写进 `hiding.json` |
+| [`flows/habitat.vue`](flows/habitat.vue) | Hiding habitat 页面（`h4_gecko_ui_template`）的实时与历史界面源码 |
+| `deploy/` | Hiding 标签的部署脚本和测试，部署前将 `habitat.vue` 写进 `hiding.json` |
 | `tests/` | 函数节点测试（不连 ROCK 和 ESP32） |
 
 ESP32 的真实地址不进仓库：`hiding.json` 里写 `ws://ESP32_ADDRESS/ws`，部署时从被忽略的 `.local/hiding-deploy.json`（`{"esp32_ws": "ws://…/ws"}`）填入。不需要改 ESP32 固件：只用现有的 `SetHeaterRange`、`GetConfig`、`ZeroScale`、`CalibrateScale` 命令和回复格式。

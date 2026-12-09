@@ -1,16 +1,19 @@
 <template>
-  <main class="habitat">
+  <main class="habitat" :style="scaleStyle">
     <header class="habitat-heading">
-      <h1>Habitat</h1>
-      <p :class="['feedback', messageTone]" role="status">{{ message }}</p>
-      <div class="habitat-links">
+      <h1>Hiding habitat</h1>
+      <div class="views" role="tablist" aria-label="Hiding habitat views">
+        <button v-for="tab in tabs" :id="'habitat-tab-' + tab.key" :key="tab.key" role="tab" :aria-selected="view === tab.key ? 'true' : 'false'" :aria-controls="'habitat-panel-' + tab.key" :tabindex="view === tab.key ? 0 : -1" :class="{ selected: view === tab.key }" @click="show(tab.key)" @keydown.left.prevent="otherTab" @keydown.right.prevent="otherTab">{{ tab.label }}</button>
+      </div>
+      <p v-show="view === 'dashboard'" :class="['feedback', messageTone]" role="status">{{ message }}</p>
+      <div v-show="view === 'dashboard'" class="habitat-links">
         <span :class="['badge', online ? 'ok' : 'neutral']"><i></i>{{ online ? 'Connected' : 'Offline' }}</span>
         <button class="small" @click="openRanges()">Edit ranges</button>
-        <a href="/dashboard/habitat-history">History data</a>
         <a href="/#flow/17cd93861a9bb2a6" target="_blank" rel="noopener">Flow editor ↗</a>
       </div>
     </header>
 
+    <div v-show="view === 'dashboard'" id="habitat-panel-dashboard" role="tabpanel" aria-labelledby="habitat-tab-dashboard">
     <div ref="layout" class="layout" :style="fitHeight ? { height: fitHeight + 'px' } : null">
       <div class="column">
         <section class="card camera">
@@ -22,12 +25,8 @@
           <div class="spectrum" :class="{ muted: !thermalLive }"></div>
           <div class="thermal-range hint">
             <span>{{ thermalLive ? num(th.min, 1) + ' °C' : '—' }}</span>
-            <span>Frame range</span>
+            <span class="thermal-meta">Difference <strong>{{ Number.isFinite(thermalDifference) ? num(thermalDifference, 1) + ' °C' : '—' }}</strong> · frame <time v-if="lastThermalFrame" :datetime="lastThermalFrame.iso">{{ lastThermalFrame.clock }}</time><strong v-else>—</strong></span>
             <span>{{ thermalLive ? num(th.max, 1) + ' °C' : '—' }}</span>
-          </div>
-          <div class="thermal-meta hint">
-            <span>Temperature difference <strong>{{ Number.isFinite(thermalDifference) ? num(thermalDifference, 1) + ' °C' : '—' }}</strong></span>
-            <span>Last frame <time v-if="lastThermalFrame" :datetime="lastThermalFrame.iso">{{ lastThermalFrame.clock }}</time><strong v-else>—</strong></span>
           </div>
         </section>
         <div class="metrics">
@@ -35,6 +34,18 @@
             <header><h2>{{ metric.label }}</h2><span :class="['badge', metricBadge(metric).tone]">{{ metricBadge(metric).text }}</span></header>
             <div class="value">{{ num(d[metric.key], metric.decimals) }} <small>{{ metric.unit }}</small></div>
             <div class="hint">{{ rangeText(metric.range, metric.unit) }}</div>
+            <template v-if="climateStats[metric.range]">
+              <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" :aria-label="metric.label + ' over the last 24 hours, ' + climateStats[metric.range].text + ' ' + metric.unit">
+                <rect v-if="climateStats[metric.range].band" x="0" width="100" :y="climateStats[metric.range].band.y" :height="climateStats[metric.range].band.height" fill="#2e9b5026"/>
+                <polyline :points="climateStats[metric.range].line" fill="none" stroke="#087dff" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <dl class="stats">
+                <dt>24 h</dt><dd>{{ climateStats[metric.range].text }} {{ metric.unit }}</dd>
+                <dt>Average</dt><dd>{{ num(climateStats[metric.range].avg, 1) }} {{ metric.unit }}</dd>
+                <template v-if="climateStats[metric.range].inRange !== null"><dt>In range</dt><dd>{{ climateStats[metric.range].inRange }} % of 24 h</dd></template>
+              </dl>
+            </template>
+            <p v-else class="hint quiet">No readings in the last 24 h</p>
           </section>
         </div>
       </div>
@@ -42,6 +53,7 @@
       <div class="column">
         <section class="card history">
           <header><h2>Weight history</h2><div class="segments" aria-label="Weight history period"><button v-for="period in periods" :key="period.days" :class="{ selected: days === period.days }" :aria-pressed="days === period.days" @click="days = period.days">{{ period.label }}</button></div></header>
+          <p v-if="weightStats" class="hint strip"><span>Latest <strong>{{ num(weightStats.latest.w, 1) }} g</strong></span><span v-if="weightStats.previous !== null"><strong>{{ signed(weightStats.previous) }} g</strong> vs previous</span><span v-if="weightStats.week !== null"><strong>{{ signed(weightStats.week) }} g</strong> vs 7 days ago</span><span><strong>{{ weightStats.month }}</strong> this month<template v-if="weightStats.outside !== null">, <strong>{{ weightStats.outside }}</strong> outside the healthy range</template></span></p>
           <div class="history-grid">
             <div ref="weightChart" class="chart">
               <svg v-if="plot" v-bind="{ viewBox: '0 0 ' + plot.width + ' ' + plot.height }" :height="plot.height" role="img" aria-label="Recorded weight trend">
@@ -74,10 +86,11 @@
           </div>
         </section>
         <section class="card controls scale">
-          <header><h3>Scale</h3><div v-if="weightRangeSet" class="range-edit"><span class="hint">{{ rangeText('weight_g', 'g') }}</span><button class="small" aria-label="Edit healthy weight range" @click="openRanges('weight_g')">Edit</button></div><button v-else class="small tinted" @click="openRanges('weight_g')">Set healthy weight range</button></header>
+          <header><h3>Scale</h3><div class="range-edit"><span v-if="weightRangeSet" class="hint">{{ rangeText('weight_g', 'g') }}</span><button ref="weightButton" :class="['small', { tinted: !weightRangeSet }]" :aria-label="weightRangeSet ? 'Edit healthy weight range' : null" popovertarget="habitat-weight-range">{{ weightRangeSet ? 'Edit' : 'Set healthy weight range' }}</button></div></header>
           <div class="scale-grid">
             <div class="live">
               <div><div class="hint">Live weight</div><div class="value">{{ num(d.weight_g, 1) }} <small>g</small></div></div>
+              <div class="hint">Last recorded<br><template v-if="weightStats"><strong>{{ num(weightStats.latest.w, 1) }} g</strong> · {{ recordDate(weightStats.latest.t) }}</template><template v-else>Nothing in the last month</template></div>
               <button class="tinted" :disabled="!online || recording || !Number.isFinite(d.weight_g)" @click="record">Record weight</button>
             </div>
             <div class="calibrate">
@@ -94,33 +107,84 @@
           <header><h2>Heating</h2><span :class="['badge', !heaterKnown ? 'neutral' : d.pad_on ? 'ok' : 'off']"><i></i>{{ !heaterKnown ? 'Unknown' : d.pad_on ? 'Heating' : 'Off' }}</span></header>
           <div class="heating-values">
             <div><div class="value">{{ num(d.pad_temperature_c, 1) }} <small>°C</small></div><div class="hint">Current pad</div></div>
-            <div><div class="value">{{ duration(warmup.seconds) }}</div><div class="hint">{{ Number.isFinite(warmup.target) ? 'Time to ' + num(warmup.target, 1).replace(/\.0$/, '') + ' °C' : 'Warm-up time' }}</div></div>
+            <div><div class="value">{{ duration(warmup.seconds) }}</div><div class="hint">{{ Number.isFinite(warmup.target) ? 'Time to ' + num(warmup.target, 1).replace(/\.0$/, '') + ' °C' : 'Warm-up time' }} · {{ warmup.status === 'complete' ? 'reached' : warmup.status === 'heating' && online ? 'timing' : 'waiting' }}</div></div>
           </div>
-          <div class="cycle"><span class="hint">Initial warm-up, from switch-on</span><span :class="['badge', warmup.status === 'complete' ? 'ok' : 'neutral']">{{ warmup.status === 'complete' ? 'Reached target' : warmup.status === 'heating' && online ? 'Timing' : 'Waiting' }}</span></div>
+          <div v-if="climateStats.pad_c" class="spark-row">
+            <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" :aria-label="'Pad temperature over the last 24 hours, ' + climateStats.pad_c.text + ' °C'"><polyline :points="climateStats.pad_c.line" fill="none" stroke="#087dff" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+            <span class="hint">Pad, 24 h<br><strong>{{ climateStats.pad_c.text }} °C</strong></span>
+          </div>
+          <p v-else class="hint quiet">No pad readings in the last 24 h</p>
+          <dl class="stats">
+            <dt>Today</dt><dd>{{ heatingToday.count ? heatingToday.count + (heatingToday.count === 1 ? ' cycle · ' : ' cycles · ') + span(heatingToday.seconds) + ' heating' : 'No heating cycle yet' }}</dd>
+            <dt>Last cycle</dt><dd>{{ heatingToday.last ? clock(heatingToday.last.start) + ' · ' + span(heatingToday.last.duration_s) + ' · ' + num(heatingToday.last.start_pad_c, 1) + ' → ' + num(heatingToday.last.end_pad_c, 1) + ' °C' : '—' }}</dd>
+            <dt>Mode</dt><dd>{{ heaterMode }}</dd>
+          </dl>
         </section>
         <section class="card controls heater">
           <header>
             <h3>Heater</h3>
+            <span class="hint readings">Pad <strong>{{ num(d.pad_temperature_c, 1) }} °C</strong> · Air <strong>{{ num(d.sht_temperature_c, 1) }} °C</strong></span>
             <div class="switch-wrap"><span class="hint">{{ switchOn ? 'On' : 'Off' }}</span><button class="switch" role="switch" :aria-checked="switchOn ? 'true' : 'false'" aria-label="Heater" :disabled="!online || posting" @click="toggleHeater"><i></i></button></div>
           </header>
-          <div class="readings">
-            <div><span class="hint">Pad</span> <strong>{{ num(d.pad_temperature_c, 1) }} °C</strong></div>
-            <div><span class="hint">Air</span> <strong>{{ num(d.sht_temperature_c, 1) }} °C</strong></div>
-            <span :class="['badge', !heaterKnown ? 'neutral' : d.pad_on ? 'ok' : 'off']"><i></i>{{ !heaterKnown ? 'Unknown' : d.pad_on ? 'Heating' : 'Off' }}</span>
-          </div>
           <template v-if="switchOn">
             <div class="segments" role="group" aria-label="Heater mode"><button v-for="option in heaterModes" :key="option.mode" :class="{ selected: mode === option.mode }" :aria-pressed="mode === option.mode" :disabled="!online" @click="mode = option.mode">{{ option.label }}</button></div>
-            <div v-if="mode === 'maintain'" class="fields">
-              <label>Start below (°C)<input v-model="low" type="number" min="20" max="34.5" step="0.5" :disabled="!online"></label>
-              <label>Stop at (°C)<input v-model="high" type="number" min="20.5" max="35" step="0.5" :disabled="!online"></label>
+            <div class="fields">
+              <template v-if="mode === 'maintain'">
+                <label>Start below (°C)<input v-model="low" type="number" min="20" max="34.5" step="0.5" :disabled="!online"></label>
+                <label>Stop at (°C)<input v-model="high" type="number" min="20.5" max="35" step="0.5" :disabled="!online"></label>
+              </template>
+              <label v-else class="wide">Target (°C), then switches off<input v-model="target" type="number" min="20" max="35" step="0.5" :disabled="!online"></label>
+              <button class="primary" :disabled="!online || posting || !!heaterInvalid" @click="applyHeater">Apply</button>
             </div>
-            <label v-else>Target (°C) · switches itself off when reached<input v-model="target" type="number" min="20" max="35" step="0.5" :disabled="!online"></label>
           </template>
           <p v-else class="hint">The pad is not heated while the heater is off.</p>
-          <div class="buttons"><button :disabled="!online || pending" @click="run('GetConfig')">Read settings</button><button v-if="switchOn" class="primary" :disabled="!online || posting || !!heaterInvalid" @click="applyHeater">Apply</button></div>
-          <p :class="heaterStatus.tone" role="status">{{ heaterStatus.text }}</p>
+          <div class="row"><p :class="heaterStatus.tone" role="status">{{ heaterStatus.text }}</p><button class="small" :disabled="!online || pending" @click="run('GetConfig')">Read settings</button></div>
         </section>
       </div>
+    </div>
+
+    </div>
+
+    <div v-show="view === 'history'" id="habitat-panel-history" role="tabpanel" aria-labelledby="habitat-tab-history">
+      <section ref="log" class="card log" :style="fitHeight ? { height: fitHeight + 'px' } : null">
+        <div class="toolbar">
+          <div class="segments" role="group" aria-label="Records"><button v-for="option in logViews" :key="option.table" :class="{ selected: logTable === option.table }" :aria-pressed="logTable === option.table" @click="chooseLog(option.table)">{{ option.label }}</button></div>
+          <button class="primary" :disabled="logLoading || !logRows.length" @click="exportCsv">Export CSV</button>
+        </div>
+
+        <form class="filters" @submit.prevent="loadLog">
+          <div class="segments" role="group" aria-label="Time range"><button v-for="option in logPresets" :key="option.hours" type="button" :class="{ selected: logPreset === option.hours }" :aria-pressed="logPreset === option.hours" @click="logPreset = option.hours; loadLog()">{{ option.label }}</button></div>
+          <label>From<input v-model="logFrom" type="datetime-local" required @input="logPreset = 0"></label>
+          <label>To<input v-model="logTo" type="datetime-local" required @input="logPreset = 0"></label>
+          <button type="submit" :disabled="!!logPreset || !!logRangeInvalid">Apply</button>
+          <div v-if="logTable === 'climate'" class="resolution"><span class="hint">Resolution</span><div class="segments" role="group" aria-label="Resolution"><button v-for="option in logBuckets" :key="option.seconds" type="button" :class="{ selected: logBucket === option.seconds }" :aria-pressed="logBucket === option.seconds" @click="logBucket = option.seconds; loadLog()">{{ option.label }}</button></div></div>
+        </form>
+        <p v-if="logRangeInvalid" class="invalid" aria-live="polite">{{ logRangeInvalid }}</p>
+
+        <p v-if="logRemoveError" class="invalid" role="alert">Weigh-in not deleted: {{ logRemoveError }}</p>
+        <div v-if="logError" class="state" role="alert"><p class="invalid">Could not load records: {{ logError }}</p><button @click="loadLog">Retry</button></div>
+        <div v-else-if="logLoading && !logRows.length" class="state" role="status">Loading…</div>
+        <div v-else-if="!logRows.length" class="state">No records in this period</div>
+        <template v-else>
+          <dl class="summary-strip"><div v-for="item in logSummary" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div></dl>
+          <p class="hint summary" role="status">{{ logRows.length.toLocaleString('en-GB') }} {{ logRows.length === 1 ? 'row' : 'rows' }}{{ logLoading ? ' · Loading…' : '' }}{{ logRows.length >= 5000 ? ' · Only the newest 5,000 are shown. Shorten the range to see older records.' : '' }}{{ logBucketUsed && logBucketUsed !== logBucket ? ' · Averaged over ' + span(logBucketUsed) + ' steps to fit the range.' : '' }}{{ logTable === 'weights' && !weightRangeSet ? ' · No healthy weight range set (Dashboard, Scale card).' : '' }}</p>
+          <div :class="['table-wrap', { stale: logLoading }]" tabindex="0" aria-label="Scrollable records table">
+            <table>
+              <thead><tr><th>Time</th><th v-for="column in logColumns" :key="column.label" :class="{ numeric: 'digits' in column }">{{ column.label }}</th><th v-if="logTable === 'weights'" class="actions" aria-label="Actions"></th></tr></thead>
+              <tbody>
+                <tr v-for="(row, index) in logRows" :key="index">
+                  <td><time :datetime="row.t">{{ localTime(row.t) }}</time></td>
+                  <td v-for="column in logColumns" :key="column.label" :class="{ numeric: 'digits' in column }">{{ cell(row, column) }}</td>
+                  <td v-if="logTable === 'weights'" :class="['actions', { confirming: logRemoving === row.id }]">
+                    <template v-if="logRemoving === row.id"><span>Delete {{ cell(row, logColumns[0]) }} g from {{ localTime(row.t) }}?</span><button class="small danger" :disabled="logRemoveBusy" @click="removeLog(row)">Delete</button><button class="small cancel" @click="logRemoving = null">Cancel</button></template>
+                    <button v-else-if="row.id" class="small" :aria-label="'Delete weigh-in ' + cell(row, logColumns[0]) + ' g, ' + localTime(row.t)" @click="askRemoveLog(row)">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </section>
     </div>
 
     <dialog ref="ranges" aria-labelledby="habitat-ranges-title">
@@ -128,15 +192,27 @@
         <h2 id="habitat-ranges-title">Healthy ranges</h2>
         <fieldset v-for="field in rangeFields" :key="field.key">
           <legend>{{ field.label }}</legend>
-          <label>Min<input v-model="draft[field.key].min" :data-range="field.key" type="number" min="0" :max="field.limit" step="any"></label>
+          <label>Min<input v-model="draft[field.key].min" type="number" min="0" :max="field.limit" step="any"></label>
           <label>Max<input v-model="draft[field.key].max" type="number" min="0" :max="field.limit" step="any"></label>
           <p v-if="draftProblems[field.key]" class="invalid" aria-live="polite">{{ draftProblems[field.key] }}</p>
         </fieldset>
         <p class="hint">Temperature and humidity start from common leopard-gecko care guidance, not veterinary advice. Weight has no default. Leave both boxes empty to switch a range off.</p>
         <p v-if="rangeError" class="invalid" role="alert">Not saved: {{ rangeError }}</p>
-        <div class="buttons"><button type="button" @click="$refs.ranges.close()">Cancel</button><button class="primary" :disabled="saving || Object.keys(draftProblems).length > 0">Save</button></div>
+        <div class="buttons"><button type="button" @click="$refs.ranges.close()">Cancel</button><button class="primary" :disabled="Object.keys(draftProblems).length > 0">Save</button></div>
       </form>
     </dialog>
+
+    <form id="habitat-weight-range" ref="weightPop" popover class="popover" role="dialog" aria-label="Healthy weight range" novalidate @beforetoggle="weightOpening" @toggle="weightToggled" @submit.prevent="saveWeightRange">
+      <strong>Healthy weight range (g)</strong>
+      <div class="fields">
+        <label>Min<input v-model="weightDraft.min" type="number" min="0" max="10000" step="any"></label>
+        <label>Max<input v-model="weightDraft.max" type="number" min="0" max="10000" step="any"></label>
+      </div>
+      <p v-if="weightProblem" class="invalid" aria-live="polite">{{ weightProblem }}</p>
+      <p v-else class="hint">Leave both boxes empty for no range.</p>
+      <p v-if="rangeError" class="invalid" role="alert">Not saved: {{ rangeError }}</p>
+      <div class="buttons"><button type="button" @click="$refs.weightPop.hidePopover()">Cancel</button><button class="primary" :disabled="!!weightProblem">Save</button></div>
+    </form>
   </main>
 </template>
 
@@ -144,25 +220,56 @@
 export default {
   data() {
     return {
+      view: 'dashboard', tabs: [{key: 'dashboard', label: 'Dashboard'}, {key: 'history', label: 'History'}],
       history: [], periods: [{days: 7, label: 'Week'}, {days: 30, label: 'Month'}, {days: 90, label: 'Quarter'}],
       days: 30, dayMs: 86400000, historyKey: 'habitat-h4-weighins',
-      chartWidth: 700, chartHeight: 306, chartObserver: null, fitHeight: 0,
+      chartWidth: 700, chartHeight: 306, chartObserver: null, fitHeight: 0, zoom: 1, boxWidth: 0, boxHeight: 0,
       thermalColors: [[14,42,165], [95,78,224], [227,53,167], [255,161,44], [235,35,37]],
       now: Date.now(), timer: null, mass: '', pending: 0, sentAt: 0, message: '', messageTone: '',
-      ranges: {}, rangesRetryAt: 0, draft: {air_c: {}, humidity_pct: {}, weight_g: {}}, rangeError: '', saving: false,
+      ranges: {}, rangesRetryAt: 0, draft: {air_c: {}, humidity_pct: {}, weight_g: {}}, rangeError: '', saving: false, weightDraft: {min: '', max: ''},
       rangeFields: [
         {key: 'air_c', label: 'Air temperature (°C)', limit: 50},
         {key: 'humidity_pct', label: 'Humidity (%)', limit: 100},
         {key: 'weight_g', label: 'Weight (g)', limit: 10000}
       ],
+      climate: [], climateFrom: 0, heatingRows: [], statsAt: 0, logAt: 0,
       weightsError: '', weightsRequest: 0, recording: false, removing: null, removeBusy: false,
       heater: null, heaterKey: '', heaterPollAt: 0, heaterError: '', posting: false,
       switchOn: false, mode: 'maintain', low: 29, high: 30, target: 30, lastTarget: null,
       heaterModes: [{mode: 'maintain', label: 'Keep at'}, {mode: 'until', label: 'Heat to'}],
       metrics: [
-        {key: 'sht_temperature_c', range: 'air_c', label: 'Temperature', unit: '°C', decimals: 2},
+        {key: 'sht_temperature_c', range: 'air_c', label: 'Temperature', unit: '°C', decimals: 1},
         {key: 'humidity_pct', range: 'humidity_pct', label: 'Humidity', unit: '%', decimals: 1}
-      ]
+      ],
+      // History view
+      logViews: [{table: 'calibration', label: 'Calibration'}, {table: 'climate', label: 'Climate'}, {table: 'heating', label: 'Heating'}, {table: 'weights', label: 'Weigh-ins'}],
+      logPresets: [{hours: 24, label: '24 h'}, {hours: 168, label: '7 days'}, {hours: 720, label: '30 days'}],
+      logBuckets: [{seconds: 60, label: '1 min'}, {seconds: 600, label: '10 min'}, {seconds: 3600, label: '1 h'}],
+      logTable: 'climate', logPreset: 24, logBucket: 60, logFrom: '', logTo: '',
+      logRemoving: null, logRemoveBusy: false, logRemoveError: '', logRows: [], logLoaded: null, logBucketUsed: 0, logLoading: false, logError: '', logRequest: 0,
+      logTables: {
+        calibration: [
+          {label: 'Command', text: row => ({ZeroScale: 'Zero scale', CalibrateScale: 'Calibrate'})[row.c] || row.c},
+          {label: 'Reference (g)', key: 'reference_g', digits: 1},
+          {label: 'Before (g)', key: 'weight_before_g', digits: 1},
+          {label: 'After (g)', key: 'weight_after_g', digits: 1},
+          {label: 'OK', key: 'ok'},
+          {label: 'Message', key: 'message'}
+        ],
+        climate: [
+          {label: 'Air (°C)', key: 'air_c', digits: 1},
+          {label: 'Humidity (%)', key: 'humidity_pct', digits: 'auto'},
+          {label: 'Pad (°C)', key: 'pad_c', digits: 1},
+          {label: 'Weight (g)', key: 'weight_g', digits: 1},
+          {label: 'Pad on (%)', key: 'pad_on_pct', digits: 'auto'},
+          {label: 'Samples', key: 'n', digits: 0}
+        ],
+        heating: [
+          {label: 'Event', text: row => ({heater_mode: 'Mode set', heater_reply: 'Device reply', heater_reached: 'Target reached', heating_session: 'Heating cycle'})[row.kind] || row.kind},
+          {label: 'Details', text: row => this.heatingDetails(row)}
+        ],
+        weights: [{label: 'Weight (g)', key: 'weight_g', digits: 1}, {label: 'Status', text: row => this.weightStatus(row)}]
+      }
     };
   },
   computed: {
@@ -215,18 +322,99 @@ export default {
       }
       return {text: h.mode === 'maintain' ? 'Keep at ' + this.num(h.low_c, 1) + '–' + this.num(h.high_c, 1) + ' °C' : h.mode === 'until' ? 'Heat to ' + this.num(h.target_c, 1) + ' °C' : 'Heater off', tone: 'hint'};
     },
+    scaleStyle() {
+      if (this.zoom === 1) return null;
+      // Drawn at its base size and enlarged; the margins give the enlarged page its real footprint.
+      const width = this.boxWidth / this.zoom;
+      return {width: width + 'px', transform: 'scale(' + this.zoom + ')', marginRight: this.boxWidth - width + 'px', marginBottom: this.boxHeight * (1 - 1 / this.zoom) + 'px', '--z': this.zoom};
+    },
     weightRangeSet() { return this.rangeStatus('weight_g', 0) !== ''; },
     draftProblems() {
-      // Same rules as PUT /hiding-api/settings: both empty, or two numbers inside the limits with min below max.
       const problems = {};
       this.rangeFields.forEach(({key, limit}) => {
-        const {min, max} = this.draftRange(key);
-        if (min === null && max === null) return;
-        if (!Number.isFinite(min) || !Number.isFinite(max)) problems[key] = 'Enter both, or leave both empty.';
-        else if (min < 0 || max > limit) problems[key] = 'Use 0–' + limit + '.';
-        else if (min >= max) problems[key] = 'Min must be below Max.';
+        const problem = this.rangeProblem(this.draftRange(this.draft[key]), limit);
+        if (problem) problems[key] = problem;
       });
       return problems;
+    },
+    climateStats() {
+      // 24 h of 10-minute averages: one request feeds the Temperature, Humidity and Heating cards.
+      const stats = {};
+      ['air_c', 'humidity_pct', 'pad_c'].forEach(key => {
+        const points = this.climate.filter(row => Number.isFinite(row[key]));
+        if (!points.length) return;
+        const values = points.map(row => row[key]), min = Math.min(...values), max = Math.max(...values);
+        const range = Number.isFinite(this.ranges[key]?.min) && Number.isFinite(this.ranges[key]?.max) ? this.ranges[key] : null;
+        // The healthy band is always in view, so the scale covers the readings and the band.
+        const low = range ? Math.min(min, range.min) : min, high = range ? Math.max(max, range.max) : max;
+        const y = value => 28 - (value - low) / (high - low || 1) * 26;
+        stats[key] = {
+          avg: values.reduce((sum, value) => sum + value, 0) / values.length,
+          text: this.num(min, 1) + '–' + this.num(max, 1),
+          inRange: range ? Math.round(values.filter(value => value >= range.min && value <= range.max).length / values.length * 100) : null,
+          line: points.map(row => Math.max(0, Math.min(100, (row.t - this.climateFrom) / this.dayMs * 100)) + ',' + y(row[key])).join(' '),
+          band: range && {y: y(range.max), height: y(range.min) - y(range.max)}
+        };
+      });
+      return stats;
+    },
+    heatingToday() {
+      const cycles = this.heatingRows.filter(row => row.kind === 'heating_session');
+      return {count: cycles.length, seconds: cycles.reduce((sum, row) => sum + (row.duration_s || 0), 0), last: cycles[0]};
+    },
+    heaterMode() {
+      const h = this.heater, c = value => this.num(value, 1).replace(/\.0$/, '');
+      if (!h) return '—';
+      return (h.mode === 'maintain' ? 'Keep at ' + c(h.low_c) + '–' + c(h.high_c) + ' °C' : h.mode === 'until' ? 'Heat to ' + c(h.target_c) + ' °C' : 'Off') + (h.since ? ' since ' + this.clock(h.since) : '');
+    },
+    weightStats() {
+      // From the weigh-ins already loaded (at least the last 31 days).
+      const [latest, previous] = this.history;
+      if (!latest) return null;
+      const target = latest.t - 7 * this.dayMs;
+      const week = this.history.filter(row => Math.abs(row.t - target) <= 3 * this.dayMs).sort((a, b) => Math.abs(a.t - target) - Math.abs(b.t - target))[0];
+      const start = new Date(this.now), month = this.history.filter(row => row.t >= new Date(start.getFullYear(), start.getMonth(), 1).getTime());
+      return {latest, previous: previous ? latest.w - previous.w : null, week: week ? latest.w - week.w : null, month: month.length, outside: this.weightRangeSet ? month.filter(row => this.weightTag(row.w)).length : null};
+    },
+    logSummary() {
+      const rows = this.logRows, n = value => this.num(value, 1);
+      const spread = (key, unit) => {
+        const values = rows.map(row => row[key]).filter(Number.isFinite);
+        return values.length ? n(values.reduce((sum, value) => sum + value, 0) / values.length) + ' ' + unit + ' avg · ' + n(Math.min(...values)) + '–' + n(Math.max(...values)) : '—';
+      };
+      const inRange = key => {
+        const values = rows.map(row => row[key]).filter(Number.isFinite);
+        return values.length && this.rangeStatus(key, values[0]) ? Math.round(values.filter(value => this.rangeStatus(key, value) === 'ok').length / values.length * 100) + ' %' : '—';
+      };
+      if (this.logTable === 'climate') return [
+        {label: 'Air', value: spread('air_c', '°C')}, {label: 'Air in healthy range', value: inRange('air_c')},
+        {label: 'Humidity', value: spread('humidity_pct', '%')}, {label: 'Humidity in healthy range', value: inRange('humidity_pct')},
+        {label: 'Pad', value: spread('pad_c', '°C')}
+      ];
+      if (this.logTable === 'heating') {
+        const cycles = rows.filter(row => row.kind === 'heating_session').map(row => row.duration_s || 0);
+        return [
+          {label: 'Heating cycles', value: cycles.length}, {label: 'Total heating time', value: cycles.length ? this.span(cycles.reduce((sum, value) => sum + value, 0)) : '—'},
+          {label: 'Longest cycle', value: cycles.length ? this.span(Math.max(...cycles)) : '—'}, {label: 'Mode changes', value: rows.filter(row => row.kind === 'heater_mode').length}
+        ];
+      }
+      if (this.logTable === 'calibration') return [
+        {label: 'Calibrations', value: rows.length}, {label: 'Failed', value: rows.filter(row => row.ok === false).length},
+        {label: 'Latest', value: rows[0] ? this.cell(rows[0], this.logColumns[0]) + (rows[0].ok === true ? ' · OK' : rows[0].ok === false ? ' · failed' : ' · no reply') + ' · ' + this.clock(rows[0].t) : '—'}
+      ];
+      const tags = rows.map(row => this.weightStatus(row));
+      return [
+        {label: 'Weigh-ins', value: rows.length}, {label: 'Weight', value: spread('weight_g', 'g')},
+        {label: 'Outside the healthy range', value: this.weightRangeSet ? tags.filter(tag => tag && tag !== 'In range').length : 'No range set'}
+      ];
+    },
+    weightProblem() { return this.rangeProblem(this.draftRange(this.weightDraft), 10000); },
+    logColumns() { return this.logTables[this.logTable]; },
+    logRangeInvalid() {
+      if (this.logPreset) return '';
+      const from = new Date(this.logFrom), to = new Date(this.logTo);
+      if (isNaN(from) || isNaN(to)) return 'Enter both From and To.';
+      return from < to ? '' : 'From must be earlier than To.';
     },
     rows() { return this.history.filter(row => row.t >= this.now - this.days * this.dayMs); },
     plot() {
@@ -262,6 +450,11 @@ export default {
     }
   },
   watch: {
+    view(view) {
+      // History is fetched only while it is shown; the Dashboard keeps its live data either way.
+      if (view === 'history') this.loadLog();
+      this.$nextTick(this.fit);
+    },
     days() { this.loadWeights(); },
     thermalTimestamp() { this.$nextTick(this.drawThermal); },
     msg: {
@@ -300,17 +493,35 @@ export default {
       this.message = text;
       this.messageTone = tone;
     },
+    show(view) {
+      this.view = view;
+      // The view lives in the URL hash, so a reload, a link and Back/Forward all land on it.
+      if (location.hash.slice(1) !== view) location.hash = view;
+    },
+    otherTab() {
+      this.show(this.view === 'history' ? 'dashboard' : 'history');
+      this.$nextTick(() => this.$el.querySelector('#habitat-tab-' + this.view)?.focus());
+    },
+    readHash() { this.view = location.hash === '#history' ? 'history' : 'dashboard'; },
     fit() {
-      // On a laptop the page fills the window exactly. The Dashboard's bar and paddings differ per install, so measure them.
-      const layout = this.$refs.layout;
-      if (!layout || !matchMedia('(min-width:1024px) and (min-height:700px)').matches) { this.fitHeight = 0; return; }
+      // On a laptop or larger the page fills the window exactly. The Dashboard's bar and paddings differ per install, so measure them.
+      const el = this.$el, box = this.view === 'history' ? this.$refs.log : this.$refs.layout;
+      if (!box || !matchMedia('(min-width:1280px) and (min-height:700px)').matches) { this.fitHeight = 0; this.zoom = 1; return; }
       let below = 0;
-      for (let node = layout; node && node !== document.body; node = node.parentElement) {
+      for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
         const style = getComputedStyle(node);
-        below += parseFloat(style.marginBottom) + (node === layout ? 0 : parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth));
+        below += parseFloat(style.marginBottom) + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
       }
-      // Capped so the cards do not stretch into blank space on a large monitor.
-      this.fitHeight = Math.max(420, Math.min(780, Math.floor(window.innerHeight - layout.getBoundingClientRect().top - window.scrollY - below)));
+      const parent = getComputedStyle(el.parentElement), outer = el.getBoundingClientRect();
+      const width = el.parentElement.clientWidth - parseFloat(parent.paddingLeft) - parseFloat(parent.paddingRight);
+      const height = window.innerHeight - outer.top - window.scrollY - below;
+      // The page is drawn for a 1232 x 592 px box (a 1280 x 720 window) and scaled as a whole to fill the one it gets.
+      const zoom = Math.max(0.9, Math.min(width / 1232, height / 592));
+      const head = (box.getBoundingClientRect().top - outer.top) / this.zoom;
+      this.fitHeight = Math.max(380, Math.floor(height / zoom - head - parseFloat(getComputedStyle(el).paddingBottom)));
+      this.boxWidth = width;
+      this.boxHeight = height;
+      this.zoom = zoom;
     },
     rangeStatus(key, value) {
       const range = this.ranges[key];
@@ -327,9 +538,16 @@ export default {
       return {ok: {text: 'In range', tone: 'ok'}, high: {text: 'Too high', tone: 'warn'}, low: {text: 'Too low', tone: 'warn'}}[this.rangeStatus(metric.range, this.d[metric.key])] || {text: 'No range', tone: 'neutral'};
     },
     weightTag(weight) { return {high: 'Overweight', low: 'Underweight'}[this.rangeStatus('weight_g', weight)] || ''; },
-    draftRange(key) {
+    draftRange(draft) {
       const value = input => input === '' || input === null || input === undefined ? null : Number(input);
-      return {min: value(this.draft[key].min), max: value(this.draft[key].max)};
+      return {min: value(draft.min), max: value(draft.max)};
+    },
+    rangeProblem({min, max}, limit) {
+      // Same rules as PUT /hiding-api/settings: both empty, or two numbers inside the limits with min below max.
+      if (min === null && max === null) return '';
+      if (!Number.isFinite(min) || !Number.isFinite(max)) return 'Enter both, or leave both empty.';
+      if (min < 0 || max > limit) return 'Use 0–' + limit + '.';
+      return min >= max ? 'Min must be below Max.' : '';
     },
     async loadRanges() {
       this.rangesRetryAt = Date.now() + 10000;
@@ -338,25 +556,55 @@ export default {
         this.rangesRetryAt = Infinity;
       } catch {}
     },
-    openRanges(focus) {
+    openRanges() {
       this.rangeFields.forEach(({key}) => { this.draft[key] = {min: this.ranges[key]?.min ?? '', max: this.ranges[key]?.max ?? ''}; });
       this.rangeError = '';
       this.$refs.ranges.showModal();
-      if (focus) this.$refs.ranges.querySelector('[data-range="' + focus + '"]')?.focus();
     },
-    async saveRanges() {
-      if (this.saving || Object.keys(this.draftProblems).length) return;
+    async putRanges(changed) {
+      // PUT replaces all three ranges, so saving before they have loaded would wipe the others.
+      if (this.rangesRetryAt !== Infinity) { this.rangeError = 'Healthy ranges have not loaded yet. Try again in a moment.'; return false; }
       this.saving = true;
       this.rangeError = '';
       try {
-        this.ranges = await this.api('/hiding-api/settings', Object.fromEntries(this.rangeFields.map(({key}) => [key, this.draftRange(key)])), 'PUT');
-        this.$refs.ranges.close();
+        this.ranges = await this.api('/hiding-api/settings', Object.fromEntries(this.rangeFields.map(({key}) => [key, changed[key] || {min: this.ranges[key]?.min ?? null, max: this.ranges[key]?.max ?? null}])), 'PUT');
         this.say('Healthy ranges saved.');
+        return true;
       } catch (error) {
         this.rangeError = error.message;
+        return false;
       } finally {
         this.saving = false;
       }
+    },
+    async saveRanges() {
+      if (this.saving || Object.keys(this.draftProblems).length) return;
+      if (await this.putRanges(Object.fromEntries(this.rangeFields.map(({key}) => [key, this.draftRange(this.draft[key])])))) this.$refs.ranges.close();
+    },
+    weightOpening(event) {
+      if (event.newState !== 'open') return;
+      this.weightDraft = {min: this.ranges.weight_g?.min ?? '', max: this.ranges.weight_g?.max ?? ''};
+      this.rangeError = '';
+    },
+    weightToggled(event) {
+      if (event.newState !== 'open') return;
+      this.$nextTick(() => {
+        this.placeWeight();
+        this.$refs.weightPop.querySelector('input').focus();
+      });
+    },
+    placeWeight() {
+      // Hangs below its button, right edges aligned; moved inside the window, or above the button, when it would not fit.
+      const pop = this.$refs.weightPop, button = this.$refs.weightButton;
+      if (!pop?.matches(':popover-open') || !button) return;
+      const at = button.getBoundingClientRect(), width = pop.offsetWidth, height = pop.offsetHeight;
+      // It is enlarged like the page, growing left and down from its top right corner.
+      pop.style.left = Math.max(8 + width * this.zoom, Math.min(at.right, window.innerWidth - 8)) - width + 'px';
+      pop.style.top = (at.bottom + 6 + height * this.zoom > window.innerHeight - 4 ? Math.max(8, at.top - height * this.zoom - 6) : at.bottom + 6) + 'px';
+    },
+    async saveWeightRange() {
+      if (this.saving || this.weightProblem) return;
+      if (await this.putRanges({weight_g: this.draftRange(this.weightDraft)})) this.$refs.weightPop.hidePopover();
     },
     async api(path, body, method = 'POST') {
       let response;
@@ -419,9 +667,27 @@ export default {
         ? {mode: 'until', target_c: Number(this.target)}
         : {mode: 'maintain', low_c: Number(this.low), high_c: Number(this.high)});
     },
+    loadStats() {
+      this.statsAt = Date.now() + 60000;
+      const now = new Date(), from = now - this.dayMs;
+      const query = start => '?from=' + encodeURIComponent(new Date(start).toISOString()) + '&to=' + encodeURIComponent(now.toISOString());
+      this.api('/hiding-api/history/climate' + query(from) + '&bucket=600').then(data => {
+        this.climate = (data?.rows || []).map(row => ({...row, t: Date.parse(row.t)})).sort((a, b) => a.t - b.t);
+        this.climateFrom = from;
+      }).catch(() => {});
+      this.api('/hiding-api/history/heating' + query(new Date(now.getFullYear(), now.getMonth(), now.getDate()))).then(data => { this.heatingRows = data?.rows || []; }).catch(() => {});
+    },
+    signed(value) { return (value > 0 ? '+' : value < 0 ? '−' : '±') + Math.abs(value).toFixed(1); },
+    // Time alone for today, with the date otherwise.
+    clock(time) {
+      const date = new Date(time);
+      if (isNaN(date)) return '—';
+      return date.toDateString() === new Date(this.now).toDateString() ? date.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : this.recordDate(date);
+    },
     async loadWeights() {
       const request = ++this.weightsRequest;
-      const end = Date.now(), begin = end - this.days * this.dayMs, span = 30 * this.dayMs;
+      // At least a month is loaded whatever period is shown, for the weight figures.
+      const end = Date.now(), begin = end - Math.max(this.days, 31) * this.dayMs, span = 31 * this.dayMs;
       // The API allows at most 31 days per request, so a quarter is three requests.
       const windows = [];
       for (let to = end; to > begin; to -= span) windows.push([Math.max(to - span, begin), to]);
@@ -496,6 +762,123 @@ export default {
     recordDate(timestamp) {
       return new Date(timestamp).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     },
+    // ---- History view
+    chooseLog(table) {
+      if (table === this.logTable) return;
+      this.logTable = table;
+      this.logRemoveError = '';
+      this.logRows = [];
+      this.loadLog();
+    },
+    async loadLog() {
+      if (this.logRangeInvalid) return;
+      // datetime-local values carry no zone; Date reads them as local time.
+      let from = new Date(this.logFrom), to = new Date(this.logTo);
+      if (this.logPreset) {
+        to = new Date();
+        from = new Date(to - this.logPreset * 3600000);
+        this.logFrom = this.inputTime(from);
+        this.logTo = this.inputTime(to);
+      }
+      const request = ++this.logRequest, table = this.logTable;
+      this.logAt = Date.now() + 60000;
+      this.logLoading = true;
+      this.logError = '';
+      try {
+        const data = await this.api('/hiding-api/history/' + table + '?from=' + encodeURIComponent(from.toISOString()) + '&to=' + encodeURIComponent(to.toISOString()) + (table === 'climate' ? '&bucket=' + this.logBucket : ''));
+        if (request !== this.logRequest) return;
+        this.logRows = Array.isArray(data?.rows) ? data.rows : [];
+        this.logBucketUsed = Number(data?.bucket) || 0;
+        this.logLoaded = {table, from, to};
+      } catch (error) {
+        if (request !== this.logRequest) return;
+        this.logRows = [];
+        this.logError = error.message;
+      }
+      this.logLoading = false;
+    },
+    pad(date) {
+      return [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds()].map(part => String(part).padStart(2, '0'));
+    },
+    inputTime(date) { const [y, mo, d, h, mi] = this.pad(date); return y + '-' + mo + '-' + d + 'T' + h + ':' + mi; },
+    fileTime(date) { const [y, mo, d, h, mi] = this.pad(date); return y + mo + d + '-' + h + mi; },
+    localTime(iso) {
+      const date = new Date(iso);
+      if (isNaN(date)) return '—';
+      const [y, mo, d, h, mi, s] = this.pad(date);
+      return y + '-' + mo + '-' + d + ' ' + h + ':' + mi + ':' + s;
+    },
+    span(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) return '—';
+      const n = Math.round(seconds), h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), s = n % 60;
+      return [h && h + ' h', m && m + ' min', (s || !n) && s + ' s'].filter(Boolean).join(' ');
+    },
+    cell(row, column) {
+      const value = column.text ? column.text(row) : row[column.key];
+      if (value === null || value === undefined || value === '') return '—';
+      if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+      if (typeof value !== 'number' || !('digits' in column)) return String(value);
+      return column.digits === 'auto' ? String(Math.round(value * 10) / 10) : this.num(value, column.digits);
+    },
+    askRemoveLog(row) {
+      this.logRemoving = row.id;
+      // Cancel takes the focus, so Enter cannot delete by accident.
+      this.$nextTick(() => this.$el.querySelector('td .cancel')?.focus());
+    },
+    async removeLog(row) {
+      this.logRemoveBusy = true;
+      this.logRemoveError = '';
+      try {
+        await this.api('/hiding-api/weights/' + encodeURIComponent(row.id), null, 'DELETE');
+      } catch (error) {
+        this.logRemoveError = error.message;
+      }
+      this.logRemoving = null;
+      this.logRemoveBusy = false;
+      this.loadWeights();
+      await this.loadLog();
+    },
+    // Judged against the healthy range as it is now; the record itself stores no status.
+    weightStatus(row) { return {low: 'Underweight', high: 'Overweight', ok: 'In range'}[this.rangeStatus('weight_g', row.weight_g)] || ''; },
+    heatingDetails(row) {
+      const c = value => this.num(value, 1);
+      switch (row.kind) {
+        case 'heater_mode':
+          return row.mode === 'maintain' ? 'Keep at ' + c(row.low_c) + '–' + c(row.high_c) + ' °C'
+            : row.mode === 'until' ? 'Heat to ' + c(row.target_c) + ' °C' : 'Off';
+        case 'heater_reply':
+          if (!row.ok) return 'Rejected' + (row.message ? ': ' + row.message : '');
+          return 'Confirmed' + (row.config?.heater_configured ? ' · ' + c(row.config.heater_min_c) + '–' + c(row.config.heater_max_c) + ' °C' : '');
+        case 'heater_reached':
+          return 'Target ' + c(row.target_c) + ' °C, pad ' + c(row.pad_c) + ' °C · heater off';
+        case 'heating_session':
+          return this.span(row.duration_s) + ', pad ' + c(row.start_pad_c) + ' → ' + c(row.end_pad_c) + ' °C' + (Number.isFinite(row.air_c) ? ', air ' + c(row.air_c) + ' °C' : '') + (row.switches > 1 ? ', switched on ' + row.switches + ' times' : '');
+      }
+      return '';
+    },
+    csv() {
+      const keys = [];
+      const rows = this.logTable === 'weights' ? this.logRows.map(row => ({...row, status: this.weightStatus(row)})) : this.logRows;
+      rows.forEach(row => Object.keys(row).forEach(key => key === 't' || keys.includes(key) || keys.push(key)));
+      const quote = value => {
+        if (value === null || value === undefined) return '';
+        let text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+        // Text that a spreadsheet would run as a formula is stored as plain text instead.
+        if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
+        return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+      };
+      const lines = [['time_utc', 'time_local', ...keys]].concat(rows.map(row => [row.t, this.localTime(row.t), ...keys.map(key => row[key])]));
+      // The BOM makes Excel read the file as UTF-8.
+      return '\ufeff' + lines.map(line => line.map(quote).join(',')).join('\r\n') + '\r\n';
+    },
+    exportCsv() {
+      if (!this.logRows.length || !this.logLoaded) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([this.csv()], {type: 'text/csv;charset=utf-8'}));
+      link.download = 'hiding-' + this.logLoaded.table + '-' + this.fileTime(this.logLoaded.from) + '-' + this.fileTime(this.logLoaded.to) + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    },
     run(command) {
       const sn = Date.now() % 4000000000 || 1;
       const payload = { c: command, sn };
@@ -510,8 +893,13 @@ export default {
     this.importWeighIns().then(this.loadWeights);
     this.loadHeater();
     this.loadRanges();
+    this.readHash();
+    window.addEventListener('hashchange', this.readHash);
     this.fit();
     window.addEventListener('resize', this.fit);
+    window.addEventListener('resize', this.placeWeight);
+    // Capture, because the page or a column may be what scrolls under the open weight-range popover.
+    window.addEventListener('scroll', this.placeWeight, true);
     this.chartObserver = new ResizeObserver(([entry]) => {
       this.chartWidth = Math.max(180, Math.floor(entry.contentRect.width));
       this.chartHeight = Math.max(120, Math.floor(entry.contentRect.height));
@@ -521,6 +909,9 @@ export default {
     this.timer = setInterval(() => {
       this.now = Date.now();
       this.fit();
+      // Slow refresh of the figures, and only for the view that is showing.
+      if (this.view === 'dashboard' && this.now >= this.statsAt) this.loadStats();
+      if (this.view === 'history' && this.now >= this.logAt && this.logPreset && !this.logRemoving && !this.logLoading) this.loadLog();
       if (this.now >= this.rangesRetryAt) this.loadRanges();
       // Until the backend pushes state.heater, poll for it.
       if (!this.msg?.payload?.heater && this.now >= this.heaterPollAt) this.loadHeater();
@@ -532,23 +923,29 @@ export default {
   },
   unmounted() {
     clearInterval(this.timer);
+    window.removeEventListener('hashchange', this.readHash);
     window.removeEventListener('resize', this.fit);
+    window.removeEventListener('resize', this.placeWeight);
+    window.removeEventListener('scroll', this.placeWeight, true);
     this.chartObserver?.disconnect();
   }
 };
 </script>
 
 <style>
-.habitat{--ink:#1c1c1e;--muted:#62636a;--blue:#0068db;--border:#e4e4eb;--line:#e9e9ee;--thermal-gradient:linear-gradient(90deg,#0e2aa5,#5f4ee0,#e335a7,#ffa12c,#eb2325);container-type:inline-size;padding:10px 14px 12px;background:#f2f2f7;color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.habitat{box-sizing:border-box;transform-origin:0 0;--ink:#1c1c1e;--muted:#62636a;--blue:#0068db;--border:#e4e4eb;--line:#e9e9ee;--thermal-gradient:linear-gradient(90deg,#0e2aa5,#5f4ee0,#e335a7,#ffa12c,#eb2325);container-type:inline-size;padding:10px 14px 12px;background:#f2f2f7;color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 .habitat *, .habitat *::before, .habitat *::after{box-sizing:border-box}
 .habitat h1,.habitat h2,.habitat h3,.habitat p{margin:0}
-.habitat h1{font-size:26px;line-height:1.1;letter-spacing:-.04em;font-weight:670}
+.habitat h1{grid-area:title;font-size:28px;line-height:1.1;letter-spacing:-.035em;font-weight:720;text-align:center}
 .habitat h2{font-size:17px;font-weight:660;letter-spacing:-.015em}
 .habitat h3{font-size:14px;font-weight:650}
-.habitat header,.habitat .row,.habitat .cycle,.habitat .thermal-range{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.habitat .habitat-heading{min-height:32px;margin-bottom:10px}
-.habitat .habitat-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px}
-.habitat .feedback{flex:1;min-width:0;color:var(--muted);font-size:12px;text-align:right}
+.habitat header,.habitat .row,.habitat .thermal-range{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.habitat .habitat-heading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:minmax(31px,auto) auto;grid-template-areas:"message title links" "views views views";gap:8px 12px;margin-bottom:10px}
+.habitat .habitat-links{grid-area:links;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px}
+.habitat .feedback{grid-area:message;min-width:0;color:var(--muted);font-size:12px}
+.habitat .views{grid-area:views;display:flex;padding:3px;border-radius:11px;background:#e3e3e9}
+.habitat .views button{flex:1;padding:6px;border-radius:8px;background:transparent;color:var(--muted);font-size:14px}
+.habitat .views .selected{background:#fff;color:var(--ink);box-shadow:0 1px 3px #19193126}
 .habitat .feedback.warn{color:#8a4600;font-weight:650}
 .habitat a{color:var(--blue)}
 .habitat .hint{color:var(--muted);font-size:12px}
@@ -558,14 +955,30 @@ export default {
 .habitat .card{min-width:0;padding:15px;border:1px solid var(--border);border-radius:16px;background:#fff;box-shadow:0 2px 4px #19193107}
 .habitat .camera,.habitat .controls{display:flex;flex-direction:column}
 .habitat .history,.habitat .scale{container-type:inline-size}
-.habitat .camera header,.habitat .history>header{margin-bottom:12px}
+.habitat .camera header{margin-bottom:12px}
+.habitat .history>header{margin-bottom:8px}
 .habitat .thermal-frame{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:4/3;flex:none;overflow:hidden;border-radius:10px;background:#15132c;color:#eeeef2;text-align:center}
 .habitat .thermal-frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .habitat .spectrum{height:4px;margin-top:10px;border-radius:5px;background:var(--thermal-gradient)}
 .habitat .spectrum.muted{background:var(--line)}
 .habitat .thermal-range{margin-top:4px}
-.habitat .thermal-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
-.habitat .thermal-meta strong,.habitat .thermal-meta time{margin-left:4px;color:var(--ink);font-weight:650;white-space:nowrap}
+.habitat .thermal-range span{white-space:nowrap}
+.habitat .thermal-range .thermal-meta{white-space:normal;text-align:center}
+.habitat .thermal-meta strong,.habitat .thermal-meta time{color:var(--ink);font-weight:650;white-space:nowrap}
+.habitat .spark{display:block;width:100%;height:30px;overflow:visible}
+.habitat .spark-row{display:flex;align-items:center;gap:12px}
+.habitat .spark-row .hint{flex:none;white-space:nowrap}
+.habitat .stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;margin:0;font-size:12px}
+.habitat .stats dt{color:var(--muted)}
+.habitat .stats dd{margin:0;font-weight:600;text-align:right}
+.habitat .metric:not(.heating) .stats dd{white-space:nowrap}
+.habitat .hint strong{color:var(--ink);font-weight:650}
+.habitat .quiet{padding:6px 0}
+.habitat .strip{display:flex;flex-wrap:wrap;gap:2px 16px;margin-bottom:10px}
+.habitat .summary-strip{display:flex;flex-wrap:wrap;gap:10px;margin:0}
+.habitat .summary-strip div{flex:1 1 150px;padding:9px 12px;border-radius:10px;background:#f5f5f7}
+.habitat .summary-strip dt{color:var(--muted);font-size:12px}
+.habitat .summary-strip dd{margin:2px 0 0;font-size:16px;font-weight:650}
 .habitat .metric{display:flex;flex-direction:column;gap:8px;padding-inline:clamp(10px,1.15vw,15px);container-type:inline-size}
 .habitat .metric header{min-height:26px;gap:4px 6px;flex-wrap:wrap}
 .habitat .metric h2{font-size:15px}
@@ -576,7 +989,6 @@ export default {
 .habitat .value small{font-size:15px;color:var(--muted);font-weight:500;letter-spacing:0}
 .habitat .heating-values,.habitat .fields,.habitat .buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .habitat .heating-values .value+.hint{margin-top:4px}
-.habitat .cycle{flex-wrap:wrap;margin-top:auto;padding-top:9px;border-top:1px solid var(--line)}
 .habitat .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:650;white-space:nowrap}
 .habitat .badge i{width:6px;height:6px;border-radius:50%;background:currentColor}
 .habitat .badge.ok{color:#216f40;background:#edf7ef}
@@ -610,10 +1022,11 @@ export default {
 .habitat .switch i{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #19193144;transition:transform .28s cubic-bezier(.32,.72,0,1)}
 .habitat .switch[aria-checked="true"]{background:#248a3d}
 .habitat .switch[aria-checked="true"] i{transform:translateX(18px)}
-.habitat .readings{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 10px;border-radius:9px;background:#f5f5f7}
-.habitat .readings strong{font-size:16px;white-space:nowrap}
-.habitat .readings .badge{padding:3px 7px;font-size:11px}
-.habitat .readings .badge{margin-left:auto}
+.habitat .readings{margin-right:auto;white-space:nowrap}
+.habitat .heater .fields{grid-template-columns:1fr 1fr auto;align-items:end}
+.habitat .heater .wide{grid-column:span 2}
+.habitat .heater .primary{padding-inline:16px}
+.habitat .heater .row p{min-width:0}
 .habitat .segments{display:flex;padding:3px;background:#efeff4;border-radius:8px}
 .habitat .segments button{padding:4px 8px;background:transparent;font-size:12px;color:var(--muted)}
 .habitat .segments .selected{background:#fff;color:var(--ink);box-shadow:0 1px 3px #19193122}
@@ -635,16 +1048,50 @@ export default {
 .habitat .records .badge{padding:2px 6px;font-size:11px}
 .habitat .records strong{font-size:15px;white-space:nowrap}
 .habitat .storage{margin-top:auto;padding-top:7px}
-.habitat dialog{width:min(420px,calc(100vw - 32px));padding:18px;border:0;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 24px 60px #00000047}
+.habitat dialog{width:min(420px,calc(100vw - 32px));transform:scale(var(--z,1));padding:18px;border:0;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 24px 60px #00000047}
 .habitat dialog::backdrop{background:#0000004d}
 .habitat dialog form{display:grid;gap:16px}
 .habitat fieldset{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;min-width:0;margin:0;padding:0;border:0}
 .habitat legend{margin-bottom:4px;padding:0;font-weight:650}
 .habitat fieldset .invalid{grid-column:1/-1}
+.habitat .popover{position:fixed;inset:auto;width:min(280px,calc(100vw - 16px));margin:0;transform:scale(var(--z,1));transform-origin:top right;padding:12px;border:1px solid var(--border);border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 12px 32px #0000002e}
+.habitat .popover:popover-open{display:grid;gap:10px}
+.habitat .log{display:flex;flex-direction:column;gap:14px;font-size:15px}
+.habitat .log .toolbar,.habitat .log .filters,.habitat .log .resolution,.habitat .log label{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.habitat .log .toolbar{justify-content:space-between}
+.habitat .log .resolution{margin-left:auto}
+.habitat .log label{gap:8px;font-size:14px}
+.habitat .log input{width:auto;max-width:100%;margin-top:0}
+.habitat .log button{padding:9px 16px}
+.habitat .log .segments{max-width:100%;padding:4px;border-radius:10px}
+.habitat .log .segments button{padding:6px 16px;font-size:14px}
+.habitat .log .small{padding:5px 12px;font-size:13px}
+.habitat .log .hint{font-size:13px}
+.habitat .log .actions{text-align:right}
+.habitat .log .actions>*{margin-left:8px}
+.habitat .log .confirming{min-width:230px;white-space:normal}
+.habitat .log .confirming span{display:block;margin:0 0 6px;font-weight:600}
+.habitat .state{display:grid;flex:1;gap:10px;place-items:center;place-content:center;min-height:220px;border-radius:9px;background:#f5f5f7;color:var(--muted);text-align:center}
+.habitat .table-wrap{max-height:max(260px,calc(100dvh - 330px));overflow:auto;border:1px solid var(--line);border-radius:10px;scrollbar-width:thin;scrollbar-color:#bdbdc8 #f0f0f4}
+.habitat .table-wrap:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.habitat .table-wrap.stale{opacity:.55}
+.habitat table{width:100%;border-collapse:collapse;font-size:16px}
+.habitat th,.habitat td{padding:11px 16px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.habitat th{position:sticky;top:0;z-index:1;background:#f7f7fa;color:var(--muted);font-size:14px;font-weight:650}
+.habitat .numeric{text-align:right}
+.habitat tbody tr:hover{background:#f5f8fd}
+.habitat tbody tr:last-child td{border-bottom:0}
 @media (prefers-reduced-motion:reduce){.habitat .switch,.habitat .switch i{transition:none}}
 @container (max-width:660px){
-  .habitat .habitat-heading{flex-wrap:wrap}
-  .habitat .feedback{order:3;flex-basis:100%;text-align:left}
+  .habitat .habitat-heading{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"title" "views" "links" "message"}
+  .habitat .habitat-links{justify-content:center}
+  .habitat .log .toolbar>.segments{width:100%}
+  .habitat .log .toolbar>.segments button{flex:1;padding-inline:4px}
+  .habitat .log .toolbar>.primary{width:100%}
+  .habitat .log .filters label{flex:1 1 100%}
+  .habitat .log .filters input{flex:1;min-width:0}
+  .habitat .log .segments button{padding-inline:10px}
+  .habitat .log .resolution{width:100%;margin-left:0}
 }
 @container (max-width:460px){
   .habitat .history-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
@@ -657,12 +1104,13 @@ export default {
   .habitat .column:last-child{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* Laptop and larger: three columns that fill the window, so the page itself never scrolls. */
-@media (min-width:1024px) and (min-height:700px){
-  .habitat{padding:8px 12px}
-  .habitat .layout{grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr) minmax(300px,.8fr)}
+@media (min-width:1280px) and (min-height:700px){
+  .habitat{padding:4px 12px 8px}
+  .habitat .log .table-wrap{flex:1;min-height:0;max-height:none}
+  .habitat .layout{grid-template-columns:minmax(0,.96fr) minmax(0,1.19fr) minmax(300px,.8fr)}
   .habitat .column,.habitat .column:last-child{grid-column:auto;display:flex;min-height:0;overflow:auto;scrollbar-width:thin}
   .habitat .camera{flex:1 1 0;min-height:230px}
-  .habitat .thermal-frame{aspect-ratio:auto;flex:1;min-height:80px}
+  .habitat .thermal-frame{flex:1;align-self:center;width:auto;max-width:100%;min-height:80px}
   .habitat .history{display:flex;flex-direction:column;flex:1 1 0;min-height:230px}
   .habitat .history-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(150px,46%);grid-template-rows:minmax(0,1fr)}
   .habitat .weigh-ins{border-top:0;border-left:1px solid var(--line);padding:0 0 0 16px}
@@ -671,7 +1119,7 @@ export default {
   .habitat .chart{height:auto}
   .habitat .weigh-ins{min-height:0}
   .habitat .records{flex:1 1 0;min-height:0;max-height:none}
-  .habitat .heating{flex:1 0 auto}
+  .habitat .heating{flex:1 0 auto;justify-content:space-between}
   .habitat .metrics,.habitat .scale,.habitat .heater{flex:none}
 }
 </style>
