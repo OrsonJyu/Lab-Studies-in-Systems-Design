@@ -1,0 +1,134 @@
+---
+id: report-2026-12-18-assignment7-facts
+type: report
+date: 2026-12-09
+aliases: [Assignment 7, individual reflection, fact sheet, 个人反思, 事实清单]
+related: [report-2026-11-06-assignment3-individual, ws-preroll-recording, ws-hiding-history, D016]
+---
+
+# Assignment 7 individual reflection — fact sheet (ZHU Kecheng, Team 02)
+
+Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/console-v2`), other branches on `origin`, and the Assignment 5 brief. It backs [draft.md](draft.md). Every line names its source. It records only what the sources show: no feelings, opinions or previous experience (those are the owner's, see the questions in the draft).
+
+**Source key.** Short SHA = commit; `PR #n` = GitHub pull request; `exp/…` = `project-camera/experiments/…/README.md`; `D0xx` = `docs/DECISIONS.md`; `pageId=` = Confluence page on www.designandmake.org; **A5 BRIEF** = `outcomes/assignment5-presentation-assets/BRIEF.md` in the owner's file library; **A5 NOTES** = `README.md` in the same folder; **A5 SCRIPT** = `script/speaker-script.md` there; **TASK** = the coordinator's Assignment 7 task brief (9 Dec). `thermal:` = branch `origin/code/thermal-handoff-2026-12-03`; `hiding:` = branch `origin/code/hiding-history`.
+
+## 1. The assignment
+
+| Fact | Source |
+| --- | --- |
+| Individual reflection on the final project, three headings: Contribution, Collaborative experience, Lessons learned; at most 1000 words. | TASK |
+| Due end of 18 Dec 2026; worth 15%. | TASK |
+| Only links to www.designandmake.org pages (team space or individual space) count; GitHub, Figma and video sites do not count for team-made artifacts. | TASK |
+
+## 2. The owner's own work
+
+### 2.1 Camera module, in order
+
+| Date | Fact | Source |
+| --- | --- | --- |
+| 23 Oct | Hardware set to ROCK 4C+ with a SATA hard disk, replacing the earlier ROCK 5C / SSD / cloud proposals. | D002 |
+| 30 Oct | Home: first real camera clip on the ROCK (about 60 s, fully decoded) on the system microSD; Mac live preview confirmed. | `exp/2026-10-30-home-camera-recording`, `exp/2026-10-30-home-live-preview`, PR #1, D011, D012 |
+| 30 Oct | School: campus 802.1X refused sharing; laptop hotspot, iPhone hotspot and the ROCK's own access point tried; settled on a wired preview; a 60 s board clip saved later that day. | `exp/2026-10-30-school-network-preview`, `exp/2026-10-30-school-camera-recording`, PR #2, D013 |
+| 5 Nov | One wired network setup for home and school (independent switch, Mac Wi-Fi for Internet only), after an SD-card recovery. | D014, `exp/2026-11-05-home-wired-recovery`, PR #3 |
+| 5 Nov | Stream probe: main 2560×1440 and sub 800×448 at 20 fps, keyframe every 2 s; camera announces ONVIF motion events but has no recording/playback service; sub-stream decoding about 3.6% of 6 cores. | `exp/2026-11-05-home-stream-probe`, PR #4 |
+| 5 Nov | Latency: capture to ROCK about 0.23 s (median); starting only after a trigger loses about 0.4 s or more, so a rolling buffer is needed. | `exp/2026-11-05-home-latency`, PR #4 |
+| 5 Nov | Recorder 0.1–0.3 (Python standard library + FFmpeg): rolling 2 s segments, manual trigger, frame-difference motion detection, LAN web page with timeline. Manual trigger kept 5.0–5.6 s before the trigger; hand test kept 3.7–4.65 s before the hand appeared, detection latency 0.45–0.65 s. | PR #5, `exp/2026-11-05-home-recorder-manual-trigger`, `exp/2026-11-05-home-motion-hand-test` |
+| 5 Nov | Camera clock set from the ROCK over ONVIF (was about 28 days slow; 0.3 s after). The camera loses manual time on power loss. | PR #7, `exp/2026-11-05-home-camera-clock-set`, `exp/2026-11-05-school-recorder-first-run` |
+| 5 Nov | First school run: about 2.5 h, 86 complete events, mostly environment false triggers. | PR #8, `exp/2026-11-05-school-recorder-first-run` |
+| 5 Nov | Detection zone and environment-change rule (≥30% of the frame changing at once is not recorded); gecko tracker; trigger changed to "record only when the tracked gecko moves". Three rounds on site: rounds 1 and 2 each recorded 2–3 false hand clips (pixel shimmer, then shadows); round 3 recorded 3 clips, all lizard movement, and nothing for 8 s of hand in the zone. Colour tracking boxed the whole lizard in 5 of 6 moments. | PR #10, PR #11, `exp/2026-11-05-school-gecko-trigger`, `exp/2026-11-05-school-gecko-tracker-colour` |
+| 9 Dec | Tracker learns the background while things move: background built in about 3 s; rebuilt in about 3 s after a simulated night switch. | `d97a204`, `exp/2026-12-09-tracker-background-learning` |
+| 9 Dec | Overnight, empty enclosure, three cameras, 02:47–09:33 (6 h 46 min): 0 clips saved; background rebuilt in 3–4 s after dawn and lights-on; the old change rule would have fired 132 times. No gecko was in the enclosure, so night detection of a gecko is untested. | `d79e17d`, `exp/2026-12-09-school-overnight-empty-enclosure` |
+| 9 Dec | LED-strip flicker fix in detection (vertical 1:2:1 smoothing): two band-only clips no longer trigger, the hand clip still triggers, 8 earlier gecko/toy clips still trigger; about 3% of the bands remain. 80 unit tests pass. | PR #20, `exp/2026-12-09-flicker-bands` |
+| 30 Oct–9 Dec | 21 camera experiment records, each in its own dated folder with method, result, limits and SHA-256 list. | `project-camera/experiments/README.md` |
+
+### 2.2 Deployment on the shared ROCK, Node-RED and MongoDB
+
+| Date | Fact | Source |
+| --- | --- | --- |
+| 21 Nov | Node-RED / MongoDB integration proposal written (plan only at that time). | `103bfe5`, `docs/guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md` |
+| 4 Dec | Final deployment announced in class: Node-RED (port 1880) and MongoDB 4.4.18 (database `sd5531`) both on the ROCK 4C+, mDNS discovery. | D016 |
+| 4 Dec | Camera Node-RED flow live on the ROCK; 192 event records written to `sd5531.camera_events`. | PR #14, `db27b99` |
+| 4 Dec | One-command deploy `gecko_rock.py`: recorder on the ROCK, clips on the 2 TB hard disk (refuses to run if the disk is not mounted), clocks set, only the camera's Node-RED nodes updated after a backup of all flows. First field run 19:37: 217/217 events synced, `camera_live` written every second, a 12 s gecko clip recorded at 19:40. | PR #15, `cc7add3`, `0d1a80d`, `326fca6` |
+| 4 Dec | Node-RED Dashboard camera console, then console v2 (three-camera layout, start/stop). CHANGELOG credits the console UI to Fable 5.2 and the `/camera-api` proxy to Codex, directed by the owner. | PR #16, PR #17, `1739a49`, `8bce644`, `CHANGELOG.md` |
+| 4 Dec | Team front-end design guide for all Dashboard pages on the shared ROCK (eight principles; colour only for state; confirmation only for irreversible actions). | `cd52d3a` (on `main`), `docs/guides/FRONTEND_DESIGN_GUIDE.md` |
+| 7 Dec | camera02 runs its own recorder on the same ROCK (port 8081); two cameras together: load about 1.1, CPU 66 °C. | `40d6ec3`, `project-camera/deploy/README.md` |
+| 8 Dec | Recorder pages reachable over Tailscale; CPU/load/temperature strip in the console. | `ad0cf53`, `bf49b49` |
+| 9 Dec | Board temperature and load written to `sd5531.camera_system` every minute, after the thermal shutdown. | `b30de54` |
+| 9 Dec | Console layout fixes; read-only demo preflight for the A5 live demo. | PR #19, PR #21, PR #22 |
+| 9 Dec | Three cameras (camera01–03) recording on the shared ROCK. | `exp/2026-12-09-school-overnight-empty-enclosure` |
+| — | **Who installed Docker, Node-RED and MongoDB on the ROCK is not recorded in the repository.** TASK says the owner deployed the shared server. A5 BRIEF lists "server framework (ROCK 4C+ + hard disk, Docker with Node-RED and MongoDB)" as the teammates' presentation part. Teammate docs record the MongoDB container cutover to the external disk on 3 Dec (see 3.1). Needs the owner's confirmation before the draft states it. | TASK, A5 BRIEF, thermal: `project-thermal/AGENTS.md` |
+
+### 2.3 Repository and project standards
+
+| Date | Fact | Source |
+| --- | --- | --- |
+| 26 Oct | Private repository created as the project archive; v1.0.0 baseline. | `0ca6131`, `46e64f3`, D008 |
+| 29 Oct | Git + Markdown memory guide and branch rules adopted; originals editable only with explicit approval. | D009, D010 |
+| 19 Nov | project-standards 1.3.0 adopted (hardware, software modules); file library sorted and indexed. | `4ee1f42`, `7c7164c` |
+| to 9 Dec | 22 pull requests: 21 opened from the owner's account, 1 by teammate account `1nsight64` (PR #13). | `gh pr list --state all` |
+| to 9 Dec | Commit authors: owner (MracosZHU / Kecheng Zhu) about 113, Orca checkpoints 60, teammate Myt3ra 6. Many owner commits carry a `Co-Authored-By: Claude` line; CHANGELOG and commit bodies credit Codex and Fable 5.2 for parts of the console and Hiding code. | `git log --all` |
+
+### 2.4 Coursework deliverables
+
+| Date | Fact | Source |
+| --- | --- | --- |
+| 5 Nov | A3 individual page "Video Recording Module: PoE IP Camera + ROCK 4C+ Event Recorder — ZHU Kecheng" in the Team 02 Confluence space (pageId=318019639), with EasyEDA schematic, code, test images and videos; link added to the team page "Submission: Assignment 3 - SD5531_2026_S1_Team02". | `docs/STATUS.md`, `project-camera/reports/2026-11-06-assignment3-individual/README.md` |
+| 6 Nov | A3 final presentation: Figma "Final PPT" re-paced (agenda, section dividers, page numbers, progress bar); IP camera speaker script in English and Chinese. | `project-camera/reports/2026-11-06-assignment3-presentation/README.md`, `7f71484`, `132342c` |
+| 9 Dec (plan) | A5: owner presents the camera part (about 9 min, 14 slides, items 1a–1f); teammates present server framework, thermal camera and wiring (about 6 min). Slides and videos due Fri 11 Dec 14:30; live demo Sat 12 Dec. Not yet delivered on 9 Dec. | A5 BRIEF, A5 SCRIPT |
+
+## 3. Work with teammates
+
+### 3.1 YANG Haolin (GitHub `Myt3ra` / `1nsight64`)
+
+| Date | Fact | Source |
+| --- | --- | --- |
+| 19 Nov | Team report ("our 19 November report" in YANG Haolin's 8 Dec report) showing the ROCK receiving, displaying and storing thermal data without a MacBook (pageId=318020838). Its author is not recorded in the repository. | thermal: `docs/handoffs/2026-12-08-server-reliability-report.md` |
+| 3 Dec | Thermal module: MLX90642 32×24 sensor, ESP32-C3 sends frames over WebSocket to Node-RED on the ROCK; MongoDB 4.4.18 container moved onto the 2 TB external disk, 1,654 earlier test documents archived. | PR #13, `d22e16e`, thermal: `project-thermal/README.md`, `project-thermal/AGENTS.md` |
+| 7 Dec | Sensor onboarding guide for other teams: each team owns its firmware, flow and page; Team02 merges and deploys on the ROCK; each team gets its own Dashboard 2.0 page. | thermal: `docs/guides/SENSOR_ONBOARDING.md` (`cbe8e92`, author Myt3ra) |
+| 7 Dec | ROCK outage handoff: operation returned after a power supply change; sysstat per-minute sampling and time sync checked; root cause not found. | thermal: `docs/handoffs/2026-12-07-rock-debug.md`, `c281f4b` |
+| 8 Dec | Server reliability report: 04:00 backup, isolated restore of 112,022 MongoDB documents, Node-RED restore in safe mode, Tailscale interruption 12:36–12:41 analysed. Contributor line: YANG Haolin. | thermal: `docs/handoffs/2026-12-08-server-reliability-report.md`, `c4d8b69` |
+| 8 Dec | Same report states the split: "Kecheng owns camera recording, retention and automatic startup checks. The server team will coordinate the storage check." | same |
+
+### 3.2 Other teammates
+
+| Fact | Source |
+| --- | --- |
+| A3 presentation order: IP Camera → Thermal Sensor → Thermal Data Communication → Placement → System & Next Steps. | `project-camera/reports/2026-11-06-assignment3-presentation/README.md` |
+| Wiring and vivarium/placement work: no record in the repository of who did it. Teammate names other than YANG Haolin are not in the repository. | — (ask owner) |
+
+## 4. Work with other teams
+
+| Date | Fact | Source |
+| --- | --- | --- |
+| Sept (undated draft) | Cross-team plan draft: what to exchange with P1 facilities, P3 hiding, P4 basking, P5 water, P6 & 7 environment, P9 feeding; four steps (align needs, confirm layout, joint trial, integrate). Author not recorded. | `project-camera/references/Gecko_各组合作计划.pdf`, `provenance/source-manifest.json` |
+| Sept | Tutorial discussion: Node-RED as the hub; agree views and cabling with the enclosure group. AI minutes, not confirmed by the instructor. | `project-camera/references/Tutorial/MEETING_MINUTES_CN(1).md` |
+| A5 | Assignment 5 requirement 4: all teams' flows on one Node-RED; teams told to "work with Team02 on this". | TASK, A5 BRIEF |
+| 6–7 Dec | Classmates reported they could not reach Node-RED. | thermal: `docs/HISTORY.md` |
+| 9 Dec | Hiding team: heater master switch (off / maintain range / heat to a target) and history page (calibration, climate, heating, weigh-ins, CSV export) added to their Node-RED tab; deployed changing only the Hiding tab, with a read-back check that other teams' nodes were unchanged; no ESP32 firmware changed. Heater pad found switching about once a second near its threshold; passed on to the Hiding group. Bounds 20–35 °C confirmed by the owner. PR still open. | PR #18, hiding: `docs/workstreams/active/ws-hiding-history.md`, `project-hiding/README.md` |
+| 9 Dec | LED-strip flicker: rolling bands on camera01 in low light were recorded as gecko motion (19:15:45 and 19:29:08). Bands only at mid brightness → Team 07's visled board, 12-bit PWM at 1 kHz. Camera anti-flicker removed the bands but over-exposed the night picture (rejected). Team 07 raised the PWM to 19 kHz with the same duty cycle; the 20:29:29 night clip, recorded after the change, shows no bands. | A5 NOTES, PR #20, `exp/2026-12-09-flicker-bands` |
+
+## 5. Problems along the way
+
+| Date | Problem | Source |
+| --- | --- | --- |
+| 30 Oct | Campus network (802.1X) refused sharing; several hotspot set-ups tried before going wired. | D013 |
+| 5 Nov | Home SD card: wired network did not auto-start, pending ext4 recovery; fixed. | `exp/2026-11-05-home-wired-recovery` |
+| 5 Nov | Board stopped twice at school under light load (about 12:15 and 18:30), back after re-plugging power; power suspected, not proven. | `docs/STATUS.md`, `exp/2026-11-05-school-recorder-first-run` |
+| Nov→Dec | Network moved from the independent switch (November tests) to the team router (December deployment). | thermal: `docs/STATUS.md` |
+| 6–8 Dec | ROCK hung three times (7–8 Dec); Node-RED unreachable for classmates; 7 Dec evening operation back after a power supply change. | A5 BRIEF, thermal: `docs/handoffs/2026-12-07-rock-debug.md` |
+| 9 Dec 09:33 | CPU reached 105 °C, hardware thermal shutdown, ending the overnight run. | `d79e17d` |
+| 9 Dec ~18:40 | ROCK hung again; recorders had to be restarted by hand. | A5 BRIEF |
+| 9 Dec | Open issues: recorders do not auto-start after reboot; hang root cause unknown; cooling needs a heatsink; tracking box lingers after the gecko leaves; night template should use grey; night recording of a real gecko untested. | A5 BRIEF, A5 SCRIPT |
+
+## 6. Confluence pages known so far
+
+| Page | Source |
+| --- | --- |
+| A3 individual page, ZHU Kecheng — pageId=318019639 | `project-camera/reports/2026-11-06-assignment3-individual/README.md` |
+| Team 02 thermal report, 19 Nov — pageId=318020838 | thermal: `docs/handoffs/2026-12-08-server-reliability-report.md` |
+| "Submission: Assignment 3 - SD5531_2026_S1_Team02" (no pageId recorded) | `docs/STATUS.md` |
+| A6 module pages (IP camera, server, etc.) | not created yet (TASK) |
+
+## 7. Not in any source (owner only)
+
+How collaboration felt; opinions of teammates; previous studies and team projects; what the owner would do differently; biggest growth; future plans; how Team 07 and the Hiding team were contacted and what they said; who did wiring and vivarium work.
