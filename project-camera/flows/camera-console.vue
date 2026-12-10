@@ -1,7 +1,7 @@
 <template>
 <div class="sd5531-cam" :style="frame">
   <div class="body">
-    <section class="col lives" aria-label="实时画面">
+    <section class="col lives" aria-label="Live view">
       <div class="scroll">
         <p class="note" v-if="notice">{{ notice }}</p>
         <article class="card cam" v-for="c in cams" :key="c.id">
@@ -13,8 +13,8 @@
             </span>
           </header>
           <div class="hd sub">
-            <span class="live-tag" :class="{ on: c.liveSrc && !c.down && !isEdit(c) }"><i class="dot"></i>{{ isEdit(c) ? '静止截图 · 设置检测区域' : 'Live stream' }}</span>
-            <button type="button" class="btn" v-if="!isEdit(c)" :disabled="!c.configured || c.down" @click="editRoi(c)">设置检测区域</button>
+            <span class="live-tag" :class="{ on: c.liveSrc && !c.down && !isEdit(c) }"><i class="dot"></i>{{ isEdit(c) ? 'Still image · set detection area' : 'Live stream' }}</span>
+            <button type="button" class="btn" v-if="!isEdit(c)" :disabled="!c.configured || c.down" @click="editRoi(c)">Set detection area</button>
           </div>
           <div class="live" :data-cam="c.id" :class="{ editing: isEdit(c), vacant: !c.configured }" :style="{ aspectRatio: c.aspect, '--ar': c.aspect }" @pointerdown="addPoint(c, $event)">
             <template v-if="c.configured">
@@ -35,72 +35,72 @@
                 </g>
               </svg>
               <div class="badge" v-if="c.recText && !isEdit(c)"><i class="dot"></i>{{ c.recText }}</div>
-              <div class="off" v-if="c.down"><span>无法连接摄像头</span></div>
-              <div class="off" v-else-if="c.liveOff"><span>{{ c.liveMsg }}</span><button type="button" class="btn glass" @click="resume(c)">继续观看</button></div>
+              <div class="off" v-if="c.down"><span>Camera unreachable</span></div>
+              <div class="off" v-else-if="c.liveOff"><span>{{ c.liveMsg }}</span><button type="button" class="btn glass" @click="resume(c)">Resume</button></div>
             </template>
             <div class="vacant-in" v-else>
               <svg class="cam-gl" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="8" width="15" height="12" rx="3"></rect><path d="M19 12.4l5.4-3.1v9.4L19 15.6z"></path></svg>
-              <span>未连接</span>
+              <span>Not connected</span>
             </div>
           </div>
           <div class="roi-bar" v-if="isEdit(c)">
-            <p class="hint">在画面上依次点出饲养箱的 4 个角（可多点，最多 12 个）。<span class="err" v-if="edit.err" role="alert">{{ edit.err }}</span></p>
+            <p class="hint">Click the 4 corners of the enclosure in order. Up to 12 points. <span class="err" v-if="edit.err" role="alert">{{ edit.err }}</span></p>
             <div class="roi-acts">
-              <button type="button" class="btn" :disabled="!edit.pts.length" @click="edit.pts.pop()">撤销一点</button>
-              <button type="button" class="btn" :disabled="edit.busy" @click="clearRoi(c)">不限区域（整幅画面）</button>
-              <button type="button" class="btn" @click="editRoi(null)">取消</button>
-              <button type="button" class="btn primary" :disabled="edit.pts.length < 3 || edit.busy" @click="sendRoi(c, edit.pts)">保存</button>
+              <button type="button" class="btn" :disabled="!edit.pts.length" @click="edit.pts.pop()">Undo point</button>
+              <button type="button" class="btn" :disabled="edit.busy" @click="clearRoi(c)">No area (whole picture)</button>
+              <button type="button" class="btn" @click="editRoi(null)">Cancel</button>
+              <button type="button" class="btn primary" :disabled="edit.pts.length < 3 || edit.busy" @click="sendRoi(c, edit.pts)">Save</button>
             </div>
           </div>
           <p class="keys" v-else-if="c.configured">
-            <span><i class="k k-roi"></i>{{ c.roi ? `检测区域（${c.roi.length} 个点），框外不参与判断` : '未设检测区域：整幅画面参与判断（日期和名称除外）' }}</span>
-            <span><i class="k k-motion"></i>检测到的运动</span>
-            <span><i class="k k-gecko"></i>守宫和最近 1 分钟的轨迹</span>
+            <span><i class="k k-roi"></i>{{ c.roi ? `Detection area (${c.roi.length} points), outside ignored` : 'No detection area: whole picture, except date and name' }}</span>
+            <span><i class="k k-motion"></i>Motion</span>
+            <span><i class="k k-gecko"></i>Gecko and 1 min path</span>
           </p>
-          <p class="keys" v-else>尚未接入。接入后这里显示实时画面。</p>
+          <p class="keys" v-else>Not connected yet. Live view appears here once it is.</p>
         </article>
       </div>
     </section>
 
     <section class="col side">
       <div class="card console">
-        <h2 class="sec">控制台</h2>
-        <div class="sys" role="group" aria-label="ROCK 板卡状态">
-          <p class="muted" v-if="!board">{{ sys.failed ? '无法读取板卡状态，稍后自动重试。' : '正在读取板卡状态…' }}</p>
+        <h2 class="sec">Console</h2>
+        <div class="sys" role="group" aria-label="ROCK board status">
+          <p class="muted" v-if="!board">{{ sys.failed ? 'Can’t read the board status. Retrying automatically.' : 'Reading board status…' }}</p>
           <template v-else>
             <dl class="temp" :class="board.level">
-              <dt>CPU 温度{{ board.limits }}</dt>
-              <dd><b>{{ board.temp }}</b><span class="pill" :class="board.level" role="status" v-if="board.word"><i class="dot"></i>{{ board.word }}</span><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 温度"><polyline :points="board.tempLine"></polyline></svg></dd>
+              <dt>CPU temp{{ board.limits }}</dt>
+              <dd><b>{{ board.temp }}</b><span class="pill" :class="board.level" role="status" v-if="board.word"><i class="dot"></i>{{ board.word }}</span><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="CPU temperature, last 5 minutes"><polyline :points="board.tempLine"></polyline></svg></dd>
             </dl>
             <dl class="rest">
               <div>
-                <dt>CPU 使用率</dt>
-                <dd><b>{{ board.cpu }}</b><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="最近 5 分钟的 CPU 使用率"><polyline :points="board.cpuLine"></polyline></svg></dd>
+                <dt>CPU usage</dt>
+                <dd><b>{{ board.cpu }}</b><svg class="spark" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="CPU usage, last 5 minutes"><polyline :points="board.cpuLine"></polyline></svg></dd>
               </div>
-              <div><dt>负载</dt><dd :class="{ over: board.over }"><b>{{ board.load }}</b><span v-if="board.cores"> / {{ board.cores }} 核</span></dd></div>
-              <div><dt>内存</dt><dd><b>{{ board.mem }}</b></dd></div>
+              <div><dt>Load</dt><dd :class="{ over: board.over }"><b>{{ board.load }}</b><span v-if="board.cores"> / {{ board.cores }} cores</span></dd></div>
+              <div><dt>Memory</dt><dd><b>{{ board.mem }}</b></dd></div>
             </dl>
           </template>
         </div>
-        <div class="seg" role="group" aria-label="操作哪台相机" v-if="cams.length > 1" :style="{ '--n': cams.length, '--i': targetIndex }">
+        <div class="seg" role="group" aria-label="Camera to control" v-if="cams.length > 1" :style="{ '--n': cams.length, '--i': targetIndex }">
           <i class="thumb"></i>
           <button type="button" v-for="c in cams" :key="c.id" :class="{ on: c.id === target }" :aria-pressed="c.id === target" @click="pick(c.id)">{{ c.name }}</button>
         </div>
         <div class="acts">
-          <button type="button" class="act start" :class="{ busy: busy === 'start' }" :disabled="!canAct || recRunning === true" @click="recorder('start')">
+          <button type="button" class="act start" title="Start recording" :class="{ busy: busy === 'start' }" :disabled="!canAct || recRunning === true" @click="recorder('start')">
             <i class="spin" v-if="busy === 'start'"></i>
             <svg class="gl" v-else viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle><circle cx="9" cy="9" r="4.4" fill="currentColor"></circle></svg>
-            <span>{{ busy === 'start' ? '正在启动…' : '启动录制' }}</span>
+            <span>{{ busy === 'start' ? 'Starting…' : 'Start' }}</span>
           </button>
-          <button type="button" class="act stop" :class="{ busy: busy === 'stop' }" :disabled="!canAct || recRunning === false" @click="askStop">
+          <button type="button" class="act stop" title="Stop recording" :class="{ busy: busy === 'stop' }" :disabled="!canAct || recRunning === false" @click="askStop">
             <i class="spin" v-if="busy === 'stop'"></i>
             <svg class="gl" v-else viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="3.5" fill="currentColor"></rect></svg>
-            <span>{{ busy === 'stop' ? '正在停止…' : '停止录制' }}</span>
+            <span>{{ busy === 'stop' ? 'Stopping…' : 'Stop' }}</span>
           </button>
-          <button type="button" class="act stat" :class="{ busy: busy === 'status' }" :disabled="!canAct" @click="showStatus">
+          <button type="button" class="act stat" title="Recording status" :class="{ busy: busy === 'status' }" :disabled="!canAct" @click="showStatus">
             <i class="spin" v-if="busy === 'status'"></i>
             <svg class="gl" v-else viewBox="0 0 18 18" aria-hidden="true"><path d="M3 14V9.5M7 14V4M11 14V7.5M15 14v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>
-            <span>{{ busy === 'status' ? '正在读取…' : '录制状态' }}</span>
+            <span>{{ busy === 'status' ? 'Reading…' : 'Status' }}</span>
           </button>
         </div>
         <p class="ctx">{{ stateLine }}</p>
@@ -109,43 +109,43 @@
           <div class="fold-in">
             <div class="sum" v-if="tcam">
               <div class="hd">
-                <h3 class="cap">录制状态 · {{ tcam.name }}</h3>
-                <button type="button" class="x" aria-label="收起录制状态" @click="sumOpen = false">×</button>
+                <h3 class="cap">Recording status · {{ tcam.name }}</h3>
+                <button type="button" class="x" aria-label="Hide recording status" @click="sumOpen = false">×</button>
               </div>
               <dl class="kv" v-if="sum">
                 <template v-for="r in sum" :key="r[0]"><dt>{{ r[0] }}</dt><dd>{{ r[1] }}</dd></template>
               </dl>
-              <p class="muted" v-else>{{ busy === 'status' ? '正在读取…' : '读不到录制状态：无法连接摄像头。' }}</p>
+              <p class="muted" v-else>{{ busy === 'status' ? 'Reading…' : 'Can’t read the recording status: camera unreachable.' }}</p>
             </div>
           </div>
         </div>
       </div>
 
-      <h2 class="sec gap">各相机状态</h2>
+      <h2 class="sec gap">Camera status</h2>
       <div class="scroll">
         <article class="card st" v-for="c in cams" :key="c.id">
           <header class="hd">
             <h3 class="name sm">{{ c.name }}</h3>
             <span class="pill" :class="c.badge.cls"><i class="dot"></i>{{ c.badge.label }}</span>
           </header>
-          <p class="muted" v-if="!c.configured">尚未接入。接入后这里显示状态。</p>
+          <p class="muted" v-if="!c.configured">Not connected yet. Status appears here once it is.</p>
           <template v-else>
             <dl class="kv">
-              <dt>守宫</dt><dd>{{ c.s.gecko }}</dd>
-              <dt>最近运动</dt><dd>{{ lastMotion(c) }}</dd>
-              <dt>检测判断</dt><dd :class="{ hot: c.s.hot }">{{ c.s.verdict }}</dd>
+              <dt>Gecko</dt><dd>{{ c.s.gecko }}</dd>
+              <dt>Last motion</dt><dd>{{ lastMotion(c) }}</dd>
+              <dt>Detection</dt><dd :class="{ hot: c.s.hot }">{{ c.s.verdict }}</dd>
               <template v-if="c.more">
-                <dt>状态</dt><dd>{{ c.s.state }}</dd>
-                <dt>本次开始</dt><dd>{{ c.s.start }}</dd>
-                <dt>缓存</dt><dd>{{ c.s.ring }}</dd>
-                <dt>参数</dt><dd>{{ c.s.params }}</dd>
-                <dt>板卡时间</dt><dd>{{ c.clock }}</dd>
+                <dt>State</dt><dd>{{ c.s.state }}</dd>
+                <dt>Started</dt><dd>{{ c.s.start }}</dd>
+                <dt>Buffer</dt><dd>{{ c.s.ring }}</dd>
+                <dt>Settings</dt><dd>{{ c.s.params }}</dd>
+                <dt>Board time</dt><dd>{{ c.clock }}</dd>
               </template>
             </dl>
-            <button type="button" class="link" :aria-expanded="c.more" @click="c.more = !c.more">{{ c.more ? '收起详情' : '显示详情' }}</button>
+            <button type="button" class="link" :aria-expanded="c.more" @click="c.more = !c.more">{{ c.more ? 'Hide details' : 'Show details' }}</button>
             <p class="clock-warn" v-if="c.clockWarn">{{ c.clockWarn }}</p>
             <div class="gauge">
-              <div class="gauge-hd"><span>整幅画面变化</span><span>{{ c.s.share }}</span></div>
+              <div class="gauge-hd"><span>Picture changed</span><span>{{ c.s.share }}</span></div>
               <div class="meter"><b :class="{ over: c.s.over }" :style="{ width: c.s.bar + '%' }"></b><i></i></div>
             </div>
           </template>
@@ -154,11 +154,11 @@
     </section>
   </div>
 
-  <section class="card tl" aria-label="录像时间轴">
+  <section class="card tl" aria-label="Recording timeline">
     <header class="hd">
-      <h2 class="sec">录像时间轴</h2>
-      <button type="button" class="btn tint" @click="openList">全部片段<span class="count" v-if="clipCount">{{ clipCount }}</span></button>
-      <div class="seg" role="group" aria-label="时间范围" :style="{ '--n': ranges.length, '--i': spanIndex }">
+      <h2 class="sec">Recording timeline</h2>
+      <button type="button" class="btn tint" @click="openList">All clips<span class="count" v-if="clipCount">{{ clipCount }}</span></button>
+      <div class="seg" role="group" aria-label="Time range" :style="{ '--n': ranges.length, '--i': spanIndex }">
         <i class="thumb"></i>
         <button type="button" v-for="r in ranges" :key="r.s" :class="{ on: r.s === span }" :aria-pressed="r.s === span" @click="setSpan(r.s)">{{ r.label }}</button>
       </div>
@@ -168,7 +168,7 @@
       <div class="plot" ref="tl">
         <div class="tick" v-for="t in line.ticks" :key="t.t" :style="{ left: t.x + 'px' }"><span>{{ t.label }}</span></div>
         <div class="lane" v-for="l in line.lanes" :key="l.id" :class="{ idle: l.idle }">
-          <span class="lane-note" v-if="l.idle">未连接</span>
+          <span class="lane-note" v-if="l.idle">Not connected</span>
           <div class="scene" v-for="(s, i) in l.scenes" :key="i" :style="{ left: s.x + 'px' }" :title="s.title"></div>
           <div class="ev" v-for="e in l.evs" :key="e.id" :class="[e.cls, { sel: isSel(l.id, e.id) }]"
                :style="{ left: e.left + 'px', width: e.width + 'px' }" :title="e.title" @pointerdown="selectEvent(l.id, e.id)">
@@ -180,11 +180,11 @@
       </div>
     </div>
     <p class="keys tl-keys">
-      <span><i class="k k-pre"></i>触发前保留</span>
-      <span><i class="k k-ev"></i>检测到运动 → 静止结束</span>
-      <span><i class="k k-open"></i>正在录制</span>
-      <span><i class="k k-failed"></i>保存失败 / 不完整</span>
-      <span><i class="k k-scene"></i>环境变化（开关灯等，不录）</span>
+      <span><i class="k k-pre"></i>Pre-roll</span>
+      <span><i class="k k-ev"></i>Motion until still</span>
+      <span><i class="k k-open"></i>Recording</span>
+      <span><i class="k k-failed"></i>Failed / incomplete</span>
+      <span><i class="k k-scene"></i>Scene change (not recorded)</span>
     </p>
   </section>
 
@@ -192,13 +192,13 @@
     <div class="veil" v-if="sheet" ref="veil" tabindex="-1" @pointerdown.self="closeSheet" @keydown.esc="closeSheet">
       <div class="sheet" role="dialog" aria-modal="true" :aria-label="sheetTitle">
         <header class="sheet-hd">
-          <button type="button" class="btn tint" v-if="sheet === 'clip' && fromList" @click="sheet = 'list'">‹ 全部片段</button>
+          <button type="button" class="btn tint" v-if="sheet === 'clip' && fromList" @click="sheet = 'list'">‹ All clips</button>
           <h2 class="sec">{{ sheetTitle }}</h2>
-          <button type="button" class="x" aria-label="关闭" @click="closeSheet">×</button>
+          <button type="button" class="x" aria-label="Close" @click="closeSheet">×</button>
         </header>
         <div class="sheet-bd" v-if="sheet === 'list'">
           <table class="list" v-if="rows.length">
-            <thead><tr><th>相机</th><th>开始运动</th><th>片段长度</th><th class="hide-sm">触发前保留</th><th class="hide-sm">来源</th><th>状态</th></tr></thead>
+            <thead><tr><th>Camera</th><th>Motion start</th><th>Length</th><th class="hide-sm">Pre-roll</th><th class="hide-sm">Source</th><th>Status</th></tr></thead>
             <tbody>
               <tr class="row" v-for="e in rows" :key="e.cam + e.id" :class="{ sel: isSel(e.cam, e.id) }" tabindex="0"
                   @click="selectEvent(e.cam, e.id)" @keydown.enter="selectEvent(e.cam, e.id)">
@@ -208,27 +208,27 @@
               </tr>
             </tbody>
           </table>
-          <p class="muted" v-else>还没有保存的片段。</p>
+          <p class="muted" v-else>No saved clips yet.</p>
         </div>
         <div class="sheet-bd player" v-else-if="sel">
           <video v-if="sel.playable" :src="sel.url" controls playsinline preload="metadata"></video>
           <dl class="kv">
-            <dt>相机</dt><dd>{{ sel.name }}</dd>
-            <dt>检测到运动</dt><dd>{{ sel.first }}</dd>
-            <dt>最后一次运动</dt><dd>{{ sel.last }}</dd>
-            <dt>事件结束</dt><dd>{{ sel.end }}</dd>
-            <dt>片段</dt><dd>{{ sel.clip }}</dd>
-            <dt>触发前保留</dt><dd>{{ sel.pre }}</dd>
-            <dt>运动段数</dt><dd>{{ sel.motions }}</dd>
-            <dt>来源</dt><dd>{{ sel.source }}</dd>
-            <dt>状态</dt><dd>{{ sel.status }}</dd>
-            <dt>文件</dt>
+            <dt>Camera</dt><dd>{{ sel.name }}</dd>
+            <dt>First motion</dt><dd>{{ sel.first }}</dd>
+            <dt>Last motion</dt><dd>{{ sel.last }}</dd>
+            <dt>Event end</dt><dd>{{ sel.end }}</dd>
+            <dt>Clip</dt><dd>{{ sel.clip }}</dd>
+            <dt>Pre-roll</dt><dd>{{ sel.pre }}</dd>
+            <dt>Motions</dt><dd>{{ sel.motions }}</dd>
+            <dt>Source</dt><dd>{{ sel.source }}</dd>
+            <dt>Status</dt><dd>{{ sel.status }}</dd>
+            <dt>File</dt>
             <dd v-if="!sel.file">—</dd>
             <dd v-else-if="sel.playable"><a class="file" :href="sel.url" target="_blank" rel="noopener" download>{{ sel.file }}</a></dd>
-            <dd v-else>{{ sel.file }}<br><span class="muted">片段已不在 ROCK 上</span></dd>
+            <dd v-else>{{ sel.file }}<br><span class="muted">No longer on the ROCK</span></dd>
           </dl>
         </div>
-        <div class="sheet-bd" v-else><p class="muted">这段片段的记录已经不在列表里。</p></div>
+        <div class="sheet-bd" v-else><p class="muted">This clip is no longer in the list.</p></div>
       </div>
     </div>
   </transition>
@@ -239,7 +239,7 @@
         <h2 class="alert-t">{{ ask.title }}</h2>
         <p class="alert-p">{{ ask.text }}</p>
         <div class="alert-acts">
-          <button type="button" class="btn" ref="askCancel" @click="ask = null">取消</button>
+          <button type="button" class="btn" ref="askCancel" @click="ask = null">Cancel</button>
           <button type="button" class="btn" :class="ask.danger ? 'danger' : 'primary'" @click="confirmAsk">{{ ask.ok }}</button>
         </div>
       </div>
@@ -252,19 +252,19 @@
 export default {
   data() {
     return {
-      cams: [], notice: '正在连接…', gone: false, boot: null, seer: null, off: null,
+      cams: [], notice: 'Connecting…', gone: false, boot: null, seer: null, off: null,
       sys: { d: null, failed: false, hist: [], timer: null, run: 0 },   // board strip: last /camera-api/system reply and 5 minutes of samples
       target: null, busy: '', result: null, sumOpen: false,   // console: selected camera, running action, its outcome
       edit: null,       // detection-area editor: { id, pts, err, busy } for one camera, or null
       ask: null,        // confirmation alert: { title, text, ok, danger, run }
       sheet: null, fromList: false, selected: null,   // sheet: 'list' | 'clip'; selected: { cam, id }
       span: 3600, line: { ticks: [], lanes: [], now: 0 },
-      ranges: [{ s: 600, label: '10 分钟' }, { s: 3600, label: '1 小时' }, { s: 21600, label: '6 小时' }, { s: 86400, label: '24 小时' }],
-      SOURCE: { gecko: '守宫移动', motion: '画面变化', manual: '手动' },
-      STATUS: { ok: '已保存', partial: '不完整', failed: '失败' },
-      ERR: { 'camera unreachable': '无法连接摄像头', 'camera not configured': '相机尚未接入', 'unknown camera': '没有这台相机' },
-      VERDICT: { still: '画面静止', small: '变化太小（噪点）', pending: '有变化，确认是否持续…', motion: '检测到运动',
-                 large: '变化范围太大（不算）', scene: '环境变化（整幅画面一起变）', settling: '环境变化后等待画面稳定' }
+      ranges: [{ s: 600, label: '10 min' }, { s: 3600, label: '1 hour' }, { s: 21600, label: '6 hours' }, { s: 86400, label: '24 hours' }],
+      SOURCE: { gecko: 'Gecko moved', motion: 'Picture changed', manual: 'Manual' },
+      STATUS: { ok: 'Saved', partial: 'Incomplete', failed: 'Failed' },
+      ERR: { 'camera not configured': 'camera not connected yet', 'unknown camera': 'no such camera' },   // other errors read well as the backend words them
+      VERDICT: { still: 'Still', small: 'Change too small (noise)', pending: 'Change seen, checking if it lasts…', motion: 'Motion detected',
+                 large: 'Change too large (ignored)', scene: 'Scene change (whole picture changed)', settling: 'Settling after a scene change' }
     }
   },
   computed: {
@@ -279,10 +279,10 @@ export default {
       // Hot from 90 °C, or within 10 °C of the temperature where the board starts to throttle.
       const level = !Number.isFinite(t) ? '' : t >= 90 || (Number.isFinite(th) && t >= th - 10) ? 'bad' : t >= 75 ? 'warn' : 'ok'
       return {
-        level, word: { ok: '正常', warn: '偏高', bad: '过热' }[level],
+        level, word: { ok: 'Normal', warn: 'High', bad: 'Too hot' }[level],
         temp: n(t, ' °C'), cpu: n(d.cpu_percent, '%'), mem: n(d.mem_percent, '%'),
         load: Number.isFinite(load) ? load.toFixed(2) : '—', cores: d.cores, over: d.cores > 0 && load >= d.cores,
-        limits: [[th, '降频'], [d.temp_critical_c, '关机']].filter(l => Number.isFinite(l[0])).map(l => ` · ${l[0]} °C ${l[1]}`).join(''),
+        limits: [[th, 'throttle'], [d.temp_critical_c, 'shutdown']].filter(l => Number.isFinite(l[0])).map(l => ` · ${l[0]} °C ${l[1]}`).join(''),
         tempLine: this.spark('temp', 10), cpuLine: this.spark('cpu', 50)
       }
     },
@@ -303,28 +303,28 @@ export default {
     stateLine() {
       const c = this.tcam
       if (!c) return ''
-      if (!c.configured) return `${c.name} 尚未接入，暂时不能操作。`
-      if (this.busy === 'stop') return '正在停止录制并保存当前片段，最长约 30 秒…'
-      if (this.busy === 'start') return '正在启动录制程序…'
-      if (c.down) return `无法连接 ${c.name}。`
+      if (!c.configured) return `${c.name} is not connected yet, so it can’t be controlled.`
+      if (this.busy === 'stop') return 'Stopping and saving the current clip. This can take up to 30 s…'
+      if (this.busy === 'start') return 'Starting the recorder…'
+      if (c.down) return `${c.name} is unreachable.`
       const p = c.summary && c.summary.recorder
-      if (!p) return `操作对象：${c.name}`
-      return p.running ? `${c.name} 的录制程序运行中${p.since ? `，${this.day(p.since)} ${this.hms(p.since).slice(0, 5)} 启动` : ''}。`
-        : `${c.name} 的录制程序已停止，实时画面仍可查看。`
+      if (!p) return `Controlling ${c.name}`
+      return p.running ? `${c.name} recorder is running${p.since ? `, started ${this.day(p.since)} ${this.hms(p.since).slice(0, 5)}` : ''}.`
+        : `${c.name} recorder is stopped. Live view is still available.`
     },
     // What `gecko_rock.py status` prints, for the selected camera.
     sum() {
       const c = this.tcam, m = c && !c.sumFail && c.summary
       if (!m) return null
       const p = m.recorder || {}, d = m.disk || {}, db = m.database || {}, gb = b => (b / 2 ** 30).toFixed(0)
-      const up = p.running && p.since ? `（已运行 ${this.secs(Math.max(0, Date.now() / 1000 + c.offset - p.since))}）` : ''
+      const up = p.running && p.since ? ` (up ${this.secs(Math.max(0, Date.now() / 1000 + c.offset - p.since))})` : ''
       return [
-        ['录制程序', !p.running ? '已停止（实时画面仍可访问）' : p.fresh ? `运行中（PID ${p.pid}）` : `PID ${p.pid} 没有更新状态`],
-        ['启动时间', p.since ? `${this.day(p.since)} ${this.hms(p.since)}${up}` : '—'],
-        ['守宫', c.s.gecko],
-        ['正在录制', c.recording ? `是，${c.recText.replace('录制中 ', '已录 ')}` : '否'],
-        ['硬盘', `剩余 ${gb(d.free_bytes)} GB，共 ${gb(d.total_bytes)} GB · ${d.clips} 段录像`],
-        ['数据库', `camera_events 已同步 ${db.events_synced} 条 · camera_live 已写 ${db.live_written} 条`]
+        ['Recorder', !p.running ? 'Stopped (live view still available)' : p.fresh ? `Running (PID ${p.pid})` : `PID ${p.pid} is not updating its status`],
+        ['Started', p.since ? `${this.day(p.since)} ${this.hms(p.since)}${up}` : '—'],
+        ['Gecko', c.s.gecko],
+        ['Recording', c.recording ? `Yes, ${c.recText.replace('Recording ', '')} so far` : 'No'],
+        ['Disk', `${gb(d.free_bytes)} GB free of ${gb(d.total_bytes)} GB · ${d.clips} clips`],
+        ['Database', `camera_events ${db.events_synced} synced · camera_live ${db.live_written} written`]
       ]
     },
     rows() {
@@ -344,15 +344,15 @@ export default {
         name: c.name, file: e.file, playable: !!e.file && e.on_board !== false, url: c.base + '/clips/' + e.file,
         first: `${this.day(e.first_motion)} ${this.hms(e.first_motion)}`,
         last: this.hms(e.last_motion),
-        end: `${this.hms(e.event_end)}（静止 ${e.still_s} 秒）`,
+        end: `${this.hms(e.event_end)} (still for ${e.still_s} s)`,
         clip: e.clip_window ? this.hms(e.clip_window[0]) + ' – ' + this.hms(e.clip_window[1]) : '—',
         pre: this.secs(e.actual_pre_roll_s), motions: (e.motions || []).length, source: this.sourceText(e),
-        status: (this.STATUS[e.status] || e.status) + (e.failure ? '：' + e.failure : '')
+        status: (this.STATUS[e.status] || e.status) + (e.failure ? ': ' + e.failure : '')
       }
     },
     sheetTitle() {
-      if (this.sheet === 'list') return '已保存的片段'
-      return this.sel ? `${this.sel.name} · ${this.sel.first}` : '片段'
+      if (this.sheet === 'list') return 'Saved clips'
+      return this.sel ? `${this.sel.name} · ${this.sel.first}` : 'Clip'
     }
   },
   watch: {
@@ -363,11 +363,11 @@ export default {
   methods: {
     pad(n) { return String(n).padStart(2, '0') },
     hms(t) { const d = new Date(t * 1000); return `${this.pad(d.getHours())}:${this.pad(d.getMinutes())}:${this.pad(d.getSeconds())}` },
-    day(t) { const d = new Date(t * 1000); return `${d.getMonth() + 1}/${d.getDate()}` },
+    day(t) { const d = new Date(t * 1000); return `${d.getDate()} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]}` },
     secs(s) {
       if (s == null) return '—'
-      if (s < 60) return `${s.toFixed(1)} 秒`
-      return s < 3600 ? `${Math.floor(s / 60)} 分 ${Math.floor(s % 60)} 秒` : `${Math.floor(s / 3600)} 小时 ${Math.floor(s % 3600 / 60)} 分`
+      if (s < 60) return `${s.toFixed(1)} s`
+      return s < 3600 ? `${Math.floor(s / 60)} min ${Math.floor(s % 60)} s` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`
     },
     ago(now, t) { return this.secs(Math.max(0, now - t)) },
     where(g) { return `(${Math.round(g.x * 100)}%, ${Math.round(g.y * 100)}%)` },
@@ -377,7 +377,7 @@ export default {
     isEdit(c) { return !!this.edit && this.edit.id === c.id },
     isSel(cam, id) { const k = this.selected; return !!k && k.cam === cam && k.id === id },
     trail(c) { const g = c.gecko; return g && g.box && g.trail && g.trail.length > 1 ? this.pts(g.trail) : '' },
-    sourceText(e) { return (e.source || '').split(',').map(s => this.SOURCE[s] || s).join('、') },
+    sourceText(e) { return (e.source || '').split(',').map(s => this.SOURCE[s] || s).join(', ') },
     lastMotion(c) {
       if (c.s.last !== '—' || !c.events.length) return c.s.last
       const t = c.events[0].last_motion   // newest saved clip, when nothing is being recorded
@@ -385,12 +385,12 @@ export default {
     },
     geckoText(g, now) {
       if (!g) return '—'
-      if (g.state === 'learning') return `正在生成背景图，请保持画面静止（${Math.round((g.progress || 0) * 100)}%）`
-      if (g.state === 'searching') return '未锁定：等它第一次移动'
-      const re = g.learning ? '；环境变化后正在重建背景，凭样子保持锁定' : ''
-      if (g.state === 'moving') return `移动中，位于 ${this.where(g)}${re}`
-      if (g.state === 'still') return `静止于 ${this.where(g)}，已 ${this.ago(now, g.still_since ?? g.last_seen)}，最后确认 ${this.ago(now, g.last_confirmed)}前${re}`
-      if (g.state === 'lost') return `丢失：最后出现于 ${this.where(g)}（${this.ago(now, g.last_seen)}前）`
+      if (g.state === 'learning') return `Building the background picture. Keep the scene still (${Math.round((g.progress || 0) * 100)}%)`
+      if (g.state === 'searching') return 'Not locked: waiting for its first move'
+      const re = g.learning ? '; relearning background, locked by appearance' : ''
+      if (g.state === 'moving') return `Moving at ${this.where(g)}${re}`
+      if (g.state === 'still') return `Still at ${this.where(g)} for ${this.ago(now, g.still_since ?? g.last_seen)}, confirmed ${this.ago(now, g.last_confirmed)} ago${re}`
+      if (g.state === 'lost') return `Lost: last seen at ${this.where(g)}, ${this.ago(now, g.last_seen)} ago`
       return g.state
     },
     blank(state) {
@@ -407,8 +407,8 @@ export default {
       return {
         id: c.id, name: c.name || c.id, configured: on, base: this.sameHost((c.base || '').replace(/\/+$/, '')),
         down: false, fresh: false, timer: null, eventsDue: 0, summaryDue: 0,
-        conn: { cls: '', label: on ? '正在连接…' : '未连接' }, det: { cls: '', label: '运动检测' },
-        badge: { cls: '', label: on ? '正在连接…' : '未连接' },
+        conn: { cls: '', label: on ? 'Connecting…' : 'Not connected' }, det: { cls: '', label: 'Motion detection' },
+        badge: { cls: '', label: on ? 'Connecting…' : 'Not connected' },
         clock: '—', clockWarn: '', recText: '', recording: false, s: this.blank('—'), more: false,
         rec: null, offset: 0, roi: null, box: null, gecko: null,
         events: [], scenes: [], summary: null, sumFail: false,
@@ -431,13 +431,13 @@ export default {
       let list
       try { list = await this.getJson('/camera-api/cameras') } catch (e) {
         if (this.gone) return
-        this.notice = '读不到相机列表，10 秒后重试…'
+        this.notice = 'Can’t read the camera list. Retrying in 10 s…'
         this.boot = setTimeout(this.loadCams, 10000)
         return
       }
       if (this.gone) return
       this.cams = list.map(this.newCam)
-      this.notice = list.length ? '' : '还没有配置相机。'
+      this.notice = list.length ? '' : 'No cameras are set up yet.'
       this.target = list.length ? list[0].id : null
       await this.$nextTick()
       this.fit(); this.drawTimeline()
@@ -463,8 +463,8 @@ export default {
     async pollStatus(c) {
       let r
       try { r = await this.getJson(`/camera-api/${c.id}/status`) } catch (e) {
-        c.down = true; c.fresh = false; c.recText = ''; c.clockWarn = ''; c.recording = false; c.box = null; c.s = this.blank('无法连接摄像头')
-        c.conn = c.badge = { cls: 'bad', label: '无法连接摄像头' }; c.det = { cls: '', label: '运动检测' }
+        c.down = true; c.fresh = false; c.recText = ''; c.clockWarn = ''; c.recording = false; c.box = null; c.s = this.blank('Camera unreachable')
+        c.conn = c.badge = { cls: 'bad', label: 'Camera unreachable' }; c.det = { cls: '', label: 'Motion detection' }
         return false
       }
       if (this.gone) return false
@@ -475,31 +475,31 @@ export default {
       const st = c.rec = r.recorder
       c.clock = this.hms(r.board_time)
       c.clockWarn = Math.abs(c.offset) > 2
-        ? `板卡时间与这台电脑相差 ${c.offset.toFixed(1)} 秒，记录的时刻可能不准，请先校时。` : ''
+        ? `Board clock differs from this computer by ${c.offset.toFixed(1)} s. Recorded times may be off; set the clock first.` : ''
       c.fresh = !!st && r.board_time - st.t < 5
       if (!c.fresh) {
-        c.conn = { cls: 'ok', label: '摄像头已连接' }; c.det = { cls: 'bad', label: '运动检测未运行' }
-        c.badge = { cls: 'warn', label: '录制程序未运行' }
-        c.recText = ''; c.recording = false; c.box = null; c.gecko = null; c.s = this.blank('录制程序未运行')
+        c.conn = { cls: 'ok', label: 'Camera connected' }; c.det = { cls: 'bad', label: 'Detection not running' }
+        c.badge = { cls: 'warn', label: 'Recorder not running' }
+        c.recText = ''; c.recording = false; c.box = null; c.gecko = null; c.s = this.blank('Recorder not running')
         return true
       }
       const s = c.s, ev = st.open_event
-      c.conn = st.segmenter_alive ? { cls: 'ok', label: '摄像头已连接' } : { cls: 'bad', label: '录像缓存中断' }
+      c.conn = st.segmenter_alive ? { cls: 'ok', label: 'Camera connected' } : { cls: 'bad', label: 'Buffer stopped' }
       c.det = { cls: st.detector_alive ? 'ok' : 'bad',
-                label: !st.detector_enabled ? '运动检测未启用' : st.detector_alive ? '运动检测' : '运动检测中断' }
-      c.badge = ev ? { cls: 'rec', label: '录制中' } : { cls: 'ok', label: st.pending_events ? '正在保存片段' : '等待运动' }
+                label: !st.detector_enabled ? 'Detection off' : st.detector_alive ? 'Motion detection' : 'Detection stopped' }
+      c.badge = ev ? { cls: 'rec', label: 'Recording' } : { cls: 'ok', label: st.pending_events ? 'Saving clip' : 'Waiting for motion' }
       c.recording = !!ev
-      c.recText = ev ? '录制中 ' + this.secs(r.board_time - ev.first_motion + st.pre_roll_s) : ''
-      s.state = ev ? `录制中（静止 ${st.still_s} 秒后结束）` : st.pending_events ? '正在保存片段' : '等待运动'
+      c.recText = ev ? 'Recording ' + this.secs(r.board_time - ev.first_motion + st.pre_roll_s) : ''
+      s.state = ev ? `Recording (ends after ${st.still_s} s still)` : st.pending_events ? 'Saving clip' : 'Waiting for motion'
       s.start = ev ? this.hms(ev.first_motion) : '—'
-      s.last = ev ? `${this.hms(ev.last_motion)}（${this.secs(r.board_time - ev.last_motion)}前）` : '—'
-      s.ring = `最近 ${this.secs(st.ring_seconds)}`
-      s.params = `${st.trigger === 'gecko' ? '守宫移动才录' : '画面变化就录'} · 触发前保留 ${st.pre_roll_s} 秒 · 静止 ${st.still_s} 秒结束`
+      s.last = ev ? `${this.hms(ev.last_motion)} (${this.secs(r.board_time - ev.last_motion)} ago)` : '—'
+      s.ring = `Last ${this.secs(st.ring_seconds)}`
+      s.params = `${st.trigger === 'gecko' ? 'Records when the gecko moves' : 'Records on any motion'} · pre-roll ${st.pre_roll_s} s · ends after ${st.still_s} s still`
       const d = st.detector && r.board_time - st.detector.at < 3 ? st.detector : null
       const th = st.global_fraction
       s.verdict = d ? (this.VERDICT[d.label] || d.label) : '—'
       s.hot = !!d && d.label === 'motion'
-      s.share = d ? `${(d.global_share * 100).toFixed(1)}%（≥ ${(th * 100).toFixed(0)}% 视为环境变化）` : '—'
+      s.share = d ? `${(d.global_share * 100).toFixed(1)}% (scene change at ≥ ${(th * 100).toFixed(0)}%)` : '—'
       s.bar = d ? Math.min(100, d.global_share / (th * 2) * 100) : 0
       s.over = !!d && d.global_share >= th
       c.roi = st.roi; c.box = d && d.label === 'motion' ? d.box : null
@@ -546,8 +546,8 @@ export default {
     pick(id) { this.target = id; this.result = null },
     askStop() {
       const c = this.tcam
-      this.ask = { title: '停止录制？', ok: '停止录制', danger: true, run: () => this.recorder('stop'),
-                   text: `${c.name} 将停止录制，正在录的一段会保存为不完整片段。实时画面不受影响。` }
+      this.ask = { title: 'Stop recording?', ok: 'Stop recording', danger: true, run: () => this.recorder('stop'),
+                   text: `${c.name} stops recording. The current clip is saved as incomplete. Live view stays on.` }
     },
     confirmAsk() { const run = this.ask.run; this.ask = null; run() },
     async recorder(action) {
@@ -557,11 +557,11 @@ export default {
       let out
       try {
         const r = await this.postJson(`/camera-api/${c.id}/recorder`, { action }, 40000), b = r.body
-        if (!r.ok) out = { ok: false, text: '没有完成：' + (this.ERR[b.error] || b.error || 'HTTP ' + r.status) }
-        else if (action === 'start') out = { ok: !!b.running, text: !b.running ? '录制程序没有启动。' : b.changed ? '已启动录制。' : '录制程序已经在运行。' }
-        else out = { ok: !b.running, text: b.running ? '录制程序仍在运行。' : b.changed ? '已停止录制，实时画面继续可用。' : '录制程序本来就没有运行。' }
+        if (!r.ok) out = { ok: false, text: 'Not done: ' + (this.ERR[b.error] || b.error || 'HTTP ' + r.status) }
+        else if (action === 'start') out = { ok: !!b.running, text: !b.running ? 'The recorder did not start.' : b.changed ? 'Recording started.' : 'The recorder was already running.' }
+        else out = { ok: !b.running, text: b.running ? 'The recorder is still running.' : b.changed ? 'Recording stopped. Live view keeps running.' : 'The recorder was not running.' }
         if (r.ok && !out.ok && b.message) out.detail = b.message
-      } catch (e) { out = { ok: false, text: '没有完成：无法连接摄像头。' } }
+      } catch (e) { out = { ok: false, text: 'Not done: camera unreachable.' } }
       await this.pollSummary(c)   // the buttons come back already matching the new state
       if (this.gone) return
       this.busy = ''; this.result = out
@@ -598,7 +598,7 @@ export default {
       this.edit.pts.push([f((e.clientX - r.left) / r.width), f((e.clientY - r.top) / r.height)])
     },
     clearRoi(c) {
-      this.ask = { title: '不限检测区域？', text: '取消检测区域后，整幅画面都参与判断。', ok: '不限区域', run: () => this.sendRoi(c, null) }
+      this.ask = { title: 'Remove the detection area?', text: 'Without an area, the whole picture is checked.', ok: 'Remove area', run: () => this.sendRoi(c, null) }
     },
     async sendRoi(c, points) {
       const ed = this.edit
@@ -607,8 +607,8 @@ export default {
       try {
         const r = await this.postJson(`/camera-api/${c.id}/roi`, { points }, 8000)
         if (r.ok) { c.roi = r.body.points || null; if (this.isEdit(c)) this.editRoi(null); return }
-        err = '没有保存：' + (this.ERR[r.body.error] || r.body.error || 'HTTP ' + r.status)
-      } catch (e) { err = '没有保存：无法连接摄像头' }
+        err = 'Not saved: ' + (this.ERR[r.body.error] || r.body.error || 'HTTP ' + r.status)
+      } catch (e) { err = 'Not saved: camera unreachable' }
       if (ed) { ed.busy = false; ed.err = err }
     },
 
@@ -633,10 +633,10 @@ export default {
       }
     },
     pauseLive(c, why) { c.liveSrc = null; c.liveOff = true; c.liveMsg = why },
-    liveFailed(c) { if (!this.gone && c.liveSrc) this.pauseLive(c, '画面中断') },
+    liveFailed(c) { if (!this.gone && c.liveSrc) this.pauseLive(c, 'Live view interrupted') },
     onVisibility() {
       for (const c of this.active) {
-        if (document.hidden) this.pauseLive(c, '画面已暂停')
+        if (document.hidden) this.pauseLive(c, 'Live view paused')
         else if (!c.down) this.resume(c)
       }
       if (document.hidden) clearTimeout(this.sys.timer); else this.pollSys()
@@ -657,7 +657,7 @@ export default {
         if (!c.configured) return { id: c.id, idle: true, scenes: [], evs: [] }
         const now = wall + c.offset, t0 = now - span, x = t => (t - t0) / span * w
         const scenes = c.scenes.filter(s => s.t >= t0).map(s => ({ x: x(s.t),
-          title: `${c.name} · ${this.hms(s.t)} 环境变化：整幅画面 ${Math.round(s.global_share * 100)}% 一起变，未录制` }))
+          title: `${c.name} · ${this.hms(s.t)} scene change: ${Math.round(s.global_share * 100)}% of the picture changed at once, not recorded` }))
         const shown = c.events.map(e => ({ id: e.event_id, a: e.first_motion, b: e.event_end, pre: e.actual_pre_roll_s ?? e.pre_roll_s,
                                            cls: e.status === 'ok' ? '' : 'failed' }))
         const open = c.recording && c.rec.open_event
@@ -672,9 +672,9 @@ export default {
           const atEnd = left > w - 70, x0 = atEnd ? Math.min(left + width, w) - 64 : left
           const showStamp = x0 + 68 < freeRight   // skip labels that would overlap a newer one
           if (showStamp) freeRight = x0
-          const note = e.cls === 'open' ? '（正在录制，结束后可播放）' : e.cls === 'failed' ? '（保存失败 / 不完整）' : ''
+          const note = e.cls === 'open' ? ' (recording now, playable when it ends)' : e.cls === 'failed' ? ' (failed / incomplete)' : ''
           evs.push({ id: e.id, cls: e.cls, left, width, preW, atEnd, stamp: showStamp ? this.hms(e.a) : '',
-                     title: `${c.name} · ${this.hms(e.a)} 检测到运动${note}` })
+                     title: `${c.name} · ${this.hms(e.a)} motion detected${note}` })
         }
         return { id: c.id, scenes, evs }
       })

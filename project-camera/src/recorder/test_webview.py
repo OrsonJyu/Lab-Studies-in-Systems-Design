@@ -201,7 +201,7 @@ class ServerTest(unittest.TestCase):
         return urllib.request.urlopen(urllib.request.Request(self.base + path, headers=headers or {}), timeout=5)
 
     def test_pages_and_api(self):
-        self.assertIn('时间轴', self.get('/').read().decode())
+        self.assertIn('Timeline', self.get('/').read().decode())
         status = json.load(self.get('/api/status'))
         self.assertIn('board_time', status)
         self.assertIsNone(status['recorder']['open_event'])
