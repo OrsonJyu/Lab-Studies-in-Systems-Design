@@ -120,10 +120,34 @@ def launch_service(command, service, config_path):
         raise RuntimeError(f'{service} failed to start (see {log_path})')
 
 
+def managed_instance(config_path):
+    if (config_path is None or config_path.parent != RECORDER.parent
+            or not re.fullmatch(r'[a-zA-Z0-9_-]+\.json', config_path.name)):
+        return False
+    wants = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'systemd/user/default.target.wants'
+    return (wants / f'sd5531-webview@{config_path.name}.service').is_symlink()
+
+
+def user_service(config_path, service, *action):
+    unit = f'sd5531-{service}@{config_path.name}.service'
+    try:
+        result = subprocess.run(['/usr/bin/systemctl', '--user', *action, unit],
+                                capture_output=True, text=True, timeout=55)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f'{unit}: systemd transition timed out') from error
+    if result.returncode:
+        raise RuntimeError(f'{unit}: {result.stderr.strip()}')
+
+
 def control_recorder(config_path, action):
     # Serialize requests from the web service and the shell scripts.
     with control_lock(config_path, 'recorder'):
         proc = find_process(config_path)
+        if managed_instance(config_path):
+            user_service(config_path, 'recorder', 'enable' if action == 'start' else 'disable', '--now')
+            running = action == 'start' and bool(find_process(config_path))
+            return {'running': running, 'changed': bool(proc) != running,
+                    'message': f'recorder {action} requested via systemd'}
         if action == 'start':
             if proc:
                 return {'running': True, 'changed': False, 'message': 'recorder already running'}
@@ -146,6 +170,9 @@ def control_webview(config_path, start):
 
     with control_lock(config_path, 'webview'):
         proc = find_webview()
+        if managed_instance(config_path):
+            user_service(config_path, 'webview', 'start' if start else 'stop')
+            return 'web page started' if start else None
         if not start:
             if proc:
                 stop_process(find_webview, proc, signal.SIGTERM)

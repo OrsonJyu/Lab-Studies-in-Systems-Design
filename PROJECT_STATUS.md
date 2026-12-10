@@ -1,7 +1,7 @@
 ---
 phase: 事件录制原型（Project 2 / Video Recording Module）
-updated: 2026-12-09
-next: Run the Assignment 5 preflight from the lab LAN before the 12 December demo.
+updated: 2026-12-10
+next: Run the Assignment 5 preflight from the lab LAN; verify recorder boot recovery in an agreed maintenance window.
 ---
 
 # 项目现状
@@ -14,6 +14,7 @@ ROCK 4C+ 上的 recorder 0.3 已能在隔离有线实验网中按运动保存事
 
 ## 最近改动
 
+- 2026-12-10：三路录制由 systemd 用户服务接管；现场验证见[部署指南](project-camera/deploy/README.md#验证)。
 - 2026-12-09: Added a read-only [camera demo preflight](project-camera/deploy/preflight.py) with stubbed-response tests for the console, three recorders, MongoDB write acknowledgements, disk space and CPU temperature.
 - 2026-11-19：接入 [project-standards](https://github.com/OrsonJyu/project-standards) 1.3.0（模块 hardware、software），文件库连接到 `library/` 并按 5.1 节整理：敏感资料和录制 Demo 进 `localdata/`，系统镜像进 `localfiles/`，Assignment 3 展示素材进仓库 [outcomes/](outcomes/)；已在 GitHub 上的副本、旧仓库副本和停用的 `live-preview/` 脚本已删除。清单见 [docs/LIBRARY.md](docs/LIBRARY.md)。
 

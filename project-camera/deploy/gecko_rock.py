@@ -16,13 +16,17 @@ any network configuration.
   - points the recorder at the disk (camera/recordings), keeps gecko-movement triggering,
     copies earlier clips from ~/sd5531/events (originals stay);
   - sets the ROCK clock from this computer and the camera clock from the ROCK;
-  - (re)starts the recorder and its web page, then installs or updates the Node-RED tab
+  - enables and (re)starts the recorder and its web page as systemd user services,
+    then installs or updates the Node-RED tab
     "SD5531 · Camera recorder" (live view page, events into sd5531.camera_events, one live
     status document per second into sd5531.camera_live) and checks that MongoDB took them.
 
 Site values (addresses, login user) live in the git-ignored .local/rock-deploy.json; camera
 credentials only on the ROCK in ~/sd5531/private (0600). Passwords are typed at prompts and
 never stored or printed.
+
+Use start/stop --recorder-only with an existing SSH control connection to leave
+the site configuration, clocks, existing clips, Node-RED and MongoDB untouched.
 """
 import argparse, copy, getpass, hashlib, io, ipaddress, json, os, re, shlex, shutil, socket
 import subprocess, sys, tarfile, time, urllib.error, urllib.request, webbrowser
@@ -34,10 +38,13 @@ CONFIG = ROOT / '.local' / 'rock-deploy.json'
 BACKUPS = ROOT / '.local' / 'backups'
 SRC = ROOT / 'project-camera' / 'src' / 'recorder'
 FLOW = ROOT / 'project-camera' / 'flows' / 'camera-recorder.json'
+UNITS = ['sd5531-recorder@.service', 'sd5531-webview@.service']
 CODE = ['recorder.py', 'tracker.py', 'webview.py', 'webview.html', 'cam_time.py',
-        'start.sh', 'stop.sh', 'test_recorder.py', 'test_tracker.py', 'test_webview.py']
+        'start.sh', 'stop.sh', 'service_ready.py', 'test_recorder.py', 'test_tracker.py',
+        'test_webview.py', 'test_service_ready.py', *UNITS]
 SELF_TEST = ['test_recorder.AnalyzerTests', 'test_recorder.RulesTests', 'test_recorder.TrackerTests',
-             'test_tracker.TrackerTests', 'test_tracker.ColourTests']
+             'test_tracker.TrackerTests', 'test_tracker.ColourTests',
+             'test_webview.RecorderControlTests', 'test_service_ready']
 REMOTE = '~/sd5531'
 DISK = '/mnt/sd5531-data'
 RECORDINGS = DISK + '/camera/recordings'
@@ -141,9 +148,11 @@ def load_config():
 # ---------------------------------------------------------------- SSH
 
 def ssh_base(cfg, strict='yes'):
-    return ['ssh', '-S', SOCKET, '-o', 'HostKeyAlias=' + cfg['ssh_host_key_alias'],
-            '-o', 'StrictHostKeyChecking=' + strict, '-o', 'ConnectTimeout=8',
-            f"{cfg['ssh_user']}@{cfg['rock_ip']}"]
+    cmd = ['ssh', '-S', SOCKET, '-o', 'HostKeyAlias=' + cfg['ssh_host_key_alias'],
+           '-o', 'StrictHostKeyChecking=' + strict, '-o', 'ConnectTimeout=8']
+    if cfg.get('recorder_only'):
+        cmd += ['-o', 'BatchMode=yes', '-o', 'ProxyCommand=/usr/bin/false']
+    return cmd + [f"{cfg['ssh_user']}@{cfg['rock_ip']}"]
 
 
 def ssh_alive(cfg):
@@ -155,6 +164,8 @@ def ensure_ssh(cfg):
     """One password prompt opens a shared connection kept for 4 hours."""
     if ssh_alive(cfg):
         return
+    if cfg.get('recorder_only'):
+        fail('仅录制程序模式须使用已打开的 SSH 控制连接，不会重新登录。')
     if os.path.exists(SOCKET):
         os.remove(SOCKET)
     say('连接 ROCK。出现 password 提示时，输入 ROCK 的登录密码。')
@@ -312,7 +323,7 @@ def remote_digest(cfg):
 
 
 def deploy(cfg, digest):
-    """Copy the recorder code (the ROCK has no rsync); keeps config.json and the detection area."""
+    """Test a staged copy before publishing code; leave configuration in place."""
     if remote_digest(cfg) == digest:
         say('  ✓ ROCK 上的程序与本仓库一致')
         return
@@ -320,15 +331,40 @@ def deploy(cfg, digest):
     with tarfile.open(fileobj=buf, mode='w:gz') as tar:
         for f in CODE:
             tar.add(SRC / f, arcname=f)
-    rock(cfg, f'mkdir -p {REMOTE}/recorder && tar xzf - -C {REMOTE}/recorder', data=buf.getvalue())
+    destination = f'{REMOTE}/recorder'
+    suite = ' '.join(SELF_TEST)
+    files = ' '.join(CODE)
+    code = (
+        f'mkdir -p {destination} && stage=$(mktemp -d {destination}/.deploy.XXXXXX) || exit 1; '
+        'trap \'rm -rf -- "$stage"\' EXIT; tar xzf - -C "$stage" && '
+        f'(cd "$stage" && python3 -m unittest -q {suite}) && '
+        f'(cd "$stage" && mv -f {files} ..)'
+    )
+    rock(cfg, code, data=buf.getvalue(), timeout=300)
     if remote_digest(cfg) != digest:
         fail('部署后 ROCK 上的文件校验不一致。')
-    say('  ✓ 程序已部署到 ROCK（SHA-256 核对一致）')
-    r = rock(cfg, f'cd {REMOTE}/recorder && python3 -m unittest -q ' + ' '.join(SELF_TEST), check=False, timeout=300)
-    tail = (r.stderr.decode(errors='replace').strip().splitlines() or [''])[-1]
-    if r.returncode:
-        fail(f'ROCK 上的自检没通过：{tail}')
-    say(f'  ✓ 自检：{tail}')
+    say('  ✓ ROCK 上的暂存副本自检通过；部署后 SHA-256 核对一致')
+
+
+USER_UNITS = '"${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"'
+
+
+def check_user_manager(cfg):
+    command = (
+        'if [ "$(loginctl show-user "$(id -un)" -p Linger --value)" != yes ]; then '
+        'loginctl --no-ask-password enable-linger || exit; fi; '
+        'systemctl --user show-environment >/dev/null'
+    )
+    result = rock(cfg, command, check=False)
+    if result.returncode:
+        fail('不能启用 systemd 用户服务。请让管理员运行 sudo loginctl enable-linger <登录用户名>，'
+             '再核对 systemctl --user 是否可用。\n' + result.stderr.decode(errors='replace').strip())
+
+
+def install_user_units(cfg):
+    units = ' '.join(UNITS)
+    rock(cfg, f'cd {REMOTE}/recorder && systemd-analyze --user verify {units} && mkdir -p {USER_UNITS} && '
+              f'install -m 0644 {units} {USER_UNITS} && systemctl --user daemon-reload')
 
 
 def recording_dir(cam):
@@ -466,8 +502,12 @@ def wait_running(cam, seconds=25):
     while time.time() < end:
         s = status_json(cam)
         r = s and s.get('recorder')
-        if r and s['board_time'] - r['t'] < 5 and r['segmenter_alive'] and r['detector_alive']:
-            return s
+        if r and 0 <= s['board_time'] - r['t'] < 5 and r['segmenter_alive'] and r['detector_alive']:
+            try:
+                if json.loads(api(cam, '/api/summary'))['recorder']['fresh']:
+                    return s
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
         time.sleep(1)
     return None
 
@@ -478,17 +518,17 @@ def restart_recorder(cfg, cam, digest, config):
     revision = hashlib.sha256(json.dumps([digest, config], sort_keys=True).encode()).hexdigest()
     marker = f'{REMOTE}/recorder/{name}.applied'
     restart = rock_text(cfg, f'cat {marker} 2>/dev/null', check=False).strip() != revision
-    if restart:
-        rock(cfg, f'sh {REMOTE}/recorder/stop.sh {name}', timeout=60)
-        # An updated webview or config needs a reload during deployment.
-        rock(cfg, f'cd {REMOTE}/recorder && python3 webview.py --config {name} --stop-webview',
-             timeout=60)
-    out = rock_text(cfg, f'sh {REMOTE}/recorder/start.sh {name} </dev/null').strip()
-    say('  ' + (out or '已在运行'))
+    recorder_unit, web_unit = (f'sd5531-{service}@{name}.service' for service in ('recorder', 'webview'))
+    enabled_web = f'{USER_UNITS}/default.target.wants/{web_unit}'
+    transition = 'restart' if restart else 'start'
+    rock(cfg, f'cd {REMOTE}/recorder && '
+              f'if [ ! -L {enabled_web} ]; then '
+              f'python3 webview.py --config {name} --stop-webview && sh stop.sh {name} || exit; fi; '
+              f'systemctl --user enable {recorder_unit} {web_unit} && '
+              f'systemctl --user {transition} {recorder_unit} {web_unit}', timeout=120)
     s = wait_running(cam)
     if not s:
-        suffix = '' if name == 'config.json' else f'-{Path(name).stem}'
-        fail(f'录制程序没有正常运行。查看 ROCK 上的 /tmp/recorder{suffix}.out 和 /tmp/webview{suffix}.out。')
+        fail(f'录制程序没有正常运行。查看 ROCK 上的 journalctl --user -u {recorder_unit} -u {web_unit}。')
     if restart:
         rock(cfg, f'cat > {marker}', data=(revision + '\n').encode())
     return s
@@ -618,7 +658,20 @@ def cmd_start(args):
     if sys.version_info < (3, 9) or not shutil.which('ssh'):
         fail('本机需要 Python 3.9+ 和 ssh。')
     cfg = load_config()
+    cfg['recorder_only'] = args.recorder_only
     cameras = selected_cameras(cfg, args.camera)
+    if args.recorder_only:
+        ensure_ssh(cfg)
+        rock_prereqs(cfg)
+        check_user_manager(cfg)
+        configs = [json.loads(rock_text(cfg, f"cat {REMOTE}/recorder/{cam['config']}")) for cam in cameras]
+        digest = code_digest()
+        deploy(cfg, digest)
+        install_user_units(cfg)
+        for cam, config in zip(cameras, configs):
+            restart_recorder(cfg, cam, digest, config)
+            say(f"  ✓ {cam['id']} 录制和网页已运行，开机自启已启用")
+        return
     say('1. 网络（只检查，不修改）')
     if not check_network(cfg, cameras):
         fail('有设备连不上：确认本机连着团队路由器、ROCK 和摄像头已通电。')
@@ -626,12 +679,14 @@ def cmd_start(args):
     ensure_ssh(cfg)
     sudo = Sudo(cfg)
     rock_prereqs(cfg)
+    check_user_manager(cfg)
     cfg['tailscale_ip'] = tailscale_ip(cfg)
     check_disk(cfg, sudo, cameras)
     board_clock(cfg, sudo)
     say('\n3. 录制程序')
     digest = code_digest()
     deploy(cfg, digest)
+    install_user_units(cfg)
     frames = [start_camera(cfg, cam, digest) for cam in cameras]
     say('\n4. Node-RED 与 MongoDB')
     ensure_flow(cfg)
@@ -685,6 +740,7 @@ def cmd_status(args):
 
 def cmd_stop(args):
     cfg = load_config()
+    cfg['recorder_only'] = args.recorder_only
     cameras = selected_cameras(cfg, args.camera)
     ensure_ssh(cfg)
     failed = []
@@ -704,7 +760,11 @@ def main(argv=None):
     p.add_argument('command', nargs='?', default='start', choices=['start', 'status', 'stop'])
     p.add_argument('--camera', metavar='ID', help='limit to one configured camera')
     p.add_argument('--no-browser', action='store_true', help='start: do not open the dashboard page')
+    p.add_argument('--recorder-only', action='store_true',
+                   help='start/stop: use existing SSH; do not update site config, clocks, clips or Node-RED')
     args = p.parse_args(argv)
+    if args.recorder_only and args.command == 'status':
+        p.error('--recorder-only applies to start and stop')
     {'start': cmd_start, 'status': cmd_status, 'stop': cmd_stop}[args.command](args)
 
 

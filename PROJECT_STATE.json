@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "repository_version": "1.5.0",
-  "updated_on": "2026-12-04",
+  "updated_on": "2026-12-10",
   "timezone": "Asia/Hong_Kong",
   "course": {
     "code": "SD5531",
@@ -27,7 +27,7 @@
       "behavior timeline and spatial use",
       "cross-team data alignment"
     ],
-    "immediate_milestone": "Calibrate motion detection on the real enclosure and gecko, confirm p/n, add autostart, stream-loss recovery and endurance tests for recorder 0.3",
+    "immediate_milestone": "Calibrate motion detection on the real enclosure and gecko, confirm p/n, validate boot autostart, stream-loss recovery and endurance",
     "stream_probe": {
       "tested_on": "2026-11-05",
       "environment": "home",
@@ -59,7 +59,9 @@
       },
       "stream_interruption_tested": false,
       "endurance_tested": false,
-      "autostart": false
+      "autostart": true,
+      "autostart_boot_tested": false,
+      "autostart_evidence": "project-camera/deploy/README.md#验证"
     },
     "latency": {
       "tested_on": "2026-11-05",
@@ -105,7 +107,7 @@
       "camera clock, packet timestamps and event alignment",
       "retention policy and pre/post durations",
       "shared timestamps, IDs, event labels and owners",
-      "persistent recording service, shared-baseline school site retest, network endurance and repeated recovery"
+      "recorder recovery after a ROCK reboot, network endurance and repeated recovery"
     ],
     "outside_current_deliverables": [
       "automated health diagnosis",
