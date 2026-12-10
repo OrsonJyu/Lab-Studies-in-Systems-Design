@@ -16,10 +16,10 @@
             <span class="live-tag" :class="{ on: c.liveSrc && !c.down && !isEdit(c) }"><i class="dot"></i>{{ isEdit(c) ? '静止截图 · 设置检测区域' : 'Live stream' }}</span>
             <button type="button" class="btn" v-if="!isEdit(c)" :disabled="!c.configured || c.down" @click="editRoi(c)">设置检测区域</button>
           </div>
-          <div class="live" :class="{ editing: isEdit(c), vacant: !c.configured }" :style="{ aspectRatio: c.aspect, '--ar': c.aspect }" @pointerdown="addPoint(c, $event)">
+          <div class="live" :data-cam="c.id" :class="{ editing: isEdit(c), vacant: !c.configured }" :style="{ aspectRatio: c.aspect, '--ar': c.aspect }" @pointerdown="addPoint(c, $event)">
             <template v-if="c.configured">
-              <img class="live-img" :data-cam="c.id" alt="" v-show="c.liveSrc && !c.down" :src="c.liveSrc"
-                   @load="fitBox(c, $event.target)" @error="liveFailed(c)">
+              <iframe class="live-img" v-if="c.liveSrc && !c.down" :key="c.liveSrc" :srcdoc="liveDoc(c)" tabindex="-1" aria-hidden="true"
+                      @pic="fitBox(c, $event.detail)" @gone="liveFailed(c)"></iframe>
               <svg class="overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
                 <g v-if="isEdit(c)">
                   <polygon class="draft" v-if="edit.pts.length >= 3" :points="pts(edit.pts)"></polygon>
@@ -252,7 +252,7 @@
 export default {
   data() {
     return {
-      cams: [], notice: '正在连接…', gone: false, boot: null, off: null,
+      cams: [], notice: '正在连接…', gone: false, boot: null, seer: null, off: null,
       sys: { d: null, failed: false, hist: [], timer: null, run: 0 },   // board strip: last /camera-api/system reply and 5 minutes of samples
       target: null, busy: '', result: null, sumOpen: false,   // console: selected camera, running action, its outcome
       edit: null,       // detection-area editor: { id, pts, err, busy } for one camera, or null
@@ -412,7 +412,7 @@ export default {
         clock: '—', clockWarn: '', recText: '', recording: false, s: this.blank('—'), more: false,
         rec: null, offset: 0, roi: null, box: null, gecko: null,
         events: [], scenes: [], summary: null, sumFail: false,
-        liveSrc: null, liveOff: false, liveMsg: '', aspect: '16 / 9', dot: [0.01, 0.01]
+        liveSrc: null, liveOff: false, liveMsg: '', seen: false, aspect: '16 / 9', dot: [0.01, 0.01]
       }
     },
 
@@ -441,7 +441,10 @@ export default {
       this.target = list.length ? list[0].id : null
       await this.$nextTick()
       this.fit(); this.drawTimeline()
-      for (const c of this.active) { if (!document.hidden) this.resume(c); this.tick(c) }
+      // The observer reports each picture box once at the start, which opens the streams that are on screen.
+      this.seer = new IntersectionObserver(this.onSeen)
+      for (const el of this.$el && this.$el.querySelectorAll ? this.$el.querySelectorAll('.live:not(.vacant)') : []) this.seer.observe(el)
+      for (const c of this.active) this.tick(c)
     },
     // One loop per configured camera: 1 s while it answers, 10 s after a failure,
     // so a camera that is off does not fill the shared Node-RED log.
@@ -573,12 +576,14 @@ export default {
 
     // ---- detection area overlay and editor. Coordinates are fractions of the picture.
     // The live box takes the picture's aspect ratio, so the SVG covers exactly the picture.
-    fitBox(c, img) {
-      img = img || (this.$el && this.$el.querySelector ? this.$el.querySelector(`.live-img[data-cam="${c.id}"]`) : null)
-      if (!img) return
-      if (img.naturalWidth) c.aspect = `${img.naturalWidth} / ${img.naturalHeight}`
-      const box = img.parentElement
-      c.dot = [5 / (box.clientWidth || 1), 5 / (box.clientHeight || 1)]
+    fitBox(c, pic) {   // pic: the <img> inside the live frame, when a picture has just arrived
+      if (pic && pic.naturalWidth) {
+        const shape = `${pic.naturalWidth} / ${pic.naturalHeight}`
+        // Cameras whose stream has not opened yet (off screen) take this shape too, so their box does not shift when it opens.
+        for (const o of this.active) if (o === c || o.aspect === '16 / 9') o.aspect = shape
+      }
+      const box = this.$el && this.$el.querySelector ? this.$el.querySelector(`.live[data-cam="${c.id}"]`) : null
+      if (box) c.dot = [5 / (box.clientWidth || 1), 5 / (box.clientHeight || 1)]
     },
     editRoi(c) {   // null leaves the editor
       const was = this.edit && this.cam(this.edit.id)
@@ -607,9 +612,25 @@ export default {
       if (ed) { ed.busy = false; ed.err = err }
     },
 
-    // Live view: release the stream when the tab is hidden so the board can stop it.
-    resume(c) {   // a still snapshot while its area is being edited, the stream otherwise
-      c.liveSrc = c.base + (this.isEdit(c) ? '/snapshot.jpg?' : '/live.mjpg?') + Date.now(); c.liveOff = false
+    // Live view: hold a stream only while the tab is visible and its picture is on screen, so the board can stop encoding the rest.
+    resume(c) {   // a still snapshot while its area is being edited, the stream while on screen, nothing otherwise
+      const edit = this.isEdit(c)
+      c.liveSrc = edit || c.seen ? c.base + (edit ? '/snapshot.jpg?' : '/live.mjpg?') + Date.now() : null; c.liveOff = false
+    },
+    // The picture sits in a small document of its own: Safari ends an <img> stream only when its document goes,
+    // not when src is cleared, so every pause would leave one more stream open on the board.
+    liveDoc(c) {
+      const src = c.liveSrc.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      return `<!doctype html><body style="margin:0;overflow:hidden"><img alt="" style="display:block;width:100vw;height:100vh;object-fit:contain" src="${src}" `
+        + `onload="frameElement.dispatchEvent(new parent.CustomEvent('pic',{detail:this}))" onerror="frameElement.dispatchEvent(new parent.Event('gone'))">`
+    },
+    onSeen(entries) {
+      for (const e of entries) {
+        const c = this.cam(e.target.dataset.cam)
+        c.seen = e.isIntersecting
+        // The snapshot under an area being drawn stays as it is; it holds no connection.
+        if (!this.isEdit(c) && (!c.seen || (!document.hidden && !c.down))) this.resume(c)
+      }
     },
     pauseLive(c, why) { c.liveSrc = null; c.liveOff = true; c.liveMsg = why },
     liveFailed(c) { if (!this.gone && c.liveSrc) this.pauseLive(c, '画面中断') },
@@ -690,10 +711,11 @@ export default {
       clearTimeout(this.boot); clearTimeout(this.sys.timer)
       for (const c of this.cams) clearTimeout(c.timer)
       document.removeEventListener('visibilitychange', this.onVisibility)
+      if (this.seer) this.seer.disconnect()
       window.removeEventListener('resize', this.onResize)
       // Leaving the page must end the MJPEG requests, or the boards keep encoding for nobody.
-      const imgs = this.$el && this.$el.querySelectorAll ? this.$el.querySelectorAll('.live-img') : []
-      for (const img of imgs) { img.src = ''; img.removeAttribute('src') }
+      const frames = this.$el && this.$el.querySelectorAll ? this.$el.querySelectorAll('.live-img') : []
+      for (const f of frames) f.remove()
     }
   },
   mounted() {
@@ -828,7 +850,7 @@ export default {
 /* The whole picture fits the column's height: past that the box narrows instead of growing below the fold.
    106px is what sits above the picture in its card (scroll padding, card padding, name row, Live stream row) plus the bottom fade. */
 .sd5531-cam .lives .live { max-width: calc((100cqh - 106px) * var(--ar, 16 / 9)); margin-inline: auto; }
-.sd5531-cam .live-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sd5531-cam .live-img { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
 .sd5531-cam .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .sd5531-cam .overlay .roi { fill: rgba(10, 132, 255, .1); stroke: #64a8ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .sd5531-cam .overlay .draft { fill: rgba(255, 214, 10, .12); stroke: #ffd60a; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
