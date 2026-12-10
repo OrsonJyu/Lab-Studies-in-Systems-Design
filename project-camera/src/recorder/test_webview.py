@@ -82,6 +82,25 @@ class RecorderControlTests(unittest.TestCase):
             find.assert_called_with(config, script=script, subcommand=())
             self.assertEqual(stop.call_args.args[1:], (process, webview.signal.SIGTERM))
 
+    def test_recorder_controls_use_systemd_even_between_restart_attempts(self):
+        config = webview.RECORDER.parent / 'config-camera02.json'
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {'XDG_CONFIG_HOME': folder}):
+            wants = Path(folder) / 'systemd/user/default.target.wants'
+            wants.mkdir(parents=True)
+            (wants / 'sd5531-webview@config-camera02.json.service').symlink_to('../sd5531-webview@.service')
+            self.assertTrue(webview.managed_instance(config))
+            self.assertFalse(webview.managed_instance(config.with_name('config.json')))
+            with patch.object(webview, 'control_lock'), patch.object(webview, 'find_process', return_value=None), \
+                    patch.object(webview.subprocess, 'run') as systemctl, patch.object(webview, 'launch_service') as launch:
+                systemctl.return_value.returncode = 0
+                webview.control_recorder(config, 'stop')
+                webview.control_recorder(config, 'start')
+                prefix = ['/usr/bin/systemctl', '--user']
+                suffix = ['--now', 'sd5531-recorder@config-camera02.json.service']
+                self.assertEqual([call.args[0] for call in systemctl.call_args_list],
+                                 [prefix + ['disable'] + suffix, prefix + ['enable'] + suffix])
+                launch.assert_not_called()
+
     def test_process_logs_are_per_config(self):
         for service in ('recorder', 'webview'):
             with patch.object(webview, 'open', create=True) as log, patch.object(webview.subprocess, 'Popen'):

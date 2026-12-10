@@ -1,0 +1,18 @@
+[Unit]
+Description=SD5531 recorder (%i)
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=%h/sd5531/recorder
+ExecStartPre=/usr/bin/python3 service_ready.py recorder %i
+ExecStart=/usr/bin/python3 recorder.py run --config %i
+Restart=always
+RestartSec=10s
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStartSec=15s
+TimeoutStopSec=40s
+
+[Install]
+WantedBy=default.target

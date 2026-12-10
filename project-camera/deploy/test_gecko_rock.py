@@ -175,12 +175,47 @@ class CameraConsoleTests(unittest.TestCase):
             remote = stack.enter_context(patch.object(gecko_rock, 'rock', side_effect=write))
             self.assertEqual(gecko_rock.restart_recorder(SITE, cam, digest, {}), state)
             self.assertEqual(gecko_rock.restart_recorder(SITE, cam, digest, {}), state)
-        self.assertEqual(len(remote.call_args_list), 3)
-        self.assertEqual([call.args[1] for call in remote.call_args_list[:2]], [
-            'sh ~/sd5531/recorder/stop.sh config-camera02.json',
-            'cd ~/sd5531/recorder && python3 webview.py --config config-camera02.json --stop-webview',
-        ])
+        first, marker, repeat = (call.args[1] for call in remote.call_args_list)
+        units = 'sd5531-recorder@config-camera02.json.service sd5531-webview@config-camera02.json.service'
+        self.assertIn('if [ ! -L ', first)
+        self.assertIn('python3 webview.py --config config-camera02.json --stop-webview && sh stop.sh config-camera02.json',
+                      first)
+        self.assertTrue(first.endswith(f'systemctl --user enable {units} && systemctl --user restart {units}'))
+        self.assertEqual(marker, 'cat > ~/sd5531/recorder/config-camera02.json.applied')
+        self.assertTrue(repeat.endswith(f'systemctl --user enable {units} && systemctl --user start {units}'))
         self.assertEqual(set(stored), {'~/sd5531/recorder/config-camera02.json.applied'})
+
+    def test_recorder_only_start_does_not_reconfigure_the_site(self):
+        cfg = {**SITE, 'cameras': gecko_rock.camera_list(SITE)}
+        with contextlib.ExitStack() as stack:
+            functions = {}
+            for name in ('load_config', 'ensure_ssh', 'rock_prereqs', 'check_user_manager', 'rock_text',
+                         'code_digest', 'deploy', 'install_user_units', 'restart_recorder', 'say',
+                         'ensure_flow', 'check_database', 'ensure_rock_config', 'check_disk',
+                         'camera_clock', 'board_clock', 'copy_old_clips'):
+                functions[name] = stack.enter_context(patch.object(gecko_rock, name))
+            functions['load_config'].return_value = cfg
+            functions['rock_text'].return_value = '{"pre_roll_s":3}'
+            functions['code_digest'].return_value = {'recorder.py': 'code'}
+            gecko_rock.main(['start', '--camera', 'camera02', '--recorder-only'])
+            self.assertTrue(cfg['recorder_only'])
+            functions['install_user_units'].assert_called_once_with(cfg)
+            functions['restart_recorder'].assert_called_once_with(
+                cfg, cfg['cameras'][1], {'recorder.py': 'code'}, {'pre_roll_s': 3})
+            for name in ('ensure_flow', 'check_database', 'ensure_rock_config', 'check_disk',
+                         'camera_clock', 'board_clock', 'copy_old_clips'):
+                functions[name].assert_not_called()
+
+    def test_recorder_only_ssh_never_falls_back_to_new_connection(self):
+        cfg = {**SITE, 'ssh_user': 'radxa', 'ssh_host_key_alias': SITE['rock_ip'], 'recorder_only': True}
+        command = gecko_rock.ssh_base(cfg)
+        self.assertIn('BatchMode=yes', command)
+        self.assertIn('ProxyCommand=/usr/bin/false', command)
+        with patch.object(gecko_rock, 'ssh_alive', return_value=False), \
+                patch.object(gecko_rock.subprocess, 'run') as run, patch.object(gecko_rock, 'say'):
+            with self.assertRaises(SystemExit):
+                gecko_rock.ensure_ssh(cfg)
+            run.assert_not_called()
 
     def test_camera_clock_sets_a_slow_camera_with_its_own_source(self):
         cam = gecko_rock.camera_list(SITE)[1]
