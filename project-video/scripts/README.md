@@ -56,4 +56,17 @@ python3 project-video/scripts/prepare_media.py --only ev-unittests
 
 可以传入 `--only` 和一个或多个文件名（去掉 `.mp4`）单独重建某几条代理。单测录屏先用 `capture_unittests.mjs` 生成，再用 `--only ev-unittests` 把现有录屏加入索引和接触表。
 
+## v3 新素材
+
+```sh
+python3 project-video/scripts/prepare_media.py --only owner-photos ev-filtering-20261204 night-hand-19khz
+```
+
+- `ev-filtering-20261204.mp4` 长 49.833 秒。稳定区间为 0.2–3.6、6.7–7.55、9.35–13.3、15.0–18.8、19.3–23.5、24.1–26.0、30.8–33.5 秒。20–23 秒最清楚地显示手、检测框与轨迹，可裁到左侧摄像头区。
+- 路由器在 7–13 秒每 0.25 秒复核一帧，仅见机身品牌和指示标记，未见可读便条或数据标签。复核图为 `sheets/router-check-ev-filtering-20261204.jpg`。
+- `images/photo-router-disk-apart.jpg` 展示拉开路由器与硬盘的距离。`images/photo-rock-disk-board.jpg` 展示木板上的 ROCK 4C+ 和 2 TB 硬盘。
+- `images/photo-rack-router-masked.jpg` 的便条已用不透明色块覆盖，四周各留 15% 余量。接触图从已遮盖的代理裁出，见 `sheets/mask-check-photo-rack-router.jpg`。
+- `images/photo-console-20261204.png` 是 12 月 4 日晚的旧中文控制台，仅作小图使用。
+- 夜间手测的亮度突变发生在 30 fps 代理的第 704 帧，约 23.467 秒。第 747 帧（24.900 秒）恢复可辨识的正常曝光。`index.json` 按从 0 开始计数，区间为 `[704, 747)`。
+
 现场录屏的时长、时间点和可用性见 [录屏清单](../public/media/screens/README.md)。

@@ -20,6 +20,16 @@ from redaction_tracks import REPLACED, TRACKS
 PROJECT = Path(__file__).resolve().parents[1]
 MEDIA = PROJECT / "public/media"
 NIGHT = "camera01-20261209-202929-28e833-night-hand-19khz"
+OWNER_PHOTOS = (
+    ("router-disk-spaced-apart-table.jpg", "photo-router-disk-apart.jpg",
+     "Router and 2 TB disk dock spaced apart on a table for the Wi-Fi fix."),
+    ("rock-and-2tb-disk-on-board.jpg", "photo-rock-disk-board.jpg",
+     "ROCK 4C+ and Seagate 2 TB disk on a wooden board."),
+    ("rack-router-cables-HAS-WIFI-NOTE.jpg", "photo-rack-router-masked.jpg",
+     "Router and cabling in the rack, with the handwritten label covered."),
+    ("console-20261204-evening-timeline.png", "photo-console-20261204.png",
+     "Early Chinese console showing the evening timeline on 4 December."),
+)
 
 
 @dataclass(frozen=True)
@@ -102,6 +112,11 @@ def evidence_sources(library):
              "On-site hand comparison in the early web view; face blurred in the camera feed.",
              ((0.1, 1.3), (3.5, 7.8), (8.75, 13), (24.3, 27.5), (30.5, 37.6)),
              phone=True, blur=True),
+        Shot("ev-filtering-20261204", Path.home() / "Downloads/IMG_2395.MOV",
+             "Hand movement and detection overlays on the early camera console on 4 December.",
+             ((0.2, 3.6), (6.7, 7.55), (9.35, 13.3), (15.0, 18.8),
+              (19.3, 23.5), (24.1, 26), (30.8, 33.5)),
+             phone=True),
     ]
 
 
@@ -207,6 +222,63 @@ def make_review_sheet(video, output, duration, width, height, scale, tracks):
     sheet.save(output, quality=86)
 
 
+def prepare_owner_photos(directory, stage):
+    rows = []
+    for original, filename, description in OWNER_PHOTOS:
+        source = directory / original
+        output = stage / "images" / filename
+        with Image.open(source) as original_image:
+            width, height = original_image.size
+            review = {}
+            if filename == "photo-rack-router-masked.jpg":
+                if (width, height) != (2000, 1500) or original_image.getexif().get(274, 1) != 1:
+                    raise ValueError("Review the router photo mask after a change in dimensions or orientation")
+                image = original_image.convert("RGB")
+                x0, y0, x1, y1 = (865, 380, 1190, 465)
+                mx, my = ceil((x1 - x0) * 0.15), ceil((y1 - y0) * 0.15)
+                bounds = (x0 - mx, y0 - my, x1 + mx, y1 + my)
+                ImageDraw.Draw(image).rectangle(bounds, fill="#15191f")
+                image.save(output, quality=96, subsampling=0)
+                check = "sheets/mask-check-photo-rack-router.jpg"
+                with Image.open(output) as masked_image:
+                    masked_image.crop((bounds[0] - 100, bounds[1] - 75,
+                                       bounds[2] + 100, bounds[3] + 85)).save(stage / check, quality=96)
+                review["mask_check"] = check
+            else:
+                shutil.copyfile(source, output)
+            if filename == "photo-console-20261204.png":
+                review["editorial_use"] = "Small inset only; early Chinese console."
+        rows.append({"name": f"images/{filename}", "source": str(source), "duration_s": None,
+                     "width": width, "height": height,
+                     "orientation": "portrait" if height > width else "landscape",
+                     "description": description, "stable_ranges": [], **review})
+    return rows
+
+
+def filtering_router_review(video, output):
+    """Show the router once per quarter second at native proxy crop resolution."""
+    width, height = 768, 504
+    start, last = 7, 13
+    columns = 5
+    count = (last - start) * 4 + 1
+    sheet = Image.new("RGB", (columns * width, ceil(count / columns) * (height + 24)), "#171b20")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=16)
+    with TemporaryDirectory(dir=output.parent) as folder:
+        ffmpeg("-v", "error", "-ss", start, "-i", video, "-frames:v", count,
+               "-vf", f"fps=4:round=up,crop={width}:{height}:1152:250",
+               "-q:v", "2", Path(folder) / "%03d.jpg")
+        frames = sorted(Path(folder).glob("*.jpg"))
+        if len(frames) != count:
+            raise ValueError(f"Router review needs {count} frames; got {len(frames)}")
+        for i, frame in enumerate(frames):
+            x, y = (i % columns) * width, (i // columns) * (height + 24)
+            with Image.open(frame) as image:
+                sheet.paste(image, (x, y))
+            draw.text((x + 7, y + height + 3), f"{start + i / 4:.2f} s", font=font, fill="white")
+    sheet.save(output, quality=90)
+
+
 def proxy(shot, stage):
     width, height = (1080, 1920) if shot.portrait else (1920, 1080)
     high_resolution_phone = shot.phone and shot.source.suffix.lower() == ".mov"
@@ -269,6 +341,23 @@ def proxy(shot, stage):
         command.unlink()
     if shot.editorial_use:
         entry["editorial_use"] = shot.editorial_use
+    if shot.name == "ev-filtering-20261204":
+        review = "sheets/router-check-ev-filtering-20261204.jpg"
+        filtering_router_review(output, stage / review)
+        entry["router_review"] = review
+        entry["detection_box_ranges"] = [[15.0, 18.8], [19.3, 23.5], [24.1, 26.0]]
+        entry["editing_notes"] = ("Use 20–23 s for the clearest moving hand and detection boxes; "
+                                  "crop to the camera pane to avoid the early Chinese interface.")
+    if shot.name == "night-hand-19khz":
+        entry["day_night_transition"] = {
+            "proxy_fps": 30,
+            "frame_index_base": 0,
+            "start_frame": 704,
+            "end_frame_exclusive": 747,
+            "start_s": round(704 / 30, 6),
+            "end_s": 747 / 30,
+            "description": "Exposure jumps on frame 704 and returns to a stable image at frame 747.",
+        }
     return entry
 
 
@@ -389,6 +478,8 @@ def main():
     parser.add_argument("--only", nargs="+", metavar="NAME", help="Rebuild just these proxy stems")
     args = parser.parse_args()
     shots = sources(args.library, args.archive)
+    owner_dir = args.library / "outcomes/final-demo-video/owner-material-2026-12-12"
+    build_owner_photos = not args.only or "owner-photos" in args.only
     if args.gecko_source:
         shots.append(Shot("gecko-live-20261204", args.gecko_source.resolve(),
                           "Live animal event from the 4 Dec deployment."))
@@ -396,7 +487,8 @@ def main():
     build_grid = not args.only or "ev-firstrun-grid" in args.only
     index_takes = ["ev-unittests.mp4", "screens/hiding-habitat.mp4"]
     if args.only:
-        unknown = set(args.only) - {shot.name for shot in shots} - {"ev-firstrun-grid", "ev-unittests"}
+        unknown = (set(args.only) - {shot.name for shot in shots}
+                   - {"ev-firstrun-grid", "ev-unittests", "owner-photos"})
         if unknown:
             parser.error("unknown proxy stems: " + ", ".join(sorted(unknown)))
         if "ev-unittests" in args.only and not (MEDIA / "ev-unittests.mp4").is_file():
@@ -408,6 +500,8 @@ def main():
         "ai_flicker_bands.png", "ai_background_learning.png", "ai_data_flow_hero.png",
     )]
     required = [shot.source for shot in shots]
+    if build_owner_photos:
+        required += [owner_dir / original for original, _, _ in OWNER_PHOTOS]
     if not args.only:
         required += [*stills, metadata]
     missing = [str(path) for path in required
@@ -427,6 +521,8 @@ def main():
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             index.extend(pool.map(build, shots))
+        if build_owner_photos:
+            index.extend(prepare_owner_photos(owner_dir, stage))
         if build_grid:
             print("ev-firstrun-grid", flush=True)
             index.append(first_run_grid(args.library, stage))
