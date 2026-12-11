@@ -64,7 +64,7 @@ const Cooling: React.FC = () => {
       <Footage shot={SHOTS.rockCooling} push={0.05} />
       <AbsoluteFill style={{backgroundColor: 'rgba(8,13,16,0.74)'}} />
       <Cards>
-        <Metric card={card('server', 'metric', 3)} at={8} size={128} color={C.orange} style={{flex: 1, height: 380}} />
+        <Metric card={card('server', 'metric', 3)} at={2} size={128} color={C.orange} style={{flex: 1, height: 380}} />
         <Panel style={{flex: 1, height: 380, display: 'flex', flexDirection: 'column', gap: 16, ...enter(frame, 168)}}>
           <div style={type.eyebrow}>{upgrade.label}</div>
           <div style={{...type.title, fontSize: 60, lineHeight: 1.15, marginTop: 8}}>{upgrade.note}</div>
@@ -93,7 +93,7 @@ export const Server: React.FC = () => (
         backup: (
           <AbsoluteFill style={{backgroundColor: C.bg}}>
             <Cards>
-              <Metric card={card('server', 'metric', 1)} at={8} size={128} style={{flex: 1, height: 380}} />
+              <Metric card={card('server', 'metric', 1)} at={0} size={128} style={{flex: 1, height: 380}} />
               <Metric card={card('server', 'metric', 2)} at={138} size={128} color={C.green} style={{flex: 1, height: 380}} />
             </Cards>
           </AbsoluteFill>

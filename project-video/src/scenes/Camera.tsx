@@ -81,7 +81,7 @@ const NightClip: React.FC = () => {
 const Numbers: React.FC = () => (
   <AbsoluteFill style={{backgroundColor: C.bg, flexDirection: 'row', gap: 48, padding: `248px ${M}px 0`}}>
     {[3, 4, 1].map((n, i) => (
-      <Metric key={n} card={card('camera', 'metric', n)} at={6 + i * 8} size={62} style={{flex: 1, height: 330}} />
+      <Metric key={n} card={card('camera', 'metric', n)} at={i * 8} size={62} style={{flex: 1, height: 330}} />
     ))}
   </AbsoluteFill>
 );
@@ -92,7 +92,7 @@ const Flicker: React.FC = () => {
   const scale = 0.6;
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
-      <div style={{position: 'absolute', left: M, top: 168, width: 1920 * scale, height: 840 * scale, borderRadius: 24, overflow: 'hidden', border: `1px solid ${C.hairline}`, ...enter(frame, 4)}}>
+      <div style={{position: 'absolute', left: M, top: 168, width: 1920 * scale, height: 840 * scale, borderRadius: 24, overflow: 'hidden', border: `1px solid ${C.hairline}`, ...enter(frame, 0)}}>
         {hasMedia(IMAGES.flicker) ? (
           <Img src={staticFile(IMAGES.flicker)} style={{position: 'absolute', width: 1920 * scale, top: -40 * scale}} />
         ) : (

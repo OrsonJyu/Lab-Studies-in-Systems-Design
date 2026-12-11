@@ -104,7 +104,7 @@ const History: React.FC = () => {
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <div style={{position: 'absolute', left: M, top: 176, width: 820, display: 'flex', flexDirection: 'column', gap: 32}}>
-        <Metric card={card('thermal', 'metric', 1)} at={8} size={120} color={C.orange} />
+        <Metric card={card('thermal', 'metric', 1)} at={0} size={120} color={C.orange} />
         <Metric card={card('thermal', 'metric', 0)} at={170} size={56} />
       </div>
       <svg width={760} height={420} style={{position: 'absolute', left: 1064, top: 200}}>

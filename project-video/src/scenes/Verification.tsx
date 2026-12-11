@@ -37,9 +37,9 @@ const Trace: React.FC = () => {
   const hashColor = matched > 0.5 ? C.green : C.text;
   return (
     <AbsoluteFill style={{backgroundColor: C.bg, padding: `136px ${M}px 0`}}>
-      <div style={{...type.mono, fontSize: 40, ...enter(frame, 6)}}>{FACTS.eventId}</div>
+      <div style={{...type.mono, fontSize: 40, ...enter(frame, 0)}}>{FACTS.eventId}</div>
       <div style={{display: 'flex', gap: 40, marginTop: 28}}>
-        <Step title={TRACE.steps[0]} at={14}>
+        <Step title={TRACE.steps[0]} at={4}>
           <div style={{position: 'relative', height: 280, borderRadius: 12, overflow: 'hidden'}}>
             <Footage shot={SHOTS.nightHandTrace} push={0.02} compact />
           </div>
@@ -103,9 +103,9 @@ const Overnight: React.FC = () => {
     <AbsoluteFill style={{backgroundColor: C.bg, padding: `176px ${M}px 0`}}>
       <div style={{display: 'flex', gap: 72}}>
         <div style={{width: 720}}>
-          <div style={{...type.eyebrow, ...enter(frame, 6)}}>{run.label}</div>
-          <div style={{...type.mono, fontSize: 104, letterSpacing: '-0.04em', marginTop: 20, ...enter(frame, 10)}}>{FACTS.overnight.duration}</div>
-          <div style={{...type.body, fontSize: 32, color: C.dim, marginTop: 12, ...enter(frame, 16)}}>
+          <div style={{...type.eyebrow, ...enter(frame, 0)}}>{run.label}</div>
+          <div style={{...type.mono, fontSize: 104, letterSpacing: '-0.04em', marginTop: 20, ...enter(frame, 3)}}>{FACTS.overnight.duration}</div>
+          <div style={{...type.body, fontSize: 32, color: C.dim, marginTop: 12, ...enter(frame, 8)}}>
             {OVERNIGHT.cameras} · {OVERNIGHT.empty}
           </div>
           <Metric card={card('verification', 'metric', 0)} at={392} size={56} style={{marginTop: 48, width: 560}} />
@@ -135,7 +135,7 @@ const Overnight: React.FC = () => {
 const History: React.FC = () => (
   <AbsoluteFill style={{backgroundColor: C.bg, flexDirection: 'row', gap: 48, padding: `248px ${M}px 0`}}>
     {[1, 2, 3].map((n, i) => (
-      <Metric key={n} card={card('verification', 'metric', n)} at={[8, 210, 300][i]} size={54} color={n === 3 ? C.green : C.text} style={{flex: 1, height: 330}} />
+      <Metric key={n} card={card('verification', 'metric', n)} at={[0, 210, 300][i]} size={54} color={n === 3 ? C.green : C.text} style={{flex: 1, height: 330}} />
     ))}
   </AbsoluteFill>
 );
@@ -147,7 +147,7 @@ const Tests: React.FC = () => {
   const count = Math.round(FACTS.unitTests * ramp(frame, 8, 30));
   return (
     <AbsoluteFill style={{backgroundColor: C.bg, alignItems: 'center', paddingTop: 200}}>
-      <div style={{...type.eyebrow, ...enter(frame, 4)}}>{tests.label}</div>
+      <div style={{...type.eyebrow, ...enter(frame, 0)}}>{tests.label}</div>
       <div style={{display: 'flex', alignItems: 'baseline', gap: 48, marginTop: 24}}>
         <div style={{...type.mono, fontSize: 280, letterSpacing: '-0.05em', lineHeight: 1}}>{count}</div>
         <div style={{...type.mono, fontSize: 120, color: C.green, opacity: ramp(frame, 40, 12)}}>{status}</div>

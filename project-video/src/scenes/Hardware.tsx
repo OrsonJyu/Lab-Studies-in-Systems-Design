@@ -102,9 +102,9 @@ const WifiTest: React.FC = () => {
   const after = 176;
   return (
     <AbsoluteFill style={{backgroundColor: C.bg, padding: `152px ${M}px 0`}}>
-      <div style={{...type.eyebrow, ...enter(frame, 4)}}>{test.label}</div>
+      <div style={{...type.eyebrow, ...enter(frame, 0)}}>{test.label}</div>
       <div style={{display: 'flex', gap: 48, marginTop: 32}}>
-        <Panel style={{flex: 1, padding: 0, ...enter(frame, 10)}}>
+        <Panel style={{flex: 1, padding: 0, ...enter(frame, 3)}}>
           <svg width={840} height={340} viewBox="0 0 840 340">
             <Device x={244} />
             <Device x={376} router />

@@ -9,7 +9,7 @@ export const OpenIssues: React.FC = () => {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{backgroundColor: C.bg, padding: `184px ${M}px 0`}}>
-      <div style={{...type.title, fontSize: 104, ...enter(frame, 8)}}>{OPEN_ISSUES}</div>
+      <div style={{...type.title, fontSize: 104, ...enter(frame, 0)}}>{OPEN_ISSUES}</div>
       <div style={{marginTop: 72}}>
         {cards('open-issues', 'step').map((issue, i) => (
           <div
@@ -20,7 +20,7 @@ export const OpenIssues: React.FC = () => {
               gap: 48,
               padding: '36px 0',
               borderTop: `1px solid ${C.hairline}`,
-              ...enter(frame, 40 + i * 90),
+              ...enter(frame, 24 + i * 90),
             }}
           >
             <div style={{...type.mono, fontSize: 28, color: C.dim, width: 56}}>{issue.number}</div>

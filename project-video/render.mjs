@@ -10,19 +10,22 @@ const raw = path.resolve('tmp/render.mp4');
 mkdirSync(path.dirname(raw), {recursive: true});
 mkdirSync(path.dirname(out), {recursive: true});
 
-execFileSync('npx', ['remotion', 'render', 'src/index.ts', 'GeckoDemo', raw], {stdio: 'inherit'});
+// SKIP_RENDER=1 reuses tmp/render.mp4 and only redoes the loudness pass.
+if (!process.env.SKIP_RENDER) execFileSync('npx', ['remotion', 'render', 'src/index.ts', 'GeckoDemo', raw], {stdio: 'inherit'});
 
 const loudness = (file) => {
-  const {stderr} = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-i', file, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], {encoding: 'utf8'});
-  return JSON.parse(stderr.slice(stderr.lastIndexOf('{')));
+  const {stderr} = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-i', file, '-vn', '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], {encoding: 'utf8'});
+  const report = stderr.match(/\{[^{}]*"input_i"[^{}]*\}/);
+  if (!report) throw new Error(`ffmpeg gave no loudness report for ${file}:\n${stderr.slice(-600)}`);
+  return JSON.parse(report[0]);
 };
 
-// One fixed gain keeps the fades as rendered. The limiter only matters if the gain would push peaks past −1 dBTP.
+// One fixed gain keeps the fades as rendered. It is held back if it would push the true peak past −1 dBTP.
 const before = loudness(raw);
-const gain = TARGET_LUFS - Number(before.input_i);
+const gain = Math.min(TARGET_LUFS - Number(before.input_i), -1 - Number(before.input_tp));
 execFileSync(
   'ffmpeg',
-  ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'copy', '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.89`, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', out],
+  ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'copy', '-af', `volume=${gain.toFixed(2)}dB`, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', out],
   {stdio: 'inherit'},
 );
 const after = loudness(out);
