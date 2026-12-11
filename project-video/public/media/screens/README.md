@@ -31,16 +31,24 @@
 
 ## hiding-habitat.mp4 · 15.93 s
 
-可用 Yes（界面和历史数据）。Dashboard 显示设备 Offline，内嵌热图在等待数据。History 显示已保存的温湿度等读数。
+**do not use (other team)**。该录屏仅在本地留档，v2 不使用。
 
 - 00:00 Hiding Dashboard，温湿度、体重及设备状态
 - 00:08 Hiding History，查看已保存的气候数据
 
 ## nodered-tab-bar.mp4 · 12.57 s
 
-可用 Yes。编辑器直接打开。剪辑可取顶部标签栏，画布和侧栏内容已遮住。
+可用 Yes。编辑器直接打开，画布和侧栏内容已遮住。v2 只取开头 00:00–00:03 的标签栏，避免后半段切到 Hiding。
 
 - 00:00 Node-RED 流程标签栏
 - 00:03 切换至 SD5531 · Camera recorder
 - 00:06 切换至 Thermal_History
 - 00:10 切换至 Hiding
+
+## v2 补充取证
+
+| 取证 | 结果 |
+| --- | --- |
+| 12 月 8–9 日隔夜录像时间轴 | 无录屏。现场控件最长 24 小时，实测只显示 12 月 11 日，页面没有日期选择。 |
+| 12 月 9 日改动前的滚动条纹 | 未找到。三路事件接口各返回 500 条，最早可见日期是 12 月 11 日。 |
+| `../ev-unittests.mp4` · 7.47 秒 | 可用。00:00 运行命令，约 00:03 跳到实跑结果 `Ran 84 tests in 86.886s` 和 `OK`。录制来自 `origin/code/console-v2` 的 `ab19f9f` 快照。 |

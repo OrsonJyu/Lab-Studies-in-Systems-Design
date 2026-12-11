@@ -2,16 +2,19 @@
 """Build silent editing proxies, one-second contact sheets and the temporary score."""
 
 from dataclasses import dataclass
-from math import ceil, pi
+from concurrent.futures import ThreadPoolExecutor
+from math import ceil, floor, pi
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import argparse
+import fcntl
 import json
 import re
 import shutil
 import subprocess
 
 from PIL import Image, ImageDraw, ImageFont
+from redaction_tracks import REPLACED, TRACKS
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -28,6 +31,8 @@ class Shot:
     phone: bool = False
     portrait: bool = False
     limit: float | None = None
+    blur: bool = False
+    editorial_use: str | None = None
 
 
 def sources(library, archive):
@@ -42,18 +47,18 @@ def sources(library, archive):
         Shot("raw-undershelf-wiring", phone / "88fba1d68265bcde2ca6a21da47243d5.mp4",
              "Wiring below the rack shelf.", ((0.2, 2.7),),
              phone=True, portrait=True, limit=6),
-        Shot("raw-router-conduit", phone / "a287febdb5d189009e0d056eaf545af7.mp4",
-             "Router ports, cable bundle, conduit and camera bracket.",
-             ((11.6, 13.5),), phone=True, portrait=True),
+        Shot("raw-router-conduit-masked", phone / "a287febdb5d189009e0d056eaf545af7.mp4",
+             "Router ports, cable bundle, conduit and camera bracket, with labels masked.",
+             ((0.25, 1.75), (3.8, 8.25), (11.6, 13.5), (17, 17.9)), phone=True, portrait=True),
         Shot("raw-thermal-hand", phone / "e91d88d56da785db7779394ea6706d5f.mp4",
              "Hand test of the thermal sensor beside the laptop heatmap.",
              ((5.8, 9.4),), phone=True),
-        Shot("raw-rock-router-hdd", phone / "eab7da0267f1682416eda251075313dd.mp4",
-             "ROCK board and fan, router LEDs and external disk dock.",
-             ((0.4, 12.2), (21.4, 22.1)), phone=True),
-        Shot("raw-ip-camera-mount", phone / "fc95ed0bbd8524847ab40ec31aa448c6.mp4",
-             "Close-ups of the IP camera mount, ROCK and router.",
-             ((0.3, 5.4),), phone=True, portrait=True),
+        Shot("raw-rock-router-hdd-masked", phone / "eab7da0267f1682416eda251075313dd.mp4",
+             "ROCK board and fan, router LEDs and disk dock, with router labels masked.",
+             ((0.4, 12.2), (15.25, 17.45), (21.4, 22.1)), phone=True),
+        Shot("raw-ip-camera-mount-masked", phone / "fc95ed0bbd8524847ab40ec31aa448c6.mp4",
+             "Camera mount, ROCK and shelf router, with router labels masked.",
+             ((0.3, 5.4), (19.15, 21.0)), phone=True, portrait=True),
         Shot("night-hand-19khz", a5 / f"{NIGHT}.mp4",
              "Night-time hand test with the 19 kHz enclosure lights.",
              ((0, 14.4), (17.8, 23.3), (25.2, 26.1))),
@@ -65,7 +70,7 @@ def sources(library, archive):
              ((73.3, 80.7),)),
         Shot("a5-hiding", screen / "V6-hiding.mp4",
              "Hiding dashboard and stored history during a device outage.",
-             ((3, 28), (30.5, 40), (41.4, 46), (48.5, 53), (66.2, 75))),
+             editorial_use="do not use (other team)"),
         Shot("a3-ring-buffer-timeline", a3 / "21_Video_ring_buffer_timeline.mp4",
              "Assignment 3 ring buffer and timeline interface.", ((0, 20.9),)),
         Shot("a3-hand-vs-toy-gecko", a3 / "22_Video_hand_vs_gecko_replay.mp4",
@@ -74,6 +79,29 @@ def sources(library, archive):
              "Assignment 3 tracked toy gecko in a desk-test enclosure.", ((0, 30),)),
         Shot("a3-toy-gecko-raw", a3 / "24_Video_raw_clip_gecko_pulled.mp4",
              "Assignment 3 raw clip of a toy gecko being pulled across the enclosure.", ((0, 20.9),)),
+        *evidence_sources(library),
+    ]
+
+
+def evidence_sources(library):
+    files = library / "localdata/presentation-raw/Photos-Videos"
+    return [
+        Shot("ev-latency-clock", files / "IMG_1901.MOV",
+             "IP camera pointed at a running laptop clock during the home latency test.",
+             ((0.5, 8), (11.5, 16.3), (20, 29.8)), phone=True, portrait=True),
+        Shot("ev-handtest-1", files / "IMG_1902.MOV",
+             "Home hand-trigger test in the early web view; development terminal obscured.",
+             ((3.5, 12), (22, 29), (38, 48), (52.5, 58)), phone=True),
+        Shot("ev-handtest-2", files / "IMG_1903.MOV",
+             "Early web-view replay showing pre-roll and hand entry; desktop details obscured.",
+             ((7.5, 13), (26, 35), (43, 50), (60.5, 67.5)), phone=True),
+        Shot("ev-toygecko-onsite", files / "IMG_1908.MOV",
+             "On-site test of motion-triggered recording with a bright green toy gecko.",
+             ((0.2, 1.85), (18, 24), (36, 44), (61, 74)), phone=True),
+        Shot("ev-hand-onsite", files / "IMG_1907.MOV",
+             "On-site hand comparison in the early web view; face blurred in the camera feed.",
+             ((0.1, 1.3), (3.5, 7.8), (8.75, 13), (24.3, 27.5), (30.5, 37.6)),
+             phone=True, blur=True),
     ]
 
 
@@ -115,17 +143,107 @@ def make_sheet(video, output, duration, width, height):
     sheet.save(output, quality=91)
 
 
+def box_at(keys, time, scale, width, height):
+    if time < keys[0][0] or time > keys[-1][0]:
+        return None
+    before, after = next((left, right) for left, right in zip(keys, keys[1:])
+                         if left[0] <= time <= right[0])
+    progress = (time - before[0]) / (after[0] - before[0])
+    x0, y0, x1, y1 = [(a + (b - a) * progress) * factor
+                      for a, b, factor in zip(before[1:], after[1:], scale * 2)]
+    pad_x = 0.15 * (x1 - x0) + 12
+    pad_y = 0.15 * (y1 - y0) + 12
+    return (max(0, floor(x0 - pad_x)), max(0, floor(y0 - pad_y)),
+            min(width, ceil(x1 + pad_x)), min(height, ceil(y1 + pad_y)))
+
+
+def redaction_commands(name, stage, width, height):
+    (basis_width, basis_height), tracks = TRACKS[name]
+    scale = (width / basis_width, height / basis_height)
+    commands = stage / f"{name}.commands"
+    with commands.open("w", encoding="ascii") as out:
+        for index, track in enumerate(tracks):
+            target = f"drawbox@mask{index}"
+            for frame in range(ceil(track[0][0] * 30), floor(track[-1][0] * 30) + 2):
+                # Timestamp before the frame by a fraction of a tick to avoid rounding ties.
+                time = frame / 30
+                box = box_at(track, time, scale, width, height)
+                x0, y0, x1, y1 = box or (width, height, width + 2, height + 2)
+                options = ", ".join(f"{target} {param} {value}" for param, value in
+                                    zip(("x", "y", "w", "h"), (x0, y0, x1 - x0, y1 - y0)))
+                out.write(f"{max(0, time - 0.001):.6f} {options};\n")
+    return commands, scale, tracks
+
+
+def make_review_sheet(video, output, duration, width, height, scale, tracks):
+    all_boxes = [box_at(track, time, scale, width, height)
+                 for track in tracks for time, *_ in track]
+    tile_w = min(width, max(x1 - x0 for x0, _, x1, _ in all_boxes) + 56)
+    tile_h = min(height, max(y1 - y0 for _, y0, _, y1 in all_boxes) + 56)
+    if any(left[0][0] < right[-1][0] and right[0][0] < left[-1][0]
+           for i, left in enumerate(tracks) for right in tracks[i + 1:]):
+        # Both labels may be visible on diagonally opposite parts of the router.
+        tile_w = min(width, max(tile_w, round(width * 0.72)))
+        tile_h = min(height, max(tile_h, round(height * 0.94)))
+    columns = 8
+    count = ceil(duration * 4)
+    sheet = Image.new("RGB", (columns * tile_w, ceil(count / columns) * (tile_h + 25)), "#171b20")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=16)
+    with TemporaryDirectory(dir=output.parent) as frames:
+        ffmpeg("-v", "error", "-i", video, "-vf", "fps=4:round=up", "-q:v", "3",
+               Path(frames) / "%05d.jpg")
+        for i, frame in enumerate(sorted(Path(frames).glob("*.jpg"))):
+            boxes = [box for track in tracks
+                     if (box := box_at(track, i / 4, scale, width, height))]
+            cx = (min(b[0] for b in boxes) + max(b[2] for b in boxes)) // 2 if boxes else width // 2
+            cy = (min(b[1] for b in boxes) + max(b[3] for b in boxes)) // 2 if boxes else height // 2
+            left = max(0, min(width - tile_w, cx - tile_w // 2))
+            top = max(0, min(height - tile_h, cy - tile_h // 2))
+            x, y = (i % columns) * tile_w, (i // columns) * (tile_h + 25)
+            with Image.open(frame) as image:
+                sheet.paste(image.crop((left, top, left + tile_w, top + tile_h)), (x, y))
+            draw.text((x + 7, y + tile_h + 3), f"{i / 4:.2f} s", font=font, fill="white")
+    sheet.save(output, quality=86)
+
+
 def proxy(shot, stage):
     width, height = (1080, 1920) if shot.portrait else (1920, 1080)
-    filters = ["deshake=rx=16:ry=16:edge=mirror"] if shot.phone else []
+    high_resolution_phone = shot.phone and shot.source.suffix.lower() == ".mov"
+    filters = []
+    if shot.phone and not high_resolution_phone:
+        filters += ["deshake=rx=16:ry=16:edge=mirror"]
     if not shot.portrait:
         filters += ["crop=w='trunc(min(iw,ih*16/9)/2)*2':h='trunc(min(ih,iw*9/16)/2)*2'"]
     filters += [f"scale={width}:{height}:flags=lanczos:out_range=tv", "setsar=1", "fps=30"]
+    if high_resolution_phone:
+        filters += ["deshake=rx=16:ry=16:edge=mirror:search=less"]
+    source_duration = None
+    if shot.name in TRACKS:
+        command, scale, tracks = redaction_commands(shot.name, stage, width, height)
+        color = "white" if shot.blur else "0x15191f"
+        redaction = [f"sendcmd=f='{command}'"]
+        redaction += [f"drawbox@mask{i}=x={width}:y={height}:w=2:h=2:color={color}:t=fill"
+                      for i in range(len(tracks))]
+        if shot.blur:
+            source_duration = float(probe(shot.source)["format"]["duration"])
+            channel = "if(gt(val,0),255,0)"
+            mask = (f"color=black:s={width}x{height}:r=30:d={source_duration},format=yuv420p,"
+                    f"lutyuv=y=0:u=0:v=0,{','.join(redaction)},"
+                    f"lutyuv=y='{channel}':u='{channel}':v='{channel}'[mask]")
+            graph = (f"[0:v]{','.join(filters)},split[body][soft];"
+                     f"[soft]boxblur=luma_radius=42:luma_power=5:chroma_radius=22:chroma_power=5[blur];"
+                     f"{mask};[body][blur][mask]maskedmerge[out]")
+        else:
+            filters += redaction
     name = f"{shot.name}.mp4"
     output = stage / name
-    trim = ["-t", str(shot.limit)] if shot.limit else []
-    ffmpeg("-v", "error", "-filter_threads", "2", "-i", shot.source, *trim, "-map", "0:v:0",
-           "-vf", ",".join(filters), "-c:v", "libx264", "-preset", "fast", "-threads", "5",
+    limit = shot.limit or source_duration
+    trim = ["-t", str(limit)] if limit else []
+    video_filter = (["-filter_complex", graph, "-map", "[out]"] if shot.blur else
+                    ["-map", "0:v:0", "-vf", ",".join(filters)])
+    ffmpeg("-v", "error", "-threads", "3", "-filter_threads", "2", "-filter_complex_threads", "2",
+           "-i", shot.source, *trim, *video_filter, "-c:v", "libx264", "-preset", "fast", "-threads", "5",
            "-profile:v", "high", "-pix_fmt", "yuv420p", "-color_range", "tv",
            "-crf", "18", "-movflags", "+faststart",
            "-an", output)
@@ -133,7 +251,7 @@ def proxy(shot, stage):
     stream = result["streams"][0]
     duration = float(stream.get("duration", result["format"]["duration"]))
     make_sheet(output, stage / "sheets" / f"{shot.name}.jpg", duration, width, height)
-    return {
+    entry = {
         "name": name,
         "source": str(shot.source),
         "duration_s": round(duration, 3),
@@ -143,6 +261,15 @@ def proxy(shot, stage):
         "description": shot.description,
         "stable_ranges": shot.stable_ranges,
     }
+    if shot.name in TRACKS:
+        check = "face-check" if shot.blur else "mask-check"
+        sheet = f"sheets/{check}-{shot.name}.jpg"
+        make_review_sheet(output, stage / sheet, duration, width, height, scale, tracks)
+        entry["mask_check"] = sheet
+        command.unlink()
+    if shot.editorial_use:
+        entry["editorial_use"] = shot.editorial_use
+    return entry
 
 
 def music(stage):
@@ -177,24 +304,113 @@ def music(stage):
     print(f"music-placeholder.wav: {final['input_i']} LUFS, {final['input_tp']} dBTP", flush=True)
 
 
+def first_run_grid(library, stage):
+    recordings = library / "localdata/Video_SD5531/recordings"
+    candidates = [path for path in sorted(recordings.glob("20261105-*.mp4"))
+                  if "042300" <= path.stem.split("-")[1] <= "065659"]
+    # Filenames use UTC. This is the 12:23–14:56 Hong Kong school run.
+    def no_toy_in_excerpt(path):
+        if float(probe(path)["format"]["duration"]) < 8:
+            return False
+        frames = ffmpeg("-v", "error", "-threads", "2", "-i", path, "-t", "8", "-an",
+                        "-filter_threads", "1", "-vf", "fps=2,scale=96:54,format=rgb24",
+                        "-f", "rawvideo", "-", stdout=subprocess.PIPE).stdout
+        # Select excerpts without the fluorescent green toy visible on the desk.
+        stride = 96 * 54 * 3
+        for offset in range(0, len(frames), stride):
+            rgb = frames[offset:offset + stride]
+            green = sum(g > 150 and g - r > 49 and g - b > 43
+                        for r, g, b in zip(rgb[0::3], rgb[1::3], rgb[2::3]))
+            if green >= 7:
+                return False
+        return bool(frames)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        candidates = [p for p, usable in zip(candidates, pool.map(no_toy_in_excerpt, candidates)) if usable]
+    if len(candidates) < 24:
+        raise ValueError(f"Only {len(candidates)} first-run clips passed the eight-second empty-view check")
+    chosen = [candidates[round(i * (len(candidates) - 1) / 23)] for i in range(24)]
+    with TemporaryDirectory(dir=stage) as folder:
+        def tile(item):
+            i, source = item
+            output = Path(folder) / f"{i:02}.mp4"
+            ffmpeg("-v", "error", "-threads", "2", "-filter_threads", "1", "-i", source,
+                   "-an", "-t", "8", "-vf",
+                   "fps=30,crop=iw:trunc(ih*0.96/2)*2:0:trunc(ih*0.04/2)*2,"
+                   "scale=320:270:force_original_aspect_ratio=increase,crop=320:270,setsar=1",
+                   "-c:v", "libx264", "-preset", "fast", "-threads", "2", "-crf", "16", output)
+            return output
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            tiles = list(pool.map(tile, enumerate(chosen)))
+        inputs = [part for path in tiles for part in ("-threads", "1", "-i", path)]
+        positions = "|".join(f"{i % 6 * 320}_{i // 6 * 270}" for i in range(24))
+        stacks = "".join(f"[{i}:v]" for i in range(24))
+        output = stage / "ev-firstrun-grid.mp4"
+        ffmpeg("-v", "error", *inputs, "-filter_complex_threads", "2", "-filter_complex",
+               f"{stacks}xstack=inputs=24:layout={positions}:shortest=1[grid]", "-map", "[grid]",
+               "-t", "8", "-an", "-c:v", "libx264", "-preset", "fast", "-threads", "5",
+               "-profile:v", "high", "-pix_fmt", "yuv420p", "-color_range", "tv",
+               "-crf", "18", "-movflags", "+faststart", output)
+    make_sheet(output, stage / "sheets/ev-firstrun-grid.jpg", 8, 1920, 1080)
+    return {"name": output.name, "source": str(recordings), "source_files": [p.name for p in chosen],
+            "duration_s": 8, "width": 1920, "height": 1080, "orientation": "landscape",
+            "description": "24 separate clips from the 5 November school run, played simultaneously.",
+            "stable_ranges": [[0, 8]]}
+
+
+def retained_take(name, stage):
+    video = MEDIA / name
+    payload = probe(video)
+    stream = payload["streams"][0]
+    duration = float(stream.get("duration", payload["format"]["duration"]))
+    width, height = stream["width"], stream["height"]
+    description = ("Actual local run of the four tracker and recorder test modules."
+                   if name == "ev-unittests.mp4" else "Hiding dashboard and stored history.")
+    result = {"name": name, "source": "origin/code/console-v2 (temporary Git archive)"
+              if name == "ev-unittests.mp4" else "Node-RED /dashboard/habitat",
+              "duration_s": round(duration, 3), "width": width, "height": height,
+              "orientation": "landscape", "description": description}
+    if name == "ev-unittests.mp4":
+        make_sheet(video, stage / "sheets/ev-unittests.jpg", duration, width, height)
+        result["stable_ranges"] = [[0, round(duration, 3)]]
+    else:
+        result["editorial_use"] = "do not use (other team)"
+        result["stable_ranges"] = []
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path,
                         default=Path.home() / "Desktop/Lab Studies in Systems Design")
     parser.add_argument("--archive", type=Path, default=Path.home() / "orca/Lab-Studies-in-Systems-Design")
     parser.add_argument("--gecko-source", type=Path, help="Optional verified 4 Dec source clip")
+    parser.add_argument("--only", nargs="+", metavar="NAME", help="Rebuild just these proxy stems")
     args = parser.parse_args()
     shots = sources(args.library, args.archive)
     if args.gecko_source:
         shots.append(Shot("gecko-live-20261204", args.gecko_source.resolve(),
                           "Live animal event from the 4 Dec deployment."))
+    metadata = shots[6].source.with_name("camera01-20261209-202929-28e833.json")
+    build_grid = not args.only or "ev-firstrun-grid" in args.only
+    index_takes = ["ev-unittests.mp4", "screens/hiding-habitat.mp4"]
+    if args.only:
+        unknown = set(args.only) - {shot.name for shot in shots} - {"ev-firstrun-grid", "ev-unittests"}
+        if unknown:
+            parser.error("unknown proxy stems: " + ", ".join(sorted(unknown)))
+        if "ev-unittests" in args.only and not (MEDIA / "ev-unittests.mp4").is_file():
+            parser.error("run capture_unittests.mjs before indexing ev-unittests")
+        shots = [shot for shot in shots if shot.name in args.only]
     images = args.library / "outcomes/assignment5-presentation-assets/images"
     stills = [images / name for name in (
         "cover/cover-server-codex.png", "cover/cover-camera-codex.png",
         "ai_flicker_bands.png", "ai_background_learning.png", "ai_data_flow_hero.png",
     )]
-    metadata = shots[6].source.with_name("camera01-20261209-202929-28e833.json")
-    missing = [str(path) for path in [*(shot.source for shot in shots), *stills, metadata]
+    required = [shot.source for shot in shots]
+    if not args.only:
+        required += [*stills, metadata]
+    missing = [str(path) for path in required
                if not path.is_file()]
     if missing:
         parser.error("missing source files:\n" + "\n".join(missing))
@@ -205,20 +421,40 @@ def main():
         for directory in ("images", "sheets"):
             (stage / directory).mkdir()
         index = []
-        for shot in shots:
+        def build(shot):
             print(shot.name, flush=True)
-            index.append(proxy(shot, stage))
-        for path in stills:
-            shutil.copyfile(path, stage / "images" / path.name)
-        shutil.copyfile(metadata, stage / "night-hand-19khz.json")
-        music(stage)
-        (stage / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
-        for path in sorted(stage.rglob("*")):
-            if path.is_file() and path.name != "index.json":
-                target = MEDIA / path.relative_to(stage)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                path.replace(target)
-        (stage / "index.json").replace(MEDIA / "index.json")
+            return proxy(shot, stage)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            index.extend(pool.map(build, shots))
+        if build_grid:
+            print("ev-firstrun-grid", flush=True)
+            index.append(first_run_grid(args.library, stage))
+        for name in index_takes:
+            if (MEDIA / name).is_file():
+                index.append(retained_take(name, stage))
+        if not args.only:
+            for path in stills:
+                shutil.copyfile(path, stage / "images" / path.name)
+            shutil.copyfile(metadata, stage / "night-hand-19khz.json")
+            music(stage)
+        with (MEDIA / ".index.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if args.only and (old_index := MEDIA / "index.json").is_file():
+                replaced = {row["name"] for row in index}
+                replaced.update(f"{REPLACED[shot.name]}.mp4" for shot in shots if shot.name in REPLACED)
+                index = [row for row in json.loads(old_index.read_text()) if row["name"] not in replaced] + index
+            (stage / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+            for path in sorted(stage.rglob("*")):
+                if path.is_file() and path.name != "index.json":
+                    target = MEDIA / path.relative_to(stage)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    path.replace(target)
+            (stage / "index.json").replace(MEDIA / "index.json")
+            for shot in shots:
+                if old := REPLACED.get(shot.name):
+                    (MEDIA / f"{old}.mp4").unlink(missing_ok=True)
+                    (MEDIA / "sheets" / f"{old}.jpg").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
