@@ -7,7 +7,7 @@ import {C, EASE, ramp} from '../theme';
 /** The system map lights up lane by lane, in step with the captions, and ends with the four module chips. */
 export const Overview: React.FC = () => {
   const frame = useCurrentFrame();
-  const reveal = interpolate(frame, [20, 60, 180, 220, 300, 340, 380, 420, 470, 510], [0, 1, 1, 2, 2, 3, 3, 4, 4, 5], {
+  const reveal = interpolate(frame, [20, 60, 120, 165, 270, 315, 345, 390, 450, 495], [0, 1, 1, 2, 2, 3, 3, 4, 4, 5], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: EASE,
