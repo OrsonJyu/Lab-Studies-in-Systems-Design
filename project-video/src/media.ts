@@ -8,6 +8,7 @@ import {getStaticFiles} from '@remotion/studio';
 //   as their "-masked" proxies, where the note is boxed out in every frame.
 // - Every clip in the library's "Video clips raw" folder is used at least once.
 // - Another team's pages and data are never shown.
+// - Every file named here exists in public/media.
 //
 // Not used on purpose:
 // - a5-server.mp4 0–22 s: the old Chinese console.
@@ -25,6 +26,9 @@ export const SHOTS = {
   nightHandRuler: shot('night-hand-19khz.mp4', 0, 7.2),
   nightHandAfter: shot('night-hand-19khz.mp4', 4.5, 9),
   nightHandTrace: shot('night-hand-19khz.mp4', 0, 14.4),
+  // The room light comes on at 23.5 s (index.json, day_night_transition); the picture settles again by 24.9 s.
+  // Played at about two-thirds speed in its 10 s slot, the switch falls 6 s in, just after the result caption starts.
+  nightLightSwitch: shot('night-hand-19khz.mp4', 19.6, 26.1),
   thermalHandOpen: shot('raw-thermal-hand.mp4', 5.9, 8.5),
   thermalHand: shot('raw-thermal-hand.mp4', 5.4, 9.9),
   rockOpen: shot('raw-rock-router-hdd-masked.mp4', 0.4, 4.2),
@@ -84,6 +88,9 @@ export const NODE_RED_TABS = [219, 0, 1176, 480] as const;
 export const PAGE = {console: '#f9f9fb', terminal: '#1e1e1e'} as const;
 
 export const IMAGES = {
+  wifiSetup: 'media/images/photo-rock-disk-board.jpg',
+  // The masked copy: the router's label is covered. check.ts refuses any other photo of the rack router.
+  wifiFixed: 'media/images/photo-rack-router-masked.jpg',
   coverServer: 'media/images/cover-server-codex.png',
   coverCamera: 'media/images/cover-camera-codex.png',
 } as const;

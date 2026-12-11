@@ -206,13 +206,20 @@ export const Camera: React.FC = () => {
               resultAt={captionAt('camera', 'flicker-2', 'flicker')}
             />
           ),
+          // Simulated: the room light is switched on during the 9 Dec night event.
           dayNight: (
             <Test
               scene="camera"
               part="day-night"
-              evidence={<Needed scene="camera" id="day-night-evidence" />}
-              results={['day-night-compare', 'day-night-rebuild']}
-              resultAt={captionAt('camera', 'day-night-2', 'dayNight')}
+              evidence={
+                <>
+                  <Clip shot={SHOTS.nightLightSwitch} push={0} />
+                  <SlotTag label={card('camera', 'pre-roll-night-label').note ?? ''} />
+                </>
+              }
+              results={['day-night-result', 'day-night-rebuild']}
+              // Once the light is on (see SHOTS.nightLightSwitch).
+              resultAt={195}
             />
           ),
           unitTests: (

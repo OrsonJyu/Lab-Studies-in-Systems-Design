@@ -1,7 +1,7 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
 import {card, cards, placeholder, type Card} from '../copy';
-import type {Shot} from '../media';
+import {hasMedia, type Shot} from '../media';
 import {C, M, display, enter, type} from '../theme';
 import type {SceneId} from '../timing';
 import {Compare, Metric, Panel} from './Cards';
@@ -20,6 +20,13 @@ const frameStyle: React.CSSProperties = {position: 'relative', overflow: 'hidden
 export const Clip: React.FC<{shot: Shot; push?: number}> = ({shot, push = 0.03}) => (
   <div style={{...frameStyle, width: '100%', height: '100%'}}>
     <Footage shot={shot} push={push} compact />
+  </div>
+);
+
+/** A photo, whole, in the evidence slot: never cropped, so a masked area stays as its maker left it. */
+export const Photo: React.FC<{src: string}> = ({src}) => (
+  <div style={{...frameStyle, width: '100%', height: '100%'}}>
+    {hasMedia(src) ? <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'contain'}} /> : <Placeholder compact what={`Missing file: public/${src}`} />}
   </div>
 );
 

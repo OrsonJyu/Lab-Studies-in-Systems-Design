@@ -411,7 +411,7 @@
           "id": "rack-1",
           "part": "rack",
           "text": "The rack holds the ROCK 4C+,\nits fan, and a 2 TB disk.",
-          "minSeconds": 5.5,
+          "minSeconds": 5.0,
           "factRefs": [
             "01 Hardware integration: rack"
           ]
@@ -420,7 +420,7 @@
           "id": "rack-2",
           "part": "rack",
           "text": "The disk connects over USB 3.0.\nAll IP cameras wire into the router.",
-          "minSeconds": 5.5,
+          "minSeconds": 5.0,
           "factRefs": [
             "01 Hardware integration: rack"
           ]
@@ -428,7 +428,7 @@
         {
           "id": "wifi-test-1",
           "part": "wifi-test",
-          "text": "Interference test: the USB 3.0 disk sat\nnext to the team router.",
+          "text": "Test setup: ROCK and 2 TB disk\non one board, next to the router.",
           "minSeconds": 5.0,
           "factRefs": [
             "01 Hardware integration: interference test"
@@ -437,8 +437,17 @@
         {
           "id": "wifi-test-2",
           "part": "wifi-test",
-          "text": "2.4 GHz Wi-Fi came and went.\nWired worked; 1–2 m spacing fixed it.",
-          "minSeconds": 6.0,
+          "text": "Result: 2.4 GHz Wi-Fi dropped in and out.\nWired links kept working.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "01 Hardware integration: interference test"
+          ]
+        },
+        {
+          "id": "wifi-test-3",
+          "part": "wifi-test",
+          "text": "Fix: the disk moved to the lower shelf,\nthe router and ROCK above.",
+          "minSeconds": 5.0,
           "factRefs": [
             "01 Hardware integration: interference test"
           ]
@@ -480,8 +489,8 @@
           "part": "wifi-test",
           "kind": "compare",
           "label": "2.4 GHz Wi-Fi test",
-          "before": "Next to disk: intermittent",
-          "after": "1–2 m away: fixed",
+          "before": "Disk next to router: drops",
+          "after": "Disk on lower shelf: stable",
           "note": "Wired links kept working",
           "factRefs": [
             "01 Hardware integration: interference test"
@@ -502,12 +511,7 @@
         {
           "id": "rack-router-cables",
           "part": "rack",
-          "text": "SHOT NEEDED · Router placed 1–2 m from disk and rack cable routing (Wi-Fi sticky note hidden), landscape, 6 s"
-        },
-        {
-          "id": "wifi-test-evidence",
-          "part": "wifi-test",
-          "text": "SHOT NEEDED · Screen capture or clip showing 2.4 GHz Wi-Fi dropping beside USB 3.0 disk vs stable 1–2 m away, landscape, 6 s"
+          "text": "SHOT NEEDED · Router and ROCK on the upper shelf, disk on the lower shelf, and rack cable routing (Wi-Fi sticky note hidden), landscape, 6 s"
         }
       ]
     },
@@ -553,7 +557,7 @@
         },
         {
           "id": "day-night",
-          "label": "Day and night",
+          "label": "Light switch",
           "kind": "test"
         },
         {
@@ -632,7 +636,7 @@
           "id": "pre-roll-1",
           "part": "pre-roll",
           "text": "Pre-roll test, 5 Nov, early build:\nhand standing in for the gecko.",
-          "minSeconds": 5.5,
+          "minSeconds": 5.0,
           "factRefs": [
             "02 IP cameras: hand test (5 Nov)",
             "Team and project: stand-ins"
@@ -642,7 +646,7 @@
           "id": "pre-roll-2",
           "part": "pre-roll",
           "text": "Clips kept 3.70–4.65 s on 5 Nov,\nand 4.962 s at night.",
-          "minSeconds": 5.5,
+          "minSeconds": 5.0,
           "factRefs": [
             "02 IP cameras: hand test (5 Nov)",
             "02 IP cameras: night hand clip"
@@ -707,19 +711,19 @@
         {
           "id": "day-night-1",
           "part": "day-night",
-          "text": "Overnight 9 Dec, empty enclosure:\n6 h 46 min, 3 cameras.",
-          "minSeconds": 4.5,
+          "text": "Day and night, simulated on 9 Dec:\nthe room light switches on mid-event.",
+          "minSeconds": 5.0,
           "factRefs": [
-            "System verification: overnight empty enclosure"
+            "System verification: day/night test, simulated"
           ]
         },
         {
           "id": "day-night-2",
           "part": "day-night",
-          "text": "Result: 0 clips vs 132 old.\nBackground rebuilds in 3–4 s.",
-          "minSeconds": 5.0,
+          "text": "Result: logged as an environment change,\nnot a new motion clip.",
+          "minSeconds": 4.5,
           "factRefs": [
-            "System verification: overnight empty enclosure"
+            "System verification: day/night test, simulated"
           ]
         },
         {
@@ -975,15 +979,14 @@
           ]
         },
         {
-          "id": "day-night-compare",
+          "id": "day-night-result",
           "part": "day-night",
-          "kind": "compare",
-          "label": "9 Dec overnight",
-          "before": "132 (old rule)",
-          "after": "0 clips (current)",
-          "note": "6 h 46 min, 3 cameras",
+          "kind": "metric",
+          "label": "Light switch (simulated)",
+          "value": "Not recorded",
+          "note": "Logged as environment change",
           "factRefs": [
-            "System verification: overnight empty enclosure"
+            "System verification: day/night test, simulated"
           ]
         },
         {
@@ -992,7 +995,7 @@
           "kind": "metric",
           "label": "Background rebuild",
           "value": "3–4 s",
-          "note": "Through IR, dawn, lights on",
+          "note": "After a light change",
           "factRefs": [
             "System verification: overnight empty enclosure"
           ]
@@ -1019,11 +1022,6 @@
           "id": "flicker-evidence",
           "part": "flicker",
           "text": "SHOT NEEDED · Before-fix IP camera clip showing 1 kHz LED flicker rolling bands (read-only fetch or capture), landscape, 5 s"
-        },
-        {
-          "id": "day-night-evidence",
-          "part": "day-night",
-          "text": "SHOT NEEDED · Read-only English console capture of 9 Dec overnight timeline showing 0 clips, landscape, 6 s"
         }
       ]
     },

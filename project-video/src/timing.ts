@@ -7,10 +7,10 @@ export const HEIGHT = 1080;
 /** 0.4 s crossfade, used between beats inside a scene and between scenes. */
 export const XFADE = 12;
 /** The navigator intro that opens every chapter (map, zoom, chapter card). */
-export const INTRO = 81;
+export const INTRO = 78;
 
 /** The agenda card that follows it: the chapter's parts, read out one by one. */
-export const AGENDA = 90;
+export const AGENDA = 84;
 
 /** The cold open's three hard cuts land on beats of the music (MUSIC.coldOpenCuts in audio.ts). */
 const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(beat) * FPS));
@@ -22,30 +22,30 @@ const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(
  */
 export const BEATS = {
   'cold-open': {night: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
-  title: {title: 150},
+  title: {title: 144},
   overview: {map: 552, agenda: 105},
   'how-to-use': {console: 642, thermal: 132},
-  hardware: {intro: INTRO, agenda: AGENDA, rock: 177, wiring: 177, wifi: 342},
+  hardware: {intro: INTRO, agenda: AGENDA, rock: 168, wiring: 168, wifi: 480},
   camera: {
     intro: INTRO,
-    agenda: 96,
+    agenda: 90,
     pipeline: 177,
     buffer: 252,
     detects: 252,
     latency: 252,
-    preRollEarly: 177,
-    preRollNight: 177,
+    preRollEarly: 162,
+    preRollNight: 162,
     firstRun: 237,
     thirdRound: 297,
     flicker: 252,
-    dayNight: 297,
+    dayNight: 303,
     unitTests: 162,
   },
   thermal: {intro: INTRO, agenda: AGENDA, path: 147, hand: 297, history: 267},
   server: {intro: INTRO, agenda: AGENDA, services: 147, liveWrites: 252, backup: 297, heat: 267},
   'end-to-end': {intro: INTRO, agenda: AGENDA, clip: 297, timeline: 132, database: 87, sha: 132},
-  'open-issues': {lines: 282},
-  ending: {credits: 240},
+  'open-issues': {lines: 255},
+  ending: {credits: 222},
 } as const;
 
 export type SceneId = keyof typeof BEATS;

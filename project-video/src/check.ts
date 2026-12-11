@@ -131,6 +131,15 @@ const scenesText = sources.filter((s) => s.file !== 'src/media.ts').map((s) => s
 const shotKeys = [...media.slice(media.indexOf('export const SHOTS')).matchAll(/^  (\w+): (?:shot|still)\(/gm)].map((m) => m[1]);
 for (const key of shotKeys) must(new RegExp(`SHOTS\\.${key}\\b`).test(scenesText), `media.ts: SHOTS.${key} is not used by any scene. Use it or delete it.`);
 
+const mediaDir = here('../public/media/');
+if (existsSync(mediaDir)) {
+  for (const [, image] of media.matchAll(/'media\/(images\/[\w./-]+)'/g)) {
+    must(existsSync(here(`../public/media/${image}`)), `media.ts uses ${image}, which is not in public/media. Fix the name, or build it with scripts/prepare_media.py.`);
+    // The router's label again: photos of the rack router only as their masked copy.
+    must(!/rack-router/.test(image) || /-masked\.\w+$/.test(image), `media.ts uses ${image}, an unmasked photo of the rack router. Use its "-masked" copy.`);
+  }
+}
+
 const indexFile = here('../public/media/index.json');
 if (!existsSync(indexFile)) {
   console.log('check: media checks skipped (no public/media/index.json; run scripts/prepare_media.py)');

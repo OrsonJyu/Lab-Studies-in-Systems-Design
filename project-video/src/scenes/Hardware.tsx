@@ -3,13 +3,14 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
+import {Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Footage} from '../components/Footage';
-import {Needed, Portraits, Test} from '../components/Test';
+import {Photo, Portraits, Test} from '../components/Test';
 import {captionAt} from '../captions';
 import {card, type Card} from '../copy';
-import {HARDWARE} from '../labels';
-import {SHOTS} from '../media';
+import {EVIDENCE, HARDWARE} from '../labels';
+import {IMAGES, SHOTS} from '../media';
 import {C, M, enter, ramp, type} from '../theme';
 
 /** Thin vector leader line from a device in the shot to its name. */
@@ -50,7 +51,9 @@ const Leader: React.FC<{at: number; from: [number, number]; to: [number, number]
 };
 
 export const Hardware: React.FC = () => {
-  const disk = 105;
+  const disk = 96;
+  // The photo changes from the test setup to the fixed rack as the caption about the fix comes on.
+  const fixAt = captionAt('hardware', 'wifi-test-3', 'wifi');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <Beats
@@ -84,7 +87,18 @@ export const Hardware: React.FC = () => {
             <Test
               scene="hardware"
               part="wifi-test"
-              evidence={<Needed scene="hardware" id="wifi-test-evidence" />}
+              evidence={
+                <>
+                  <Sequence durationInFrames={fixAt}>
+                    <Photo src={IMAGES.wifiSetup} />
+                    <Tag label={EVIDENCE.setup} at={4} style={{left: 20, top: 20}} />
+                  </Sequence>
+                  <Sequence from={fixAt}>
+                    <Photo src={IMAGES.wifiFixed} />
+                    <Tag label={EVIDENCE.fixed} at={4} style={{left: 20, top: 20}} />
+                  </Sequence>
+                </>
+              }
               results={['wifi-test-compare']}
               resultAt={captionAt('hardware', 'wifi-test-2', 'wifi')}
             />

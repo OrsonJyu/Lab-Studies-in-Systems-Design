@@ -46,3 +46,5 @@ Every test below has a matching `<part>-evidence` placeholder in `copy.json`:
 
 - `camera` unit tests: caption and card now say 84 tests, re-run on 12 Dec on the current code, because that is what `ev-unittests.mp4` shows (FACTS.md, System verification).
 - `how-to-use` `board-strip`: "below" changed to "top right", where the strip is on the console.
+- `hardware` Wi-Fi test and `camera` day and night: rewritten to the owner's 12 Dec corrections (FACTS.md). "1–2 m" and the overnight numbers are gone; both SHOT NEEDED entries are removed because photos and the night clip now fill the slots.
+- `rack-1/2`, `pre-roll-1/2`: minSeconds 5.5 → 5.0, to make room for the third Wi-Fi caption. The film length is fixed by the music.
