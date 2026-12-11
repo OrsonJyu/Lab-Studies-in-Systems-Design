@@ -163,6 +163,38 @@ class BindTests(unittest.TestCase):
         with self.assertRaises(OSError):
             webview.serve(cfg)
 
+    def test_serves_an_address_that_comes_up_after_start(self):
+        # On 11 Dec the pages started before Tailscale had its address and never listened on it
+        cfg = webview.load_config(None)
+        cfg['web'].update(bind=['127.0.0.1', '192.0.2.1'], port=0)
+        real, late = webview.Server, []
+
+        def server(address, handler):
+            if address[0] != '192.0.2.1':
+                return real(address, handler)
+            late.append(None)
+            if len(late) < 3:
+                raise OSError(99, 'Cannot assign requested address')
+            late[-1] = real(('127.0.0.1', 0), handler)   # the address exists now
+            return late[-1]
+
+        with patch.object(webview, 'Server', server), patch.object(webview, 'BIND_RETRY_S', 0.05), \
+                patch('sys.stderr'), patch('sys.stdout') as out:
+            servers, feed = webview.serve(cfg)
+            deadline = time.time() + 5
+            while not late[-1] and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(late[-1], 'the late address was never bound')
+            try:
+                with urllib.request.urlopen(f'http://127.0.0.1:{late[-1].server_address[1]}/api/summary', timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                self.assertIn('now listening on http://192.0.2.1:', ''.join(str(c.args[0]) for c in out.write.call_args_list))
+            finally:
+                late[-1].shutdown()   # the 127.0.0.1 server was never started, so only close it
+                for s in servers + late[-1:]:
+                    s.server_close()
+        self.assertEqual(len(late), 3)   # stops retrying once bound
+
 
 class ServerTest(unittest.TestCase):
     def setUp(self):
