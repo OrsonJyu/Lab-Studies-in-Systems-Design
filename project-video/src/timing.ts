@@ -10,7 +10,7 @@ export const XFADE = 12;
 export const INTRO = 78;
 
 /** The agenda card that follows it: the chapter's parts, read out one by one. */
-export const AGENDA = 84;
+export const AGENDA = 78;
 
 /** The cold open's three hard cuts land on beats of the music (MUSIC.coldOpenCuts in audio.ts). */
 const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(beat) * FPS));
@@ -23,14 +23,14 @@ const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(
 export const BEATS = {
   'cold-open': {night: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
   title: {title: 144},
-  overview: {map: 552, agenda: 105},
+  overview: {map: 417, agenda: 99},
   'how-to-use': {console: 642, thermal: 132},
   hardware: {intro: INTRO, agenda: AGENDA, rock: 168, wiring: 168, wifi: 480},
   camera: {
     intro: INTRO,
-    agenda: 90,
+    agenda: 84,
     pipeline: 177,
-    buffer: 252,
+    buffer: 132,
     detects: 252,
     latency: 252,
     preRollEarly: 162,
@@ -41,11 +41,11 @@ export const BEATS = {
     dayNight: 303,
     unitTests: 162,
   },
-  thermal: {intro: INTRO, agenda: AGENDA, path: 147, hand: 297, history: 267},
+  thermal: {intro: INTRO, agenda: AGENDA, path: 147, readTime: 336, hand: 297, history: 423},
   server: {intro: INTRO, agenda: AGENDA, services: 147, liveWrites: 252, backup: 297, heat: 267},
-  'end-to-end': {intro: INTRO, agenda: AGENDA, clip: 297, timeline: 132, database: 87, sha: 132},
-  'open-issues': {lines: 255},
-  ending: {credits: 222},
+  'end-to-end': {intro: INTRO, agenda: AGENDA, clip: 132, timeline: 132, database: 87, sha: 132},
+  'open-issues': {lines: 243},
+  ending: {credits: 210},
 } as const;
 
 export type SceneId = keyof typeof BEATS;
@@ -104,7 +104,7 @@ export const PARTS: {[K in SceneId]?: {[B in BeatOf<K>]?: string}} = {
     dayNight: 'day-night',
     unitTests: 'unit-tests',
   },
-  thermal: {path: 'pipeline', hand: 'hand-test', history: 'history-query'},
+  thermal: {path: 'pipeline', readTime: 'read-time', hand: 'hand-test', history: 'history-query'},
   server: {services: 'services', liveWrites: 'live-writes', backup: 'backup-restore', heat: 'overheating'},
   'end-to-end': {clip: 'clip', timeline: 'timeline', database: 'database', sha: 'sha256'},
 };

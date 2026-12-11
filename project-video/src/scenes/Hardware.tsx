@@ -52,7 +52,7 @@ const Leader: React.FC<{at: number; from: [number, number]; to: [number, number]
 
 export const Hardware: React.FC = () => {
   const disk = 96;
-  // The photo changes from the test setup to the fixed rack as the caption about the fix comes on.
+  // The photo changes from the 10 Dec plate to the 11 Dec layout as the caption about the fix comes on.
   const fixAt = captionAt('hardware', 'wifi-test-3', 'wifi');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>

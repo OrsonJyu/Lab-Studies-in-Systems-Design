@@ -33,7 +33,6 @@ export const SHOTS = {
   thermalHand: shot('raw-thermal-hand.mp4', 5.4, 9.9),
   rockOpen: shot('raw-rock-router-hdd-masked.mp4', 0.4, 4.2),
   rock: shot('raw-rock-router-hdd-masked.mp4', 4.0, 9.2),
-  rockCooling: shot('raw-rock-router-hdd-masked.mp4', 0.6, 12.2),
   diskDock: still('raw-rock-router-hdd-masked.mp4', 21.6),
   portraitMount: shot('raw-ip-camera-mount-masked.mp4', 0.3, 5.4),
   portraitDuct: shot('raw-camera-wiring.mp4', 8.5, 11.5),
@@ -58,6 +57,8 @@ export const SHOTS = {
   consoleAllClips: shot('screens/camera-console.mp4', 38.6, 41.1),
   thermalLive: shot('screens/thermal-live.mp4', 0.5, 14.5),
   // Evidence for the tests (W2's ev-* proxies).
+  // The phone drifts across the laptop here, so the camera pane is not cropped out: the left of the frame, enlarged.
+  evFiltering: {...shot('ev-filtering-20261204.mp4', 20.3, 23.3), zoom: 1.6, origin: '0% 45%'},
   evLatency: shot('ev-latency-clock.mp4', 0.5, 8),
   // The left of this one is a blacked-out terminal; show the web view only.
   evHandTest1: {...shot('ev-handtest-1.mp4', 3.5, 12), zoom: 1.35, origin: '100% 30%'},
@@ -71,6 +72,9 @@ export const SHOTS = {
 
 /** The heatmap inside screens/thermal-live.mp4, in recording pixels. Nothing else of that page may show. */
 export const THERMAL_LIVE_HEATMAP = [316, 238, 725, 541] as const;
+
+/** The heatmap in the playback screenshot (1280 px wide), in its pixels. Everything around it is Chinese labels. */
+export const THERMAL_PLAYBACK_HEATMAP = {rect: [96, 0, 718, 478], width: 1280} as const;
 
 /** The CPU temperature line of the console's board strip, in recording pixels. The usage and load figures under it stay out. */
 export const CONSOLE_CPU_TEMP = [1130, 108, 520, 86] as const;
@@ -88,9 +92,12 @@ export const NODE_RED_TABS = [219, 0, 1176, 480] as const;
 export const PAGE = {console: '#f9f9fb', terminal: '#1e1e1e'} as const;
 
 export const IMAGES = {
+  // From the team's A5 deck (library: outcomes/final-demo-video/owner-material-2026-12-12/figma-a5); copy them into
+  // public/media/images under the same names. Not every deck image may be used: see README, "约定".
   wifiSetup: 'media/images/photo-rock-disk-board.jpg',
-  // The masked copy: the router's label is covered. check.ts refuses any other photo of the rack router.
-  wifiFixed: 'media/images/photo-rack-router-masked.jpg',
+  wifiFixed: 'media/images/43-compute-storage-layout-2.jpg',
+  rockCooling: 'media/images/42-rock-cooling-1.png',
+  thermalPlayback: 'media/images/30-thermal-history-playback-1.jpg',
   coverServer: 'media/images/cover-server-codex.png',
   coverCamera: 'media/images/cover-camera-codex.png',
 } as const;

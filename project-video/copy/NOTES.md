@@ -48,3 +48,11 @@ Every test below has a matching `<part>-evidence` placeholder in `copy.json`:
 - `how-to-use` `board-strip`: "below" changed to "top right", where the strip is on the console.
 - `hardware` Wi-Fi test and `camera` day and night: rewritten to the owner's 12 Dec corrections (FACTS.md). "1–2 m" and the overnight numbers are gone; both SHOT NEEDED entries are removed because photos and the night clip now fill the slots.
 - `rack-1/2`, `pre-roll-1/2`: minSeconds 5.5 → 5.0, to make room for the third Wi-Fi caption. The film length is fixed by the music.
+
+## W1 edits for v3 (12 Dec)
+
+- `hardware`: Wi-Fi captions and compare card set to the owner's final wording; agenda label is now "Wi-Fi link". The print-fit test is not covered (owner's decision), so Hardware has one test.
+- `thermal`: new test `read-time` (two captions, one metric card) before the hand test; `history-query-3` for the 10 Dec playback at 4×. Numbers from FACTS.md, slides 20 and 30.
+- `server`: compare card `overheating-cooling` (≈80–100 °C → ≈45–55 °C, FACTS.md slide 42). Item 5 of section 3 above no longer holds: the post-cooling temperature is sourced.
+- Placeholders `history-query-evidence` and `overheating-evidence` removed: both slots now show real evidence.
+- Removed to pay for the new captions (the film length is fixed by the music): `overview.shared-nodered`, `camera.records-3`, `end-to-end.clip-1` (its point is now the `clip-stand-in` tag on the clip).

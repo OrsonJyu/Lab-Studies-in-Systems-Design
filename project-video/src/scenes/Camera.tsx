@@ -23,7 +23,7 @@ const SlotTag: React.FC<{label: string}> = ({label}) => <Tag label={label} at={4
 const Detects: React.FC = () => {
   const frame = useCurrentFrame();
   const {durationInFrames} = useVideoConfig();
-  const raw = 84;
+  const [raw, early] = [60, 84];
   const steps = cards('camera', 'step', 'detects');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
@@ -33,12 +33,16 @@ const Detects: React.FC = () => {
             <Footage shot={SHOTS.toyGeckoRaw} push={0.03} compact />
             <SlotTag label={EVIDENCE.raw} />
           </Series.Sequence>
-          <Series.Sequence durationInFrames={durationInFrames - raw}>
+          <Series.Sequence durationInFrames={durationInFrames - raw - early}>
             {/* The replay's own status strip is cut off at the foot of the proxy; this crops just above it. */}
             <div style={{position: 'absolute', left: 0, right: 0, top: 0, height: '114%'}}>
               <Footage shot={SHOTS.toyGecko} push={0.03} compact />
             </div>
             <SlotTag label={EVIDENCE.tracked} />
+          </Series.Sequence>
+          {/* The same boxes and track on the real enclosure, in the early console. */}
+          <Series.Sequence durationInFrames={early}>
+            <Screen shot={SHOTS.evFiltering} date={EVIDENCE.early4Dec} />
           </Series.Sequence>
         </Series>
       </div>

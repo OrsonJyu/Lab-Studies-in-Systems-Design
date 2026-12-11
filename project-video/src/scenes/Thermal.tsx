@@ -3,16 +3,16 @@ import {AbsoluteFill, interpolateColors, useCurrentFrame} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
-import {Tag} from '../components/Cards';
+import {Metric, Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Crop} from '../components/Crop';
-import {Needed, Test} from '../components/Test';
+import {Photo, Test} from '../components/Test';
 import {captionAt} from '../captions';
 import {ThermalHand} from '../components/ThermalHand';
 import {card} from '../copy';
 import {FACTS} from '../facts';
-import {THERMAL_PATH} from '../labels';
-import {SHOTS, THERMAL_LIVE_HEATMAP} from '../media';
+import {EVIDENCE, THERMAL_PATH, THERMAL_READ} from '../labels';
+import {IMAGES, SHOTS, THERMAL_LIVE_HEATMAP, THERMAL_PLAYBACK_HEATMAP} from '../media';
 import {C, M, display, enter, mono, ramp, type} from '../theme';
 import {HEIGHT, WIDTH} from '../timing';
 
@@ -100,6 +100,37 @@ const DataPath: React.FC = () => {
   );
 };
 
+/** The read-time test has no picture, only numbers: both reads as bars against the cycle they must fit in. */
+const ReadTime: React.FC = () => {
+  const frame = useCurrentFrame();
+  const {before, after, cycle} = FACTS.thermalRead;
+  const second = captionAt('thermal', 'read-time-2', 'readTime');
+  const px = 1000 / before;
+  const bars = [
+    {label: THERMAL_READ.before, value: `${before} ${THERMAL_READ.unit}`, width: before * px, color: C.dim, at: 6},
+    {label: THERMAL_READ.after, value: `${after.join('–')} ${THERMAL_READ.unit}`, width: after[1] * px, color: C.orange, at: second},
+  ];
+  return (
+    <AbsoluteFill style={{backgroundColor: C.bg}}>
+      <div style={{position: 'absolute', left: M, top: 200, width: 1000}}>
+        {bars.map((bar) => (
+          <div key={bar.label} style={{marginBottom: 56, opacity: ramp(frame, bar.at, 10)}}>
+            <div style={{...type.body, fontSize: 30, color: C.dim}}>{bar.label}</div>
+            <div style={{display: 'flex', alignItems: 'center', gap: 24, marginTop: 12}}>
+              <div style={{height: 64, width: bar.width * ramp(frame, bar.at, 30), borderRadius: 8, backgroundColor: bar.color, opacity: 0.8}} />
+              <div style={{...type.mono, fontSize: 44, whiteSpace: 'nowrap'}}>{bar.value}</div>
+            </div>
+          </div>
+        ))}
+        {/* The 250 ms cycle, drawn across both bars. */}
+        <div style={{position: 'absolute', left: cycle * px, top: 24, height: 300, borderLeft: `2px dashed ${C.text}`, opacity: 0.6 * ramp(frame, second, 10)}} />
+        <div style={{...type.mono, fontSize: 24, position: 'absolute', left: cycle * px - 80, top: 336, opacity: ramp(frame, second, 10)}}>{THERMAL_READ.cycle}</div>
+      </div>
+      <Metric card={card('thermal', 'read-time-result')} at={second + 12} size={96} color={C.orange} style={{position: 'absolute', left: 1256, top: 200, width: 568}} />
+    </AbsoluteFill>
+  );
+};
+
 export const Thermal: React.FC = () => (
   <AbsoluteFill style={{backgroundColor: C.bg}}>
     <Beats
@@ -108,12 +139,19 @@ export const Thermal: React.FC = () => (
         intro: <ChapterIntro module="thermal" />,
         agenda: <Agenda scene="thermal" />,
         path: <DataPath />,
+        readTime: <ReadTime />,
         hand: <Hand />,
         history: (
           <Test
             scene="thermal"
             part="history-query"
-            evidence={<Needed scene="thermal" id="history-query-evidence" />}
+            // Only the heatmap of the playback page: its labels are Chinese.
+            evidence={
+              <>
+                <Photo src={IMAGES.thermalPlayback} crop={THERMAL_PLAYBACK_HEATMAP} />
+                <Tag label={EVIDENCE.playback} at={4} style={{left: 108, top: 20}} />
+              </>
+            }
             results={['history-query-result']}
             resultAt={captionAt('thermal', 'history-query-2', 'history')}
           />

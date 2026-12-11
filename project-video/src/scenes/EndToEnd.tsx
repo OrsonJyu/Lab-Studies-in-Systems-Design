@@ -3,7 +3,7 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
-import {Metric, Panel} from '../components/Cards';
+import {Metric, Panel, Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Footage} from '../components/Footage';
 import {Sfx} from '../components/Sound';
@@ -63,6 +63,7 @@ const Trace: React.FC<{beat: Beat}> = ({beat}) => {
         <Step title={TRACE.steps[0]} at={4}>
           <div style={{position: 'relative', height: 280, borderRadius: 12, overflow: 'hidden'}}>
             <Footage shot={SHOTS.nightHandTrace} push={0.02} compact />
+            <Tag label={card('end-to-end', 'clip-stand-in').label} at={8} style={{left: 12, top: 12}} />
           </div>
         </Step>
         <Step title={TRACE.steps[1]} at={timeline}>

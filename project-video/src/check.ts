@@ -137,6 +137,9 @@ if (existsSync(mediaDir)) {
     must(existsSync(here(`../public/media/${image}`)), `media.ts uses ${image}, which is not in public/media. Fix the name, or build it with scripts/prepare_media.py.`);
     // The router's label again: photos of the rack router only as their masked copy.
     must(!/rack-router/.test(image) || /-masked\.\w+$/.test(image), `media.ts uses ${image}, an unmasked photo of the rack router. Use its "-masked" copy.`);
+    // The A5 deck export, named by slide number. Off limits: AI renders (1, 4, 45), other teams' data (12, 14, 16, 22,
+    // 27, 28), the Wi-Fi name (21), unmasked router video (44), and the cooling screenshots with Chinese labels.
+    must(!/^images\/(?:(?:01|04|12|14|16|21|22|27|28|44|45)-|42-rock-cooling-[23])/.test(image), `media.ts uses ${image}, a deck image that may not be shown (see "Never use" in README.md). Pick another image.`);
   }
 }
 

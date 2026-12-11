@@ -167,17 +167,6 @@
             "04 Shared server: docker",
             "01 Hardware integration: rack"
           ]
-        },
-        {
-          "id": "shared-nodered",
-          "part": null,
-          "text": "One Node-RED runs 19 team flows\nwith live browser views.",
-          "minSeconds": 4.5,
-          "factRefs": [
-            "04 Shared server: flows",
-            "02 IP cameras: console",
-            "03 Thermal camera: architecture"
-          ]
         }
       ],
       "cards": [
@@ -402,7 +391,7 @@
         },
         {
           "id": "wifi-test",
-          "label": "Wi-Fi interference",
+          "label": "Wi-Fi link",
           "kind": "test"
         }
       ],
@@ -428,28 +417,28 @@
         {
           "id": "wifi-test-1",
           "part": "wifi-test",
-          "text": "Test setup: ROCK and 2 TB disk\non one board, next to the router.",
+          "text": "10 Dec setup: ROCK and 2 TB disk\non one plate, near the router.",
           "minSeconds": 5.0,
           "factRefs": [
-            "01 Hardware integration: interference test"
+            "01 Hardware integration: interference test (slide 43)"
           ]
         },
         {
           "id": "wifi-test-2",
           "part": "wifi-test",
-          "text": "Result: 2.4 GHz Wi-Fi dropped in and out.\nWired links kept working.",
+          "text": "Result: the ROCK lost its Wi-Fi link;\na laptop nearby still connected.",
           "minSeconds": 4.5,
           "factRefs": [
-            "01 Hardware integration: interference test"
+            "01 Hardware integration: interference test (slide 43)"
           ]
         },
         {
           "id": "wifi-test-3",
           "part": "wifi-test",
-          "text": "Fix: the disk moved to the lower shelf,\nthe router and ROCK above.",
+          "text": "Fix, 11 Dec: disk on the lowest shelf.\nThe Wi-Fi link works again.",
           "minSeconds": 5.0,
           "factRefs": [
-            "01 Hardware integration: interference test"
+            "01 Hardware integration: interference test (slide 43)"
           ]
         }
       ],
@@ -488,12 +477,12 @@
           "id": "wifi-test-compare",
           "part": "wifi-test",
           "kind": "compare",
-          "label": "2.4 GHz Wi-Fi test",
-          "before": "Disk next to router: drops",
-          "after": "Disk on lower shelf: stable",
-          "note": "Wired links kept working",
+          "label": "Wi-Fi link test",
+          "before": "Disk beside ROCK: fails",
+          "after": "Disk on lowest shelf: works",
+          "note": "Cause not yet confirmed",
           "factRefs": [
-            "01 Hardware integration: interference test"
+            "01 Hardware integration: interference test (slide 43)"
           ]
         }
       ],
@@ -511,7 +500,7 @@
         {
           "id": "rack-router-cables",
           "part": "rack",
-          "text": "SHOT NEEDED · Router and ROCK on the upper shelf, disk on the lower shelf, and rack cable routing (Wi-Fi sticky note hidden), landscape, 6 s"
+          "text": "SHOT NEEDED · ROCK on its shelf, disk on the lowest shelf, router and rack cable routing (Wi-Fi sticky note hidden), landscape, 6 s"
         }
       ]
     },
@@ -581,15 +570,6 @@
           "id": "records-2",
           "part": "records",
           "text": "RAM keeps 60 s; clips start\n4 s before motion.",
-          "minSeconds": 4.0,
-          "factRefs": [
-            "02 IP cameras: pipeline"
-          ]
-        },
-        {
-          "id": "records-3",
-          "part": "records",
-          "text": "5 s stillness ends recording,\nsaving MP4 and JSON.",
           "minSeconds": 4.0,
           "factRefs": [
             "02 IP cameras: pipeline"
@@ -1041,6 +1021,11 @@
           "kind": "function"
         },
         {
+          "id": "read-time",
+          "label": "Read time",
+          "kind": "test"
+        },
+        {
           "id": "hand-test",
           "label": "Hand test",
           "kind": "test"
@@ -1059,6 +1044,24 @@
           "minSeconds": 4.5,
           "factRefs": [
             "03 Thermal camera: architecture"
+          ]
+        },
+        {
+          "id": "read-time-1",
+          "part": "read-time",
+          "text": "Read-time test, 5 Nov to tuning:\nI²C raised from 100 to 400 kHz.",
+          "minSeconds": 5.0,
+          "factRefs": [
+            "03 Thermal camera: read time (slide 20)"
+          ]
+        },
+        {
+          "id": "read-time-2",
+          "part": "read-time",
+          "text": "Array reads fell from 489 ms\nto 157–162 ms, inside a 250 ms cycle.",
+          "minSeconds": 5.5,
+          "factRefs": [
+            "03 Thermal camera: read time (slide 20)"
           ]
         },
         {
@@ -1097,6 +1100,15 @@
           "minSeconds": 4.0,
           "factRefs": [
             "03 Thermal camera: history query (3 Dec)"
+          ]
+        },
+        {
+          "id": "history-query-3",
+          "part": "history-query",
+          "text": "Playback test, 10 Dec: 215 stored frames\nreplayed at 4× in the browser.",
+          "minSeconds": 5.0,
+          "factRefs": [
+            "03 Thermal camera: history playback (slide 30)"
           ]
         }
       ],
@@ -1146,6 +1158,17 @@
           ]
         },
         {
+          "id": "read-time-result",
+          "part": "read-time",
+          "kind": "metric",
+          "label": "Array read time",
+          "value": "−68%",
+          "note": "489 → 157–162 ms",
+          "factRefs": [
+            "03 Thermal camera: read time (slide 20)"
+          ]
+        },
+        {
           "id": "hand-test-stand-in",
           "part": "hand-test",
           "kind": "label",
@@ -1177,11 +1200,6 @@
           "id": "hand-test-ui",
           "part": "hand-test",
           "text": "SHOT NEEDED · Browser live heatmap screen recording during hand test, landscape, 5 s"
-        },
-        {
-          "id": "history-query-evidence",
-          "part": "history-query",
-          "text": "SHOT NEEDED · Browser screen recording of 3 Dec thermal history query returning 61 frames, landscape, 6 s"
         }
       ]
     },
@@ -1342,6 +1360,18 @@
           ]
         },
         {
+          "id": "overheating-cooling",
+          "part": "overheating",
+          "kind": "compare",
+          "label": "CPU temperature",
+          "before": "≈80–100 °C",
+          "after": "≈45–55 °C",
+          "note": "1 camera vs 3 cameras recording",
+          "factRefs": [
+            "01 Hardware integration: cooling (slide 42)"
+          ]
+        },
+        {
           "id": "overheating-fix",
           "part": "overheating",
           "kind": "label",
@@ -1357,11 +1387,6 @@
           "id": "backup-restore-evidence",
           "part": "backup-restore",
           "text": "SHOT NEEDED · Terminal screen recording or screenshot of 04:00 backup (46 s, SHA-256) and isolated restore check, landscape, 6 s"
-        },
-        {
-          "id": "overheating-evidence",
-          "part": "overheating",
-          "text": "SHOT NEEDED · Log capture of 9 Dec 105 °C thermal shutdown or English console board strip showing per-minute CPU temperature, landscape, 5 s"
         }
       ]
     },
@@ -1397,16 +1422,6 @@
         }
       ],
       "captions": [
-        {
-          "id": "clip-1",
-          "part": "clip",
-          "text": "End-to-end trace, 9 Dec night:\nhand standing in for the gecko.",
-          "minSeconds": 5.5,
-          "factRefs": [
-            "System verification: end-to-end event",
-            "Team and project: stand-ins"
-          ]
-        },
         {
           "id": "clip-2",
           "part": "clip",

@@ -7,11 +7,11 @@ import {Compare, Metric, Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Crop} from '../components/Crop';
 import {Spot} from '../components/Spot';
-import {Clip, Needed, Test} from '../components/Test';
+import {Needed, Photo, Test} from '../components/Test';
 import {captionAt} from '../captions';
 import {card} from '../copy';
 import {EVIDENCE} from '../labels';
-import {CONSOLE_CPU_TEMP, NODE_RED_TABS, PAGE, SHOTS} from '../media';
+import {CONSOLE_CPU_TEMP, IMAGES, NODE_RED_TABS, PAGE, SHOTS} from '../media';
 import {C, M} from '../theme';
 import {BEATS} from '../timing';
 
@@ -52,8 +52,8 @@ const NodeRed: React.FC = () => (
 /** What was done about the overheating: the heatsink and fan on the board, and the temperature the console now shows. */
 const Cooling: React.FC = () => (
   <div style={{display: 'flex', flexDirection: 'column', gap: 20, height: '100%'}}>
-    <div style={{position: 'relative', flex: 1}}>
-      <Clip shot={SHOTS.rockCooling} push={0.05} />
+    <div style={{position: 'relative', flex: 1, minHeight: 0}}>
+      <Photo fill src={IMAGES.rockCooling} />
       <Tag label={EVIDENCE.cooling} at={4} style={{left: 20, top: 20}} />
     </div>
     <div style={{position: 'relative'}}>
@@ -88,7 +88,7 @@ export const Server: React.FC = () => (
             part="overheating"
             evidence={<Cooling />}
             conditions={[]}
-            results={['overheating-peak', 'overheating-fix']}
+            results={['overheating-peak', 'overheating-cooling']}
             resultAt={20}
             alert="overheating-peak"
           />

@@ -23,12 +23,27 @@ export const Clip: React.FC<{shot: Shot; push?: number}> = ({shot, push = 0.03})
   </div>
 );
 
-/** A photo, whole, in the evidence slot: never cropped, so a masked area stays as its maker left it. */
-export const Photo: React.FC<{src: string}> = ({src}) => (
-  <div style={{...frameStyle, width: '100%', height: '100%'}}>
-    {hasMedia(src) ? <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'contain'}} /> : <Placeholder compact what={`Missing file: public/${src}`} />}
-  </div>
-);
+/**
+ * A photo in the evidence slot, whole by default. `fill` lets it cover the slot; `crop` shows one rectangle of it
+ * (in the photo's own pixels, with the photo's width) at the slot's full height, and nothing outside that rectangle.
+ */
+export const Photo: React.FC<{src: string; fill?: boolean; crop?: {rect: readonly [number, number, number, number]; width: number}}> = ({src, fill, crop}) => {
+  if (!hasMedia(src)) return <Placeholder compact what={`Missing file: public/${src}`} />;
+  if (!crop) {
+    return (
+      <div style={{...frameStyle, width: '100%', height: '100%'}}>
+        <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: fill ? 'cover' : 'contain'}} />
+      </div>
+    );
+  }
+  const [x, y, w, h] = crop.rect;
+  const k = SLOT.height / h;
+  return (
+    <div style={{...frameStyle, width: w * k, height: SLOT.height, margin: '0 auto'}}>
+      <Img src={staticFile(src)} style={{position: 'absolute', width: crop.width * k, left: -x * k, top: -y * k}} />
+    </div>
+  );
+};
 
 /** Portrait phone footage only ever appears like this: 9:16 cards side by side, never stretched across the frame. */
 export const Portraits: React.FC<{shots: Shot[]; labels?: readonly string[]; height?: number}> = ({shots, labels, height = SLOT.height}) => {

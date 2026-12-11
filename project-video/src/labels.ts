@@ -42,7 +42,9 @@ export const THERMAL_PATH = {
 export const HARDWARE = {portraits: ['IP camera mount', 'Cable duct', 'Under-shelf wiring']} as const;
 
 /** Small tags on evidence clips: what stage of a before-and-after the viewer is looking at. */
-export const EVIDENCE = {setup: 'Test setup', fixed: 'After the fix', after: 'After the fix · 19 kHz', raw: 'Raw clip', tracked: 'Tracking replay', cooling: 'Heatsink and fan', strip: 'Console · CPU temperature'} as const;
+export const THERMAL_READ = {before: '100 kHz I²C', after: '400 kHz I²C', cycle: `${FACTS.thermalRead.cycle} ms cycle`, unit: 'ms'} as const;
+
+export const EVIDENCE = {setup: '10 Dec', fixed: '11 Dec', early4Dec: '4 Dec · early build', playback: '10 Dec · playback at 4×', after: 'After the fix · 19 kHz', raw: 'Raw clip', tracked: 'Tracking replay', cooling: 'Heatsink and fan', strip: 'Console · CPU temperature'} as const;
 
 export const TRACE = {steps: ['Clip', 'Timeline', 'camera_events']} as const;
 
