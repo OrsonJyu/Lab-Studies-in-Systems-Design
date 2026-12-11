@@ -44,6 +44,7 @@ EVENT_NAME = re.compile(r'^\d{8}-\d{6}-[0-9a-f]{6}\.mp4$')
 PAGE = Path(__file__).resolve().parent / 'webview.html'
 RECORDER = PAGE.with_name('recorder.py')
 STOP_TIMEOUT = 30
+BIND_RETRY_S = 10
 
 
 def find_process(config_path, script=RECORDER, subcommand=('run',), proc_dir=Path('/proc')):
@@ -488,24 +489,43 @@ class Server(ThreadingHTTPServer):
 
 def serve(cfg, config_path=None):
     """One server per address in web.bind (a string or a list), all sharing one live feed.
-    An address that cannot be bound (e.g. Tailscale not up yet) is skipped while another works."""
+    An address that cannot be bound yet (e.g. Tailscale comes up after boot) is retried in the
+    background and served once it binds, as long as another address works now."""
     feed = LiveFeed(cfg)
     threading.Thread(target=feed.reap_idle, daemon=True).start()
     handler = make_handler(cfg, feed, config_path)
     binds = cfg['web']['bind']
-    servers, errors = [], []
+    servers, missing, errors = [], [], []
     for bind in [binds] if isinstance(binds, str) else binds:
         try:
             servers.append(Server((bind, cfg['web']['port']), handler))
         except OSError as e:
+            missing.append(bind)
             errors.append(f'{bind}: {e}')
     if not servers:
         raise OSError('cannot listen on ' + '; '.join(errors))
     for server in servers:
         server.daemon_threads = True
     for error in errors:
-        print(f'not listening on {error}', file=sys.stderr, flush=True)
+        print(f'not listening on {error}; retrying every {BIND_RETRY_S} s', file=sys.stderr, flush=True)
+    if missing:
+        threading.Thread(target=bind_later, args=(missing, cfg['web']['port'], handler), daemon=True).start()
     return servers, feed
+
+
+def bind_later(binds, port, handler):
+    """Retry the addresses that were not up at start; serve each one as soon as it binds."""
+    while binds:
+        time.sleep(BIND_RETRY_S)
+        for bind in list(binds):
+            try:
+                server = Server((bind, port), handler)
+            except OSError:
+                continue
+            server.daemon_threads = True
+            print(f'now listening on http://{bind}:{server.server_address[1]}/', flush=True)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            binds.remove(bind)
 
 
 def main(argv=None):
