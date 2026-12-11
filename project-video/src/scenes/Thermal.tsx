@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, interpolateColors, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Sequence, interpolateColors, useCurrentFrame} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
@@ -131,6 +131,8 @@ const ReadTime: React.FC = () => {
   );
 };
 
+const playback = captionAt('thermal', 'history-query-3', 'history');
+
 export const Thermal: React.FC = () => (
   <AbsoluteFill style={{backgroundColor: C.bg}}>
     <Beats
@@ -145,15 +147,21 @@ export const Thermal: React.FC = () => (
           <Test
             scene="thermal"
             part="history-query"
+            // 3 Dec first, as numbers only; then the 10 Dec playback, so the picture and the caption name the same day.
             // Only the heatmap of the playback page: its labels are Chinese.
             evidence={
               <>
-                <Photo src={IMAGES.thermalPlayback} crop={THERMAL_PLAYBACK_HEATMAP} />
-                <Tag label={EVIDENCE.playback} at={4} style={{left: 108, top: 20}} />
+                <Sequence durationInFrames={playback}>
+                  <Metric card={card('thermal', 'history-query-result')} at={6} size={96} style={{position: 'absolute', left: 0, top: 0, width: 720}} />
+                </Sequence>
+                <Sequence from={playback}>
+                  <Photo src={IMAGES.thermalPlayback} crop={THERMAL_PLAYBACK_HEATMAP} />
+                  <Tag label={EVIDENCE.playback} at={4} style={{left: 108, top: 20}} />
+                </Sequence>
               </>
             }
-            results={['history-query-result']}
-            resultAt={captionAt('thermal', 'history-query-2', 'history')}
+            results={[]}
+            resultAt={0}
           />
         ),
       }}

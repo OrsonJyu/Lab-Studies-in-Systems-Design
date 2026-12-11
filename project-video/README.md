@@ -16,7 +16,7 @@ npm run stills                     # 每个场景出一张静帧到 tmp/stills/�
 npm run render                     # 渲染成片，响度定到 −16 LUFS
 ```
 
-成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1、v2、v3 就是这样写到同一文件夹的 `gecko-demo-v1.1.mp4`、`gecko-demo-v2.mp4`、`gecko-demo-v3.mp4`。
+成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 到 v3.1 就是这样写到同一文件夹的，比如 `gecko-demo-v3.1.mp4`。
 
 ## 改什么去哪里
 
