@@ -1,0 +1,7 @@
+{
+  "name": "team02-demo-scripts",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}
