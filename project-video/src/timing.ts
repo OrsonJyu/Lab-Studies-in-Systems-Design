@@ -1,4 +1,5 @@
 // Every duration in the film lives here. Plain data only: render.mjs, stills.mjs and check.ts import it from Node.
+import {MUSIC, beatTime} from './audio.ts';
 
 export const FPS = 30;
 export const WIDTH = 1920;
@@ -8,22 +9,22 @@ export const XFADE = 12;
 /** The navigator intro that opens every chapter (map, zoom, chapter card). */
 export const INTRO = 84;
 
-/**
- * Beats per scene, in frames. Change a number here and everything else follows.
- * The placeholder music runs at 100 BPM, so one bar is 72 frames; the cold open cuts on bars.
- */
+/** The cold open's three hard cuts land on beats of the music (MUSIC.coldOpenCuts in audio.ts). */
+const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(beat) * FPS));
+
+/** Beats per scene, in frames. Change a number here and everything else follows. */
 export const BEATS = {
-  'cold-open': {night: 72, thermal: 72, rock: 108},
-  title: {title: 180},
+  'cold-open': {night: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
+  title: {title: 168},
   overview: {map: 630},
-  'how-to-use': {console: 792, thermalPage: 180, hiding: 210},
-  hardware: {intro: INTRO, cards: 195, rock: 222, router: 180, wifi: 345},
+  'how-to-use': {console: 792, thermalPage: 150, hiding: 180},
+  hardware: {intro: INTRO, cards: 150, rock: 222, router: 180, wifi: 345},
   camera: {intro: INTRO, pipeline: 615, toy: 300, night: 210, metrics: 204, flicker: 204, recap: 150},
-  thermal: {intro: INTRO, hand: 195, path: 360, history: 315},
-  server: {intro: INTRO, mongo: 309, nodered: 150, hiding: 150, backup: 330, heat: 336},
+  thermal: {intro: INTRO, hand: 177, path: 360, history: 315},
+  server: {intro: INTRO, mongo: 309, nodered: 135, hiding: 120, backup: 330, heat: 336},
   verification: {trace: 495, overnight: 525, history: 372, tests: 180},
-  'open-issues': {lines: 360},
-  ending: {credits: 360},
+  'open-issues': {lines: 285},
+  ending: {credits: 270},
 } as const;
 
 export type SceneId = keyof typeof BEATS;
@@ -66,7 +67,8 @@ export const TOTAL_FRAMES = sceneStart('ending') + sceneFrames('ending');
  */
 export const CAPTIONS: {[K in SceneId]: readonly (readonly [number, keyof (typeof BEATS)[K] & string, number, number?])[]} = {
   // Caption 1 ("Hand standing in for the gecko.") is shown as the tag on the hand shots instead.
-  'cold-open': [[0, 'night', 2.6]],
+  // Comes in just after the first cut, with the music.
+  'cold-open': [[0, 'night', 3.1]],
   // Caption 0 is the title itself.
   title: [[1, 'title', 2.6]],
   overview: [

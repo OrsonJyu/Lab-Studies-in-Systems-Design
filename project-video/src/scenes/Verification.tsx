@@ -3,6 +3,7 @@ import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
 import {Metric, Panel} from '../components/Cards';
+import {Sfx} from '../components/Sound';
 import {Footage} from '../components/Footage';
 import {card} from '../copy';
 import {FACTS} from '../facts';
@@ -32,11 +33,18 @@ const Trace: React.FC = () => {
   const frame = useCurrentFrame();
   const check = card('verification', 'match');
   const rows = [check.left ?? '', check.right ?? ''].map((row) => row.split(': '));
+  const typeStart = (row: number) => 356 + row * 34;
   const typed = (start: number, text: string) => text.slice(0, Math.max(0, Math.floor((frame - start) / 2)));
-  const matched = ramp(frame, 432, 12);
+  const matchAt = 432;
+  const matched = ramp(frame, matchAt, 12);
   const hashColor = matched > 0.5 ? C.green : C.text;
   return (
     <AbsoluteFill style={{backgroundColor: C.bg, padding: `136px ${M}px 0`}}>
+      {/* A soft tick on every second character as the hashes type on, then one confirm on MATCH. */}
+      {rows.flatMap(([, hash], row) =>
+        Array.from({length: Math.ceil(hash.length / 2)}, (_, n) => <Sfx key={`${row}-${n}`} name="tick" at={typeStart(row) + 2 + n * 4} />),
+      )}
+      <Sfx name="confirm" at={matchAt} />
       <div style={{...type.mono, fontSize: 40, ...enter(frame, 0)}}>{FACTS.eventId}</div>
       <div style={{display: 'flex', gap: 40, marginTop: 28}}>
         <Step title={TRACE.steps[0]} at={4}>
@@ -69,7 +77,7 @@ const Trace: React.FC = () => {
           {rows.map(([name, hash], i) => (
             <div key={name} style={{display: 'flex', alignItems: 'baseline', gap: 32}}>
               <div style={{...type.mono, fontSize: 28, color: C.dim, width: 96}}>{name}</div>
-              <div style={{...type.mono, fontSize: 48, letterSpacing: '0.02em', color: hashColor, minWidth: 480}}>{typed(356 + i * 34, hash)}</div>
+              <div style={{...type.mono, fontSize: 48, letterSpacing: '0.02em', color: hashColor, minWidth: 480}}>{typed(typeStart(i), hash)}</div>
             </div>
           ))}
         </div>

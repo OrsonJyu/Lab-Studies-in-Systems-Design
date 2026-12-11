@@ -20,7 +20,7 @@ export const OpenIssues: React.FC = () => {
               gap: 48,
               padding: '36px 0',
               borderTop: `1px solid ${C.hairline}`,
-              ...enter(frame, 24 + i * 90),
+              ...enter(frame, 24 + i * 66),
             }}
           >
             <div style={{...type.mono, fontSize: 28, color: C.dim, width: 56}}>{issue.number}</div>

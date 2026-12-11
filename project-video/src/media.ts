@@ -16,7 +16,7 @@ const shot = (src: string, from: number, to: number, rate?: number): Shot => ({s
 const still = (src: string, at: number): Shot => ({src: `media/${src}`, from: at, to: at + 1, still: true});
 
 export const SHOTS = {
-  nightHand: shot('night-hand-19khz.mp4', 0.5, 3.2),
+  nightHand: shot('night-hand-19khz.mp4', 0.5, 3.7),
   nightHandRuler: shot('night-hand-19khz.mp4', 0, 7.2),
   nightHandTrace: shot('night-hand-19khz.mp4', 0, 14.4),
   thermalHandOpen: shot('raw-thermal-hand.mp4', 5.9, 8.5),
@@ -57,8 +57,6 @@ export const IMAGES = {
   coverCamera: 'media/images/cover-camera-codex.png',
   flicker: 'media/images/ai_flicker_bands.png',
 } as const;
-
-export const MUSIC = 'media/music-placeholder.wav';
 
 let files: Set<string> | undefined;
 export const hasMedia = (src: string) => {

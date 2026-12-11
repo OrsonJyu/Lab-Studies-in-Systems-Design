@@ -4,6 +4,7 @@ import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
 import {Tag} from '../components/Cards';
 import {Crop} from '../components/Crop';
+import {Sfx} from '../components/Sound';
 import {Spot, type Ring, type View} from '../components/Spot';
 import {card, cards, placeholder} from '../copy';
 import {PAGE, SHOTS, THERMAL_LIVE_HEATMAP, type Shot} from '../media';
@@ -17,6 +18,11 @@ const CLIP_DIALOG = [480, 364, 960, 416] as const;
 // Areas of the Hiding page (screens/hiding-habitat.mp4).
 const SCALE_AND_HEATER = [646, 692, 1230, 352] as const;
 const CLIMATE_HISTORY = [40, 470, 1840, 610] as const;
+
+const HIDING_RINGS: Ring[] = [
+  {from: 24, to: 106, rect: SCALE_AND_HEATER},
+  {from: 124, rect: CLIMATE_HISTORY},
+];
 
 const WIDE: View = {at: 0, x: 0, y: 0, z: 1};
 const SWITCHER: View = {at: 0, x: 158, y: 20, z: 1.09};
@@ -38,6 +44,17 @@ const CONSOLE: Take[] = [
   {frames: 72, shot: SHOTS.consoleAllClips, views: [{...DIALOG, y: 96}], step: 2},
 ];
 
+/** A quiet click as each spotlight ring lands (rings already on screen at the cut make none). */
+const Clicks: React.FC<{rings?: Ring[]}> = ({rings = []}) => (
+  <>
+    {rings
+      .filter((ring) => ring.from >= 0)
+      .map((ring) => (
+        <Sfx key={ring.from} name="click" at={ring.from + 6} />
+      ))}
+  </>
+);
+
 const StepTag: React.FC<{n: number}> = ({n}) => {
   const step = cards('how-to-use', 'step')[n];
   return <Tag label={step.number ?? ''} note={step.label} />;
@@ -56,6 +73,7 @@ export const HowToUse: React.FC = () => {
               {CONSOLE.map((take, i) => (
                 <Series.Sequence key={i} durationInFrames={take.frames}>
                   <Spot shot={take.shot} views={take.views} rings={take.rings} page={PAGE.console} />
+                  <Clicks rings={take.rings} />
                   <StepTag n={take.step} />
                 </Series.Sequence>
               ))}
@@ -74,11 +92,9 @@ export const HowToUse: React.FC = () => {
                 shot={SHOTS.hidingPage}
                 page={PAGE.hiding}
                 views={[WIDE, {at: 14, x: 0, y: 250, z: 1}, {at: 112, x: 0, y: 200, z: 1}]}
-                rings={[
-                  {from: 24, to: 106, rect: SCALE_AND_HEATER},
-                  {from: 124, rect: CLIMATE_HISTORY},
-                ]}
+                rings={HIDING_RINGS}
               />
+              <Clicks rings={HIDING_RINGS} />
               <StepTag n={5} />
               <Tag label={speed.label} note={speed.note} at={10} style={{left: 336}} />
             </AbsoluteFill>

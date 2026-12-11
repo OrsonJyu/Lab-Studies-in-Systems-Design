@@ -16,7 +16,7 @@ npm run stills                     # 每个场景出一张静帧到 tmp/stills/�
 npm run render                     # 渲染成片，响度定到 −16 LUFS
 ```
 
-成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`。
+成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 就是这样写到同一文件夹的 `gecko-demo-v1.1.mp4`。
 
 ## 改什么去哪里
 
@@ -27,6 +27,7 @@ npm run render                     # 渲染成片，响度定到 −16 LUFS
 | 图里用到的数字 | `src/facts.ts`，每个数都要能在文件库的 `FACTS.md` 里找到 |
 | 图里的标签（系统图节点、管线图等） | `src/labels.ts` |
 | 用哪条素材的哪几秒 | `src/media.ts` |
+| 音乐和音效：用哪个文件、多大声、从音乐的第几秒开始、冷开场切在哪几拍 | `src/audio.ts`（声音的设置只在这一处；来源和许可见 [AUDIO-CREDITS.md](AUDIO-CREDITS.md)） |
 | 颜色、字体、缓动 | `src/theme.ts` |
 | 某个场景的画面 | `src/scenes/` 下同名文件 |
 
@@ -39,3 +40,4 @@ npm run render                     # 渲染成片，响度定到 −16 LUFS
 - 还没拍到的镜头不拿旧素材顶替：对应位置放一张 “SHOT NEEDED” 占位卡，时长照留。补拍清单在文件库的 `outcomes/final-demo-video/RESHOOT.md`。
 - 素材（`public/media/`）、`node_modules/` 和 `tmp/` 不进 git。素材缺失时对应镜头会显示占位卡，工程照样能渲染。
 - 章节之间只用一种转场（系统图推进到下一个模块）；章节内只用 0.4 s 叠化或硬切。
+- 片尾落在音乐自己的收尾上（`src/audio.ts` 的 `endAt`），画面和声音一起用 2 秒淡出。改了时长，`npm run check` 会说差几帧。音乐比片子短时会按整段循环，在小节线上用 2 秒叠接。

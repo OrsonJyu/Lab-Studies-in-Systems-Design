@@ -1,14 +1,17 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
+import {MUSIC} from '../audio';
 import {Still} from '../components/Footage';
 import {cards, copy} from '../copy';
 import {IMAGES} from '../media';
-import {C, M, enter, ramp, type} from '../theme';
+import {C, M, enter, type} from '../theme';
 
 /** Thank you, credits, fade to black. */
 export const Ending: React.FC = () => {
   const frame = useCurrentFrame();
-  const {durationInFrames} = useVideoConfig();
+  const {durationInFrames, fps} = useVideoConfig();
+  // Picture and music fade out together: same length, same straight line.
+  const fadeFrom = durationInFrames - MUSIC.fadeOut * fps;
   const thanks = copy('ending').captions[1].text;
   const credits = cards('ending', 'credit');
   return (
@@ -28,7 +31,7 @@ export const Ending: React.FC = () => {
           ))}
         </div>
       </AbsoluteFill>
-      <AbsoluteFill style={{backgroundColor: '#000', opacity: ramp(frame, durationInFrames - 45, 40)}} />
+      <AbsoluteFill style={{backgroundColor: '#000', opacity: interpolate(frame, [fadeFrom, durationInFrames], [0, 1], {extrapolateLeft: 'clamp'})}} />
     </AbsoluteFill>
   );
 };

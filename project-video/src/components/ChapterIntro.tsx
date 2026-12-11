@@ -3,6 +3,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {chapter, type ModuleId} from '../copy';
 import {C, M, enter, lerp, mono, ramp, type} from '../theme';
 import {HEIGHT, WIDTH} from '../timing';
+import {Sfx} from './Sound';
 import {SystemMap, moduleBox} from './SystemMap';
 
 /**
@@ -26,6 +27,7 @@ export const ChapterIntro: React.FC<{module: ModuleId}> = ({module}) => {
 
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
+      <Sfx name="whoosh" at={12} />
       <AbsoluteFill
         style={{
           opacity: ramp(frame, 0, 8) * (1 - ramp(frame, 34, 14)),

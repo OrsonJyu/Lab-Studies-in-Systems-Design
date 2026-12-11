@@ -1,9 +1,9 @@
 import React from 'react';
-import {AbsoluteFill, Audio, interpolate, staticFile, useVideoConfig} from 'remotion';
+import {AbsoluteFill} from 'remotion';
 import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {ChapterBar} from './components/ChapterBar';
-import {MUSIC, hasMedia} from './media';
+import {Music} from './components/Sound';
 import {Camera} from './scenes/Camera';
 import {ColdOpen} from './scenes/ColdOpen';
 import {Ending} from './scenes/Ending';
@@ -32,8 +32,12 @@ const SCENES: Record<SceneId, React.FC> = {
   ending: Ending,
 };
 
-export const GeckoDemo: React.FC = () => {
-  const {durationInFrames, fps} = useVideoConfig();
+export type GeckoDemoProps = {
+  /** Length of the music file, measured when the composition loads (Root.tsx). */
+  musicSeconds: number;
+};
+
+export const GeckoDemo: React.FC<GeckoDemoProps> = ({musicSeconds}) => {
   const series: React.ReactNode[] = [];
   SCENE_ORDER.forEach((id, i) => {
     const Scene = SCENES[id];
@@ -50,13 +54,7 @@ export const GeckoDemo: React.FC = () => {
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <TransitionSeries>{series}</TransitionSeries>
       <ChapterBar />
-      {/* Music only: 1 s fade in, 2 s fade out. render.mjs sets the loudness of the finished file to −16 LUFS. */}
-      {hasMedia(MUSIC) ? (
-        <Audio
-          src={staticFile(MUSIC)}
-          volume={(f) => interpolate(f, [0, fps, durationInFrames - 2 * fps, durationInFrames], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}
-        />
-      ) : null}
+      <Music trackSeconds={musicSeconds} />
     </AbsoluteFill>
   );
 };

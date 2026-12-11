@@ -20,13 +20,15 @@ const loudness = (file) => {
   return JSON.parse(report[0]);
 };
 
-// One fixed gain keeps the fades as rendered. It is held back if it would push the true peak past −1 dBTP.
+// One fixed gain keeps the fades as rendered. A limiter then shaves only the few peaks above −1.5 dBFS,
+// which leaves room for the AAC encode: the finished file must stay under −1 dBTP.
 const before = loudness(raw);
-const gain = Math.min(TARGET_LUFS - Number(before.input_i), -1 - Number(before.input_tp));
+const gain = TARGET_LUFS - Number(before.input_i);
 execFileSync(
   'ffmpeg',
-  ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'copy', '-af', `volume=${gain.toFixed(2)}dB`, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', out],
+  ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'copy', '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.841:attack=5:release=50:level=disabled`, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', out],
   {stdio: 'inherit'},
 );
 const after = loudness(out);
 console.log(`${out}\nloudness ${before.input_i} → ${after.input_i} LUFS (target ${TARGET_LUFS}), true peak ${after.input_tp} dBTP`);
+if (Number(after.input_tp) > -1) throw new Error(`True peak is ${after.input_tp} dBTP; it must stay under −1. Lower the limiter's limit in render.mjs.`);
