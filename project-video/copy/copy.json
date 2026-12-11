@@ -1,0 +1,922 @@
+{
+  "scenes": [
+    {
+      "id": "cold-open",
+      "targetSeconds": 8,
+      "chapter": null,
+      "captions": [
+        {
+          "text": "What does a gecko do\nwhen no one is watching?",
+          "minSeconds": 4.0,
+          "factRefs": []
+        },
+        {
+          "text": "Hand standing in for the gecko.",
+          "minSeconds": 2.5,
+          "factRefs": ["Team and project: stand-ins"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "label",
+          "label": "Hand stand-in",
+          "note": "No real gecko yet",
+          "factRefs": ["Team and project: stand-ins"]
+        }
+      ],
+      "placeholders": [
+        {
+          "text": "SHOT NEEDED · Wide shot of enclosure and rack (slow 30° pan, no faces), landscape, 8 s"
+        }
+      ]
+    },
+    {
+      "id": "title",
+      "targetSeconds": 6,
+      "chapter": null,
+      "captions": [
+        {
+          "text": "Gecko Observation System\nSD5531 · Team 02",
+          "minSeconds": 3.0,
+          "factRefs": ["Team and project: identity"]
+        },
+        {
+          "text": "Data backbone for the gecko enclosure.",
+          "minSeconds": 2.5,
+          "factRefs": ["Team and project: scope"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "credit",
+          "label": "Team 02",
+          "value": "Kecheng · Haolin · Eric · Yichen",
+          "note": "SD5531 · Gecko Observation System",
+          "factRefs": ["Team and project: identity", "Team and project: owners"]
+        }
+      ],
+      "placeholders": []
+    },
+    {
+      "id": "overview",
+      "targetSeconds": 20,
+      "chapter": null,
+      "captions": [
+        {
+          "text": "Team 02 runs the data backbone:\nserver, cameras, thermal sensor, wiring.",
+          "minSeconds": 4.5,
+          "factRefs": ["Team and project: scope"]
+        },
+        {
+          "text": "Three IP cameras and one thermal sensor\nfeed the ROCK 4C+.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "02 IP cameras: streams",
+            "03 Thermal camera: architecture",
+            "01 Hardware integration: rack"
+          ]
+        },
+        {
+          "text": "Docker runs Node-RED and MongoDB.\nVideo clips go to a 2 TB disk.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "04 Shared server: docker",
+            "01 Hardware integration: rack"
+          ]
+        },
+        {
+          "text": "All 19 team flows run here,\nserving camera, thermal, and Hiding views.",
+          "minSeconds": 5.0,
+          "factRefs": [
+            "04 Shared server: flows",
+            "02 IP cameras: console",
+            "03 Thermal camera: architecture",
+            "04 Shared server: hiding team"
+          ]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "step",
+          "number": "01",
+          "label": "Capture",
+          "note": "3 IP cameras and MLX90642",
+          "factRefs": [
+            "02 IP cameras: streams",
+            "03 Thermal camera: architecture"
+          ]
+        },
+        {
+          "kind": "step",
+          "number": "02",
+          "label": "Process on ROCK",
+          "note": "Motion detection and Node-RED",
+          "factRefs": [
+            "02 IP cameras: detection steps",
+            "04 Shared server: docker"
+          ]
+        },
+        {
+          "kind": "step",
+          "number": "03",
+          "label": "Store locally",
+          "note": "MongoDB sd5531 and 2 TB disk",
+          "factRefs": [
+            "04 Shared server: docker",
+            "01 Hardware integration: rack"
+          ]
+        },
+        {
+          "kind": "step",
+          "number": "04",
+          "label": "View in browser",
+          "note": "Camera, thermal, and Hiding pages",
+          "factRefs": [
+            "02 IP cameras: console",
+            "03 Thermal camera: architecture",
+            "04 Shared server: hiding team"
+          ]
+        }
+      ],
+      "placeholders": []
+    },
+    {
+      "id": "how-to-use",
+      "targetSeconds": 40,
+      "chapter": null,
+      "captions": [
+        {
+          "text": "Open /dashboard/camera in the browser.\nThree live views and board status appear.",
+          "minSeconds": 5.5,
+          "factRefs": ["02 IP cameras: console"]
+        },
+        {
+          "text": "Pick one of the three cameras\nto focus its live view.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "02 IP cameras: streams",
+            "02 IP cameras: console"
+          ]
+        },
+        {
+          "text": "Watch the live feed with CPU,\ntemperature, load, and memory on screen.",
+          "minSeconds": 5.0,
+          "factRefs": ["02 IP cameras: console"]
+        },
+        {
+          "text": "Read the timeline below.\nEach marker flags a saved motion clip.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "02 IP cameras: console",
+            "02 IP cameras: pipeline"
+          ]
+        },
+        {
+          "text": "Open a marker or All clips\nto play a clip with pre-roll.",
+          "minSeconds": 5.5,
+          "factRefs": [
+            "02 IP cameras: console",
+            "02 IP cameras: pipeline"
+          ]
+        },
+        {
+          "text": "Open the thermal page to see\nthe 32×24 live heatmap.",
+          "minSeconds": 4.0,
+          "factRefs": ["03 Thermal camera: architecture"]
+        },
+        {
+          "text": "Open the Hiding page to see\nheater, scale, and climate history.",
+          "minSeconds": 4.5,
+          "factRefs": ["04 Shared server: hiding team"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "step",
+          "number": "01",
+          "label": "Camera console",
+          "note": "Open /dashboard/camera in browser",
+          "factRefs": ["02 IP cameras: console"]
+        },
+        {
+          "kind": "step",
+          "number": "02",
+          "label": "Live views",
+          "note": "3 cameras plus Start/Stop control",
+          "factRefs": ["02 IP cameras: console"]
+        },
+        {
+          "kind": "step",
+          "number": "03",
+          "label": "Timeline and clips",
+          "note": "Click markers or All clips",
+          "factRefs": ["02 IP cameras: console"]
+        },
+        {
+          "kind": "step",
+          "number": "04",
+          "label": "Board status strip",
+          "note": "CPU, temperature, load, memory",
+          "factRefs": ["02 IP cameras: console"]
+        },
+        {
+          "kind": "step",
+          "number": "05",
+          "label": "Thermal heatmap",
+          "note": "32×24 live field in browser",
+          "factRefs": ["03 Thermal camera: architecture"]
+        },
+        {
+          "kind": "step",
+          "number": "06",
+          "label": "Hiding page",
+          "note": "Heater, scale, climate history",
+          "factRefs": ["04 Shared server: hiding team"]
+        },
+        {
+          "kind": "label",
+          "label": "2×",
+          "note": "Loading wait sped up",
+          "factRefs": []
+        }
+      ],
+      "placeholders": [
+        {
+          "text": "SHOT NEEDED · English console screen recording (/dashboard/camera: 3 live views, camera switch, timeline, clip playback, All clips, board strip; no passwords or RTSP URLs), landscape, 26 s"
+        },
+        {
+          "text": "SHOT NEEDED · Thermal live heatmap page screen recording (browser UI), landscape, 6 s"
+        }
+      ]
+    },
+    {
+      "id": "hardware",
+      "targetSeconds": 30,
+      "chapter": {
+        "number": "01",
+        "title": "Hardware Integration",
+        "owner": "Yichen"
+      },
+      "captions": [
+        {
+          "text": "The rack holds the ROCK 4C+,\nits fan, and a 2 TB disk.",
+          "minSeconds": 5.5,
+          "factRefs": ["01 Hardware integration: rack"]
+        },
+        {
+          "text": "The disk connects over USB 3.0.\nAll IP cameras wire into the router.",
+          "minSeconds": 5.5,
+          "factRefs": ["01 Hardware integration: rack"]
+        },
+        {
+          "text": "With the disk beside the router,\n2.4 GHz Wi-Fi came and went.",
+          "minSeconds": 5.5,
+          "factRefs": ["01 Hardware integration: interference test"]
+        },
+        {
+          "text": "Wired links kept working.\nMoving the router 1–2 m fixed it.",
+          "minSeconds": 5.0,
+          "factRefs": ["01 Hardware integration: interference test"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "label",
+          "label": "ROCK 4C+ with fan",
+          "note": "Local compute on the rack",
+          "factRefs": ["01 Hardware integration: rack"]
+        },
+        {
+          "kind": "label",
+          "label": "2 TB external disk",
+          "note": "Connected over USB 3.0",
+          "factRefs": ["01 Hardware integration: rack"]
+        },
+        {
+          "kind": "label",
+          "label": "Team router",
+          "note": "IP cameras wired directly",
+          "factRefs": ["01 Hardware integration: rack"]
+        },
+        {
+          "kind": "compare",
+          "label": "2.4 GHz Wi-Fi test",
+          "before": "Next to disk: intermittent",
+          "after": "1–2 m away: fixed",
+          "note": "Wired links kept working",
+          "factRefs": ["01 Hardware integration: interference test"]
+        }
+      ],
+      "placeholders": [
+        {
+          "text": "SHOT NEEDED · Close-up push-in of camera mounts (no fingers or faces), landscape, 6 s"
+        },
+        {
+          "text": "SHOT NEEDED · Close-up of ROCK 4C+, fan, and 2 TB USB 3.0 disk, landscape, 6 s"
+        },
+        {
+          "text": "SHOT NEEDED · Router placed 1–2 m from disk and rack cable routing, landscape, 6 s"
+        }
+      ]
+    },
+    {
+      "id": "camera",
+      "targetSeconds": 55,
+      "chapter": {
+        "number": "02",
+        "title": "IP Cameras",
+        "owner": "Kecheng"
+      },
+      "captions": [
+        {
+          "text": "Each camera sends two streams:\n2560×1440 at 20 fps, and 800×448.",
+          "minSeconds": 5.0,
+          "factRefs": ["02 IP cameras: streams"]
+        },
+        {
+          "text": "Decoding the sub stream uses ~3.6%\nof 6 cores on the ROCK.",
+          "minSeconds": 5.0,
+          "factRefs": [
+            "02 IP cameras: cpu",
+            "01 Hardware integration: rack"
+          ]
+        },
+        {
+          "text": "RAM keeps 60 s of video.\nClips start 4 s before motion.",
+          "minSeconds": 5.0,
+          "factRefs": ["02 IP cameras: pipeline"]
+        },
+        {
+          "text": "Clips end after 5 s stillness,\nsaving MP4 and JSON.",
+          "minSeconds": 4.0,
+          "factRefs": ["02 IP cameras: pipeline"]
+        },
+        {
+          "text": "Camera to ROCK: ~0.23 s. Detection: 0.45–0.65 s.\nStarting late loses at least 0.4 s.",
+          "minSeconds": 6.0,
+          "factRefs": [
+            "02 IP cameras: latency",
+            "02 IP cameras: hand test (5 Nov)"
+          ]
+        },
+        {
+          "text": "Hand standing in for the gecko.\nNight clip keeps 4.962 s pre-roll.",
+          "minSeconds": 5.5,
+          "factRefs": [
+            "Team and project: stand-ins",
+            "02 IP cameras: night hand clip"
+          ]
+        },
+        {
+          "text": "Toy gecko, desk test.\nDetection learns background, filters light, tracks motion.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "Team and project: stand-ins",
+            "02 IP cameras: detection steps"
+          ]
+        },
+        {
+          "text": "Changes ≥30% count as light.\nOnly whole-box movement triggers recording.",
+          "minSeconds": 4.5,
+          "factRefs": ["02 IP cameras: detection steps"]
+        },
+        {
+          "text": "Vertical smoothing removes ~97% of LED bands.\nPWM rose from 1 to 19 kHz.",
+          "minSeconds": 6.0,
+          "factRefs": ["02 IP cameras: led flicker"]
+        },
+        {
+          "text": "Recorders run as systemd user services\nand restart automatically.",
+          "minSeconds": 4.0,
+          "factRefs": ["02 IP cameras: systemd"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "metric",
+          "label": "Main stream",
+          "value": "2560×1440 · 20 fps",
+          "note": "2 s segments, 60 s RAM",
+          "factRefs": [
+            "02 IP cameras: streams",
+            "02 IP cameras: pipeline"
+          ]
+        },
+        {
+          "kind": "metric",
+          "label": "Sub stream CPU",
+          "value": "~3.6%",
+          "note": "Of 6 cores at 800×448",
+          "factRefs": [
+            "02 IP cameras: streams",
+            "02 IP cameras: cpu"
+          ]
+        },
+        {
+          "kind": "metric",
+          "label": "Pre-roll target",
+          "value": "4 s",
+          "note": "Plus 5 s stillness tail",
+          "factRefs": ["02 IP cameras: pipeline"]
+        },
+        {
+          "kind": "metric",
+          "label": "Capture to ROCK",
+          "value": "~0.23 s",
+          "note": "Measured range 0.19–0.29 s",
+          "factRefs": ["02 IP cameras: latency"]
+        },
+        {
+          "kind": "metric",
+          "label": "Detection latency",
+          "value": "0.45–0.65 s",
+          "note": "5 Nov hand test",
+          "factRefs": ["02 IP cameras: hand test (5 Nov)"]
+        },
+        {
+          "kind": "label",
+          "label": "Motion at +4.962 s",
+          "note": "Hand standing in for the gecko",
+          "factRefs": [
+            "02 IP cameras: night hand clip",
+            "Team and project: stand-ins"
+          ]
+        },
+        {
+          "kind": "metric",
+          "label": "5 Nov pre-roll",
+          "value": "3.70–4.65 s",
+          "note": "Kept before every hand entry",
+          "factRefs": ["02 IP cameras: hand test (5 Nov)"]
+        },
+        {
+          "kind": "label",
+          "label": "Toy gecko, desk test",
+          "note": "5-step detection and tracking",
+          "factRefs": [
+            "Team and project: stand-ins",
+            "02 IP cameras: detection steps"
+          ]
+        },
+        {
+          "kind": "step",
+          "number": "01",
+          "label": "Learn background",
+          "note": "Builds model in ~3 s",
+          "factRefs": ["02 IP cameras: detection steps"]
+        },
+        {
+          "kind": "step",
+          "number": "02",
+          "label": "Compare frame",
+          "note": "Diff each frame against model",
+          "factRefs": ["02 IP cameras: detection steps"]
+        },
+        {
+          "kind": "step",
+          "number": "03",
+          "label": "Filter noise",
+          "note": "Zone, size, ≥30% = light",
+          "factRefs": ["02 IP cameras: detection steps"]
+        },
+        {
+          "kind": "step",
+          "number": "04",
+          "label": "Track box",
+          "note": "Follow candidate bounding box",
+          "factRefs": ["02 IP cameras: detection steps"]
+        },
+        {
+          "kind": "step",
+          "number": "05",
+          "label": "Confirm motion",
+          "note": "Record when whole box moves",
+          "factRefs": ["02 IP cameras: detection steps"]
+        },
+        {
+          "kind": "metric",
+          "label": "Vertical smoothing",
+          "value": "~97%",
+          "note": "LED bands removed (PR #20)",
+          "factRefs": ["02 IP cameras: led flicker"]
+        },
+        {
+          "kind": "compare",
+          "label": "LED strip PWM",
+          "before": "1 kHz",
+          "after": "19 kHz",
+          "note": "Same brightness on LED strip",
+          "factRefs": ["02 IP cameras: led flicker"]
+        }
+      ],
+      "placeholders": [
+        {
+          "text": "SHOT NEEDED · English console screen recording (detection zone, All clips sheet, board status strip), landscape, 8 s"
+        }
+      ]
+    },
+    {
+      "id": "thermal",
+      "targetSeconds": 30,
+      "chapter": {
+        "number": "03",
+        "title": "Thermal Camera",
+        "owner": "Haolin & Eric"
+      },
+      "captions": [
+        {
+          "text": "An MLX90642 sensor reads a 32×24 grid:\n768 temperature values per frame.",
+          "minSeconds": 5.0,
+          "factRefs": ["03 Thermal camera: architecture"]
+        },
+        {
+          "text": "An ESP32-C3 streams frames over WebSocket\nto Node-RED on the ROCK 4C+.",
+          "minSeconds": 6.0,
+          "factRefs": [
+            "03 Thermal camera: architecture",
+            "01 Hardware integration: rack"
+          ]
+        },
+        {
+          "text": "Hand standing in for the gecko.\nThe browser renders a live heatmap.",
+          "minSeconds": 5.0,
+          "factRefs": [
+            "Team and project: stand-ins",
+            "03 Thermal camera: architecture"
+          ]
+        },
+        {
+          "text": "MongoDB stores selected thermal frames.\nThe 3 Dec query returned 61 frames.",
+          "minSeconds": 5.0,
+          "factRefs": [
+            "03 Thermal camera: architecture",
+            "03 Thermal camera: history query (3 Dec)"
+          ]
+        },
+        {
+          "text": "Each stored frame holds 768 values,\nready for history queries.",
+          "minSeconds": 4.0,
+          "factRefs": ["03 Thermal camera: history query (3 Dec)"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "metric",
+          "label": "Thermal grid",
+          "value": "32 × 24",
+          "note": "768 values from MLX90642",
+          "factRefs": ["03 Thermal camera: architecture"]
+        },
+        {
+          "kind": "step",
+          "number": "01",
+          "label": "Sensor to ESP32-C3",
+          "note": "Reads 32×24 temperature field",
+          "factRefs": ["03 Thermal camera: architecture"]
+        },
+        {
+          "kind": "step",
+          "number": "02",
+          "label": "WebSocket to Node-RED",
+          "note": "Streams into ROCK 4C+",
+          "factRefs": ["03 Thermal camera: architecture"]
+        },
+        {
+          "kind": "step",
+          "number": "03",
+          "label": "Heatmap and MongoDB",
+          "note": "Live browser view, selected frames",
+          "factRefs": ["03 Thermal camera: architecture"]
+        },
+        {
+          "kind": "label",
+          "label": "Hand stand-in",
+          "note": "Hand standing in for the gecko",
+          "factRefs": ["Team and project: stand-ins"]
+        },
+        {
+          "kind": "metric",
+          "label": "3 Dec history query",
+          "value": "61 frames",
+          "note": "768 values per frame",
+          "factRefs": ["03 Thermal camera: history query (3 Dec)"]
+        }
+      ],
+      "placeholders": [
+        {
+          "text": "SHOT NEEDED · Thermal live heatmap and history page screen recording (browser UI), landscape, 10 s"
+        },
+        {
+          "text": "SHOT NEEDED · Close-up of MLX90642 thermal sensor mounting position on enclosure, landscape, 5 s"
+        }
+      ]
+    },
+    {
+      "id": "server",
+      "targetSeconds": 40,
+      "chapter": {
+        "number": "04",
+        "title": "Shared Server",
+        "owner": "Haolin & Eric"
+      },
+      "captions": [
+        {
+          "text": "Docker runs Node-RED and MongoDB 4.4.18\non database sd5531.",
+          "minSeconds": 4.0,
+          "factRefs": ["04 Shared server: docker"]
+        },
+        {
+          "text": "All 19 team flows run here.\nHiding stores heater, scale, and climate history.",
+          "minSeconds": 5.5,
+          "factRefs": [
+            "04 Shared server: flows",
+            "04 Shared server: hiding team"
+          ]
+        },
+        {
+          "text": "On 9 Dec, camera_live grew from\n220,313 to 220,329 documents in seconds.",
+          "minSeconds": 5.0,
+          "factRefs": ["04 Shared server: live data"]
+        },
+        {
+          "text": "The 04:00 backup finished in 46 s,\nSHA-256 checked.",
+          "minSeconds": 4.0,
+          "factRefs": ["04 Shared server: backup"]
+        },
+        {
+          "text": "Isolated restore verified 15/15 collections,\n112,022 documents, and Node-RED 5.0.10 safe mode.",
+          "minSeconds": 6.0,
+          "factRefs": ["04 Shared server: restore"]
+        },
+        {
+          "text": "On 9 Dec, CPU hit 105 °C\nand the ROCK shut down.",
+          "minSeconds": 5.0,
+          "factRefs": ["04 Shared server: overheating"]
+        },
+        {
+          "text": "A heatsink and fan were added.\nCPU temperature logs every minute now.",
+          "minSeconds": 5.0,
+          "factRefs": ["04 Shared server: overheating"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "metric",
+          "label": "Node-RED flows",
+          "value": "19 tabs",
+          "note": "Shared across all teams",
+          "factRefs": ["04 Shared server: flows"]
+        },
+        {
+          "kind": "compare",
+          "label": "camera_live (9 Dec)",
+          "before": "220,313 docs",
+          "after": "220,329 docs",
+          "note": "Grew in seconds; 339 camera_events",
+          "factRefs": ["04 Shared server: live data"]
+        },
+        {
+          "kind": "metric",
+          "label": "8 Dec 04:00 backup",
+          "value": "46 s",
+          "note": "11 MiB DB, 75 MiB Node-RED",
+          "factRefs": ["04 Shared server: backup"]
+        },
+        {
+          "kind": "metric",
+          "label": "Isolated restore",
+          "value": "15 / 15",
+          "note": "112,022 docs; Node-RED 5.0.10 safe",
+          "factRefs": ["04 Shared server: restore"]
+        },
+        {
+          "kind": "metric",
+          "label": "9 Dec 09:33 peak",
+          "value": "105 °C",
+          "note": "Thermal shutdown on ROCK 4C+",
+          "factRefs": ["04 Shared server: overheating"]
+        },
+        {
+          "kind": "label",
+          "label": "Cooling upgrade",
+          "note": "Heatsink, fan, logged every minute",
+          "factRefs": ["04 Shared server: overheating"]
+        }
+      ],
+      "placeholders": []
+    },
+    {
+      "id": "verification",
+      "targetSeconds": 45,
+      "chapter": null,
+      "captions": [
+        {
+          "text": "We trace one event end to end:\n20261209-202929-28e833, hand standing in.",
+          "minSeconds": 5.5,
+          "factRefs": [
+            "System verification: end-to-end event",
+            "Team and project: stand-ins"
+          ]
+        },
+        {
+          "text": "The clip starts 4.962 s before motion,\nmatching lane 01 and camera_events.",
+          "minSeconds": 5.0,
+          "factRefs": ["System verification: end-to-end event"]
+        },
+        {
+          "text": "The MP4 and MongoDB record share\nthe exact SHA-256: 4980b030…bf74a.",
+          "minSeconds": 4.5,
+          "factRefs": ["System verification: end-to-end event"]
+        },
+        {
+          "text": "Overnight 9 Dec, an empty enclosure ran\n6 h 46 min across 3 cameras.",
+          "minSeconds": 6.0,
+          "factRefs": ["System verification: overnight empty enclosure"]
+        },
+        {
+          "text": "Through IR night, dawn, and lights on:\n0 clips versus 132 under old rules.",
+          "minSeconds": 6.0,
+          "factRefs": ["System verification: overnight empty enclosure"]
+        },
+        {
+          "text": "Background rebuilds in 3–4 s\nafter every light change.",
+          "minSeconds": 4.0,
+          "factRefs": ["System verification: overnight empty enclosure"]
+        },
+        {
+          "text": "5 Nov first run, full-frame rule:\n86 clips in 2.5 h, no gecko in the box.",
+          "minSeconds": 5.0,
+          "factRefs": ["System verification: false-trigger history"]
+        },
+        {
+          "text": "Third on-site round, 5 Nov: hand ignored,\nall 3 toy-gecko moves recorded.",
+          "minSeconds": 5.0,
+          "factRefs": [
+            "System verification: false-trigger history",
+            "Team and project: stand-ins"
+          ]
+        },
+        {
+          "text": "On 9 Dec, the automated suite passed:\n78 unit tests, all OK.",
+          "minSeconds": 5.0,
+          "factRefs": ["System verification: unit tests"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "match",
+          "label": "SHA-256 check",
+          "left": "MP4: 4980b030…bf74a",
+          "right": "DB: 4980b030…bf74a",
+          "status": "MATCH",
+          "note": "Lane 01, 4.962 s pre-roll",
+          "factRefs": ["System verification: end-to-end event"]
+        },
+        {
+          "kind": "compare",
+          "label": "9 Dec overnight",
+          "before": "132 (old rule)",
+          "after": "0 clips (current)",
+          "note": "6 h 46 min, 3 cameras",
+          "factRefs": ["System verification: overnight empty enclosure"]
+        },
+        {
+          "kind": "metric",
+          "label": "Background rebuild",
+          "value": "3–4 s",
+          "note": "After each light change",
+          "factRefs": ["System verification: overnight empty enclosure"]
+        },
+        {
+          "kind": "metric",
+          "label": "5 Nov first run",
+          "value": "86 events",
+          "note": "Full-frame, ~2.5 h, no gecko",
+          "factRefs": ["System verification: false-trigger history"]
+        },
+        {
+          "kind": "metric",
+          "label": "3rd on-site round",
+          "value": "3/3 toy moves",
+          "note": "5 Nov · hand in zone 8 s, not recorded",
+          "factRefs": [
+            "System verification: false-trigger history",
+            "Team and project: stand-ins"
+          ]
+        },
+        {
+          "kind": "metric",
+          "label": "9 Dec overnight",
+          "value": "0 clips",
+          "note": "Empty enclosure, 6 h 46 min",
+          "factRefs": [
+            "System verification: false-trigger history",
+            "System verification: overnight empty enclosure"
+          ]
+        },
+        {
+          "kind": "metric",
+          "label": "Unit tests (9 Dec)",
+          "value": "78 OK",
+          "note": "Automated test suite passed",
+          "factRefs": ["System verification: unit tests"]
+        }
+      ],
+      "placeholders": [
+        {
+          "text": "SHOT NEEDED · Continuous hand-trigger take (tripod hand clip synced with 1080p console screen capture: trigger -> timeline marker -> clip with pre-roll), landscape, 15 s"
+        }
+      ]
+    },
+    {
+      "id": "open-issues",
+      "targetSeconds": 12,
+      "chapter": null,
+      "captions": [
+        {
+          "text": "ROCK hang cause is unknown;\nfull reboot test remains.",
+          "minSeconds": 4.0,
+          "factRefs": ["Still open: rock hangs"]
+        },
+        {
+          "text": "The tracking box lingers\nafter the gecko leaves.",
+          "minSeconds": 3.5,
+          "factRefs": ["Still open: tracking box"]
+        },
+        {
+          "text": "No night recording\nof a real gecko yet.",
+          "minSeconds": 3.5,
+          "factRefs": ["Still open: real gecko"]
+        }
+      ],
+      "cards": [
+        {
+          "kind": "step",
+          "number": "01",
+          "label": "ROCK hangs",
+          "note": "Cause unknown; full reboot test undone",
+          "factRefs": ["Still open: rock hangs"]
+        },
+        {
+          "kind": "step",
+          "number": "02",
+          "label": "Tracking box linger",
+          "note": "Stays visible after the gecko leaves",
+          "factRefs": ["Still open: tracking box"]
+        },
+        {
+          "kind": "step",
+          "number": "03",
+          "label": "Real gecko footage",
+          "note": "No night recording yet",
+          "factRefs": ["Still open: real gecko"]
+        }
+      ],
+      "placeholders": []
+    },
+    {
+      "id": "ending",
+      "targetSeconds": 12,
+      "chapter": null,
+      "captions": [
+        {
+          "text": "Gecko Observation System\nSD5531 · Team 02",
+          "minSeconds": 3.0,
+          "factRefs": ["Team and project: identity"]
+        },
+        {
+          "text": "Thank you.",
+          "minSeconds": 2.0,
+          "factRefs": []
+        }
+      ],
+      "cards": [
+        {
+          "kind": "credit",
+          "label": "IP cameras",
+          "value": "Kecheng",
+          "factRefs": ["Team and project: owners"]
+        },
+        {
+          "kind": "credit",
+          "label": "Thermal camera & shared server",
+          "value": "Haolin & Eric",
+          "factRefs": ["Team and project: owners"]
+        },
+        {
+          "kind": "credit",
+          "label": "Hardware integration",
+          "value": "Yichen",
+          "factRefs": ["Team and project: owners"]
+        },
+        {
+          "kind": "credit",
+          "label": "SD5531 · Team 02",
+          "value": "Gecko Observation System",
+          "factRefs": ["Team and project: identity"]
+        }
+      ],
+      "placeholders": []
+    }
+  ]
+}
