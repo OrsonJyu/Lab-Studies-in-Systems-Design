@@ -2,10 +2,11 @@ import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
-import {ChapterBar} from './components/ChapterBar';
+import {ProgressBar} from './components/ProgressBar';
 import {Music} from './components/Sound';
 import {Camera} from './scenes/Camera';
 import {ColdOpen} from './scenes/ColdOpen';
+import {EndToEnd} from './scenes/EndToEnd';
 import {Ending} from './scenes/Ending';
 import {Hardware} from './scenes/Hardware';
 import {HowToUse} from './scenes/HowToUse';
@@ -14,7 +15,6 @@ import {Overview} from './scenes/Overview';
 import {Server} from './scenes/Server';
 import {Thermal} from './scenes/Thermal';
 import {Title} from './scenes/Title';
-import {Verification} from './scenes/Verification';
 import {C} from './theme';
 import {HARD_CUT, SCENE_ORDER, XFADE, sceneFrames, type SceneId} from './timing';
 
@@ -27,7 +27,7 @@ const SCENES: Record<SceneId, React.FC> = {
   camera: Camera,
   thermal: Thermal,
   server: Server,
-  verification: Verification,
+  'end-to-end': EndToEnd,
   'open-issues': OpenIssues,
   ending: Ending,
 };
@@ -53,7 +53,7 @@ export const GeckoDemo: React.FC<GeckoDemoProps> = ({musicSeconds}) => {
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <TransitionSeries>{series}</TransitionSeries>
-      <ChapterBar />
+      <ProgressBar />
       <Music trackSeconds={musicSeconds} />
     </AbsoluteFill>
   );

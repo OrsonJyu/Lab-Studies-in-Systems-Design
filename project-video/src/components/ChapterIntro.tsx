@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {chapter, type ModuleId} from '../copy';
+import {chapter, type ChapterId} from '../copy';
 import {C, M, enter, lerp, mono, ramp, type} from '../theme';
 import {HEIGHT, WIDTH} from '../timing';
 import {Sfx} from './Sound';
@@ -10,7 +10,7 @@ import {SystemMap, moduleBox} from './SystemMap';
  * The one transition between chapters: the map fades in small, the next module turns chartreuse,
  * the camera pushes into it (1.2 s), and the chapter card appears.
  */
-export const ChapterIntro: React.FC<{module: ModuleId}> = ({module}) => {
+export const ChapterIntro: React.FC<{module: ChapterId}> = ({module}) => {
   const frame = useCurrentFrame();
   const {number, title, owner} = chapter(module);
   const box = moduleBox(module);

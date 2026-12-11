@@ -12,8 +12,10 @@ export const Crop: React.FC<{shot: Shot; rect: readonly [number, number, number,
   fallback,
   style,
 }) => {
-  const {fps} = useVideoConfig();
+  const {durationInFrames, fps} = useVideoConfig();
   const k = width / w;
+  // Like Footage: a slot longer than the shot slows the shot down rather than running past its end.
+  const rate = Math.min(shot.rate ?? 1, ((shot.to - shot.from) * fps - 2) / durationInFrames);
   return (
     <div style={{position: 'relative', width, height: h * k, overflow: 'hidden', borderRadius: 24, border: `1px solid ${C.hairline}`, ...style}}>
       {hasMedia(shot.src) ? (
@@ -22,6 +24,7 @@ export const Crop: React.FC<{shot: Shot; rect: readonly [number, number, number,
           src={staticFile(shot.src)}
           startFrom={Math.round(shot.from * fps)}
           endAt={Math.round(shot.to * fps)}
+          playbackRate={rate}
           style={{position: 'absolute', width: 1920 * k, height: 1080 * k, left: -x * k, top: -y * k}}
         />
       ) : (

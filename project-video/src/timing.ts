@@ -1,4 +1,4 @@
-// Every duration in the film lives here. Plain data only: render.mjs, stills.mjs and check.ts import it from Node.
+// Every duration in the film lives here. Plain data and arithmetic only: stills.mjs and check.ts import it from Node.
 import {MUSIC, beatTime} from './audio.ts';
 
 export const FPS = 30;
@@ -7,24 +7,45 @@ export const HEIGHT = 1080;
 /** 0.4 s crossfade, used between beats inside a scene and between scenes. */
 export const XFADE = 12;
 /** The navigator intro that opens every chapter (map, zoom, chapter card). */
-export const INTRO = 84;
+export const INTRO = 81;
+
+/** The agenda card that follows it: the chapter's parts, read out one by one. */
+export const AGENDA = 90;
 
 /** The cold open's three hard cuts land on beats of the music (MUSIC.coldOpenCuts in audio.ts). */
 const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(beat) * FPS));
 
-/** Beats per scene, in frames. Change a number here and everything else follows. */
+/**
+ * Beats per scene, in frames. Change a number here and everything else follows.
+ * A beat gives its captions 12 frames less than its length (the crossfade into the next beat); check.ts says
+ * when a part's captions need more than its beats give, and when the film no longer ends where the music does.
+ */
 export const BEATS = {
   'cold-open': {night: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
-  title: {title: 168},
-  overview: {map: 630},
-  'how-to-use': {console: 792, thermalPage: 150, hiding: 180},
-  hardware: {intro: INTRO, cards: 150, rock: 222, router: 180, wifi: 345},
-  camera: {intro: INTRO, pipeline: 615, toy: 300, night: 210, metrics: 204, flicker: 204, recap: 150},
-  thermal: {intro: INTRO, hand: 177, path: 360, history: 315},
-  server: {intro: INTRO, mongo: 309, nodered: 135, hiding: 120, backup: 330, heat: 336},
-  verification: {trace: 495, overnight: 525, history: 372, tests: 180},
-  'open-issues': {lines: 285},
-  ending: {credits: 270},
+  title: {title: 150},
+  overview: {map: 552, agenda: 105},
+  'how-to-use': {console: 642, thermal: 132},
+  hardware: {intro: INTRO, agenda: AGENDA, rock: 177, wiring: 177, wifi: 342},
+  camera: {
+    intro: INTRO,
+    agenda: 96,
+    pipeline: 177,
+    buffer: 252,
+    detects: 252,
+    latency: 252,
+    preRollEarly: 177,
+    preRollNight: 177,
+    firstRun: 237,
+    thirdRound: 297,
+    flicker: 252,
+    dayNight: 297,
+    unitTests: 162,
+  },
+  thermal: {intro: INTRO, agenda: AGENDA, path: 147, hand: 297, history: 267},
+  server: {intro: INTRO, agenda: AGENDA, services: 147, liveWrites: 252, backup: 297, heat: 267},
+  'end-to-end': {intro: INTRO, agenda: AGENDA, clip: 297, timeline: 132, database: 87, sha: 132},
+  'open-issues': {lines: 282},
+  ending: {credits: 240},
 } as const;
 
 export type SceneId = keyof typeof BEATS;
@@ -61,90 +82,95 @@ export const sceneStart = (id: SceneId): number => {
 
 export const TOTAL_FRAMES = sceneStart('ending') + sceneFrames('ending');
 
+
+type BeatOf<K extends SceneId> = keyof (typeof BEATS)[K] & string;
+
 /**
- * When each caption shows: [index in copy.json, beat it belongs to, seconds after that beat starts, optional seconds on screen].
- * A caption stays until the next one, unless a length is given. check.ts fails if one is shorter than its minSeconds.
+ * Which agenda entry (copy.json) each beat shows. The progress bar reads its sub-label from this, and a part's
+ * captions run across its beats. Beats left out (chapter intro, agenda card) belong to no part.
  */
-export const CAPTIONS: {[K in SceneId]: readonly (readonly [number, keyof (typeof BEATS)[K] & string, number, number?])[]} = {
-  // Caption 1 ("Hand standing in for the gecko.") is shown as the tag on the hand shots instead.
-  // Comes in just after the first cut, with the music.
-  'cold-open': [[0, 'night', 3.1]],
-  // Caption 0 is the title itself.
-  title: [[1, 'title', 2.6]],
-  overview: [
-    [0, 'map', 0.4],
-    [1, 'map', 5.1],
-    [2, 'map', 9.8],
-    [3, 'map', 15.2],
-  ],
-  'how-to-use': [
-    [0, 'console', 0.3],
-    [1, 'console', 6.0],
-    [2, 'console', 10.7],
-    [3, 'console', 15.9],
-    [4, 'console', 20.6],
-    [5, 'thermalPage', 0.5],
-    [6, 'hiding', 0.3],
-  ],
-  hardware: [
-    [0, 'rock', 0.3],
-    [1, 'rock', 6.1],
-    [2, 'wifi', 0.3],
-    [3, 'wifi', 6.0],
-  ],
-  // Order follows the pictures: pipeline, toy gecko, night clip, numbers, flicker, services.
-  camera: [
-    [0, 'pipeline', 0.4],
-    [1, 'pipeline', 5.6],
-    [2, 'pipeline', 10.8],
-    [3, 'pipeline', 16.0],
-    [6, 'toy', 0.4],
-    [7, 'toy', 5.1],
-    [5, 'night', 0.4],
-    [4, 'metrics', 0.4],
-    [8, 'flicker', 0.4],
-    [9, 'recap', 0.4],
-  ],
-  thermal: [
-    [2, 'hand', 0.4],
-    [0, 'path', 0.3],
-    [1, 'path', 5.6],
-    [3, 'history', 0.3],
-    [4, 'history', 5.6],
-  ],
-  server: [
-    [0, 'mongo', 0.4],
-    [2, 'mongo', 4.7],
-    [1, 'nodered', 0.4],
-    [3, 'backup', 0.3],
-    [4, 'backup', 4.6],
-    [5, 'heat', 0.3],
-    [6, 'heat', 5.6],
-  ],
-  verification: [
-    [0, 'trace', 0.5],
-    [1, 'trace', 6.3],
-    [2, 'trace', 11.6],
-    [3, 'overnight', 0.4],
-    [4, 'overnight', 6.7],
-    [5, 'overnight', 13.0],
-    [6, 'history', 0.4],
-    [7, 'history', 7.0],
-    [8, 'tests', 0.4],
-  ],
-  // The three lines on screen are the copy; a caption underneath would repeat them.
-  'open-issues': [],
-  // "Thank you." and the title are set as display type.
-  ending: [],
+export const PARTS: {[K in SceneId]?: {[B in BeatOf<K>]?: string}} = {
+  hardware: {rock: 'rack', wiring: 'rack', wifi: 'wifi-test'},
+  camera: {
+    pipeline: 'records',
+    buffer: 'records',
+    detects: 'detects',
+    latency: 'latency',
+    preRollEarly: 'pre-roll',
+    preRollNight: 'pre-roll',
+    firstRun: 'false-triggers',
+    thirdRound: 'false-triggers',
+    flicker: 'flicker',
+    dayNight: 'day-night',
+    unitTests: 'unit-tests',
+  },
+  thermal: {path: 'pipeline', hand: 'hand-test', history: 'history-query'},
+  server: {services: 'services', liveWrites: 'live-writes', backup: 'backup-restore', heat: 'overheating'},
+  'end-to-end': {clip: 'clip', timeline: 'timeline', database: 'database', sha: 'sha256'},
 };
 
-/** Caption windows in scene frames. */
-export const captionWindows = (id: SceneId): {index: number; from: number; to: number}[] => {
-  const cues = CAPTIONS[id] as readonly (readonly [number, string, number, number?])[];
-  const starts = cues.map(([, beat, at]) => beatStart(id, beat) + Math.round(at * FPS));
-  return cues.map(([index, , , seconds], i) => ({
-    index,
-    from: starts[i],
-    to: seconds ? starts[i] + Math.round(seconds * FPS) : (starts[i + 1] ?? sceneFrames(id) - XFADE + 6) - 6,
-  }));
+export const partOf = (id: SceneId, beat: string): string | undefined => (PARTS[id] as Record<string, string> | undefined)?.[beat];
+
+/**
+ * Captions that must start with a beat: caption id → [beat, seconds after it starts]. Every other caption follows
+ * the one before it, sharing out the time of its part (or of the scene, where there are no parts).
+ */
+export const PINS: {[K in SceneId]?: Record<string, readonly [BeatOf<K>, number]>} = {
+  // With the first cut and the music.
+  'cold-open': {hook: ['night', 3.1]},
+  // After the title has finished arriving.
+  title: {tagline: ['title', 2]},
+  'how-to-use': {'open-thermal': ['thermal', 0.2]},
+  hardware: {'rack-2': ['wiring', 0.2]},
+  camera: {
+    'records-2': ['buffer', 0.2],
+    'pre-roll-2': ['preRollNight', 0.2],
+    'false-triggers-3': ['thirdRound', 0.2],
+  },
+};
+
+/** Captions a scene sets itself (as a title, a tag or a list), so they never show as captions: their ids, or all of them. */
+export const DISPLAYED: {[K in SceneId]?: readonly string[] | 'all'} = {
+  'cold-open': ['stand-in'],
+  title: ['project-title'],
+  'open-issues': 'all',
+  ending: 'all',
+};
+
+export type CaptionCopy = {id: string; part: string | null; text: string; minSeconds: number};
+
+/** Frames a caption has to stay up: what the copy asks for, and never faster than 2.5 words a second. */
+export const captionFrames = (caption: CaptionCopy) => Math.round(Math.max(caption.minSeconds, caption.text.split(/\s+/).length / 2.5) * FPS);
+
+/** When each caption is on, in scene frames. */
+export const captionWindows = (id: SceneId, captions: CaptionCopy[]): {id: string; from: number; to: number}[] => {
+  const beats = Object.keys(BEATS[id]);
+  // Captions change over in the middle of the crossfade between two beats.
+  const mid = overlap(id) / 2;
+  const end = (beat: string) => beatStart(id, beat) + (BEATS[id] as Record<string, number>)[beat] - mid;
+  const set = DISPLAYED[id];
+  const shown = captions.filter((caption) => set !== 'all' && !set?.includes(caption.id));
+  // Runs of captions that share out one stretch of time: a new run starts with each part and at each pinned caption.
+  const runs: {from: number; to: number; captions: CaptionCopy[]}[] = [];
+  shown.forEach((caption, i) => {
+    const pin = (PINS[id] as Record<string, readonly [string, number]> | undefined)?.[caption.id];
+    // Without parts, a scene's captions share all its beats but the agenda card, which is read on its own.
+    const mine = beats.filter((beat) => (PARTS[id] ? partOf(id, beat) === caption.part : beat !== 'agenda'));
+    if (!mine.length) throw new Error(`${id}: caption "${caption.id}" belongs to part "${caption.part}", which no beat in PARTS (timing.ts) shows`);
+    if (!pin && i > 0 && shown[i - 1].part === caption.part) return void runs[runs.length - 1].captions.push(caption);
+    const from = pin ? beatStart(id, pin[0]) + Math.round(pin[1] * FPS) : beatStart(id, mine[0]) + mid;
+    const last = runs[runs.length - 1];
+    if (last && last.to > from) last.to = from;
+    runs.push({from, to: end(mine[mine.length - 1]), captions: [caption]});
+  });
+  return runs.flatMap((run) => {
+    const need = run.captions.map(captionFrames);
+    const scale = (run.to - run.from) / need.reduce((sum, n) => sum + n, 0);
+    let at = run.from;
+    return run.captions.map((caption, i) => {
+      const from = Math.round(at);
+      at += need[i] * scale;
+      return {id: caption.id, from, to: Math.round(at)};
+    });
+  });
 };

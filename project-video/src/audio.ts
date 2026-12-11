@@ -1,6 +1,7 @@
 // Everything about sound lives here. Plain data and arithmetic only: timing.ts and check.ts import it from Node.
 //
-// To swap the music: put the track in public/media/, set `file`, then fill in bpm, firstDownbeat, lufs, startAt and endAt.
+// To swap the music: put the track in public/media/, set `file`, then fill in bpm, firstDownbeat, lufs, startAt and endAt,
+// and empty `cuts` (they belong to this track).
 // The cold open's cuts, the loop point and the mix level all follow from these numbers.
 //
 // The current track is cut from the team's Flow Music file; its last seconds (a generation fault) must stay out:
@@ -21,6 +22,18 @@ export const MUSIC = {
   startAt: 6.2,
   /** Seconds into the file where the film's last frame must land (the end of the track's own tail); check.ts enforces it. 0 = no such point. */
   endAt: 302.5,
+  /** How long that tail is. The track dies away by itself there, so the dip check in check.ts leaves it alone. */
+  tail: 4,
+  /**
+   * Twice the track fades to nothing and starts again. Each of those is cut out: at file time `at` (a bar line, before
+   * the level sags) the bed crossfades, over `cutBars` bars, to file time `to` (the downbeat the music comes back on).
+   * The second `to` skips a false start: the file has 0.2 s of digital silence at 212.64 s.
+   */
+  cuts: [
+    {at: 108.43, to: 115.36},
+    {at: 198.47, to: 212.86},
+  ],
+  cutBars: 2,
   /** Cold open: the beats, counted from the first downbeat, on which shot 2, shot 3 and the title cut in. */
   coldOpenCuts: [0, 4, 8],
   /** A track shorter than the film repeats in whole phrases, joined by this crossfade on a bar line. */
@@ -33,22 +46,60 @@ export const MUSIC = {
 /** Film time, in seconds, of a beat counted from the first downbeat. */
 export const beatTime = (beat: number) => MUSIC.firstDownbeat - MUSIC.startAt + (beat * 60) / MUSIC.bpm;
 
+export type Pass = {at: number; from: number; length: number; /** Crossfade into this pass, in seconds. */ cross: number};
+
 /**
- * How the track covers the film: one pass if it is long enough, otherwise passes that each start on a bar line.
- * Every pass after the first starts from the first downbeat and overlaps the one before by the crossfade.
+ * How the track covers the film, as passes over the file: {film time it starts, file time it starts from, length}.
+ * With `cuts`, one pass per kept stretch. Without, one pass if the track is long enough, otherwise it repeats in whole
+ * phrases. Every pass after the first starts on a bar line and overlaps the one before by its crossfade.
  */
-export const musicPasses = (trackSeconds: number, filmSeconds: number): {at: number; from: number; length: number}[] => {
-  if (trackSeconds - MUSIC.startAt >= filmSeconds) return [{at: 0, from: MUSIC.startAt, length: filmSeconds}];
-  const phrase = (60 / MUSIC.bpm) * MUSIC.beatsPerBar * MUSIC.barsPerPhrase;
+export const musicPasses = (trackSeconds: number, filmSeconds: number, cuts: readonly {at: number; to: number}[] = MUSIC.cuts): Pass[] => {
+  const bar = (60 / MUSIC.bpm) * MUSIC.beatsPerBar;
+  if (cuts.length) {
+    const cross = MUSIC.cutBars * bar;
+    const passes: Pass[] = [];
+    let [at, from] = [0, MUSIC.startAt as number];
+    for (const cut of cuts) {
+      passes.push({at, from, length: cut.at - from + cross, cross: passes.length ? cross : 0});
+      at += cut.at - from;
+      from = cut.to;
+    }
+    passes.push({at, from, length: filmSeconds - at, cross});
+    if (from + filmSeconds - at > trackSeconds + 0.05) {
+      throw new Error(`${MUSIC.file} is ${trackSeconds.toFixed(1)} s: with MUSIC.cuts it ends before the film does. Shorten BEATS in timing.ts.`);
+    }
+    return passes;
+  }
+  if (trackSeconds - MUSIC.startAt >= filmSeconds) return [{at: 0, from: MUSIC.startAt, length: filmSeconds, cross: 0}];
+  const phrase = bar * MUSIC.barsPerPhrase;
   const loop = Math.floor((trackSeconds - MUSIC.firstDownbeat - MUSIC.loopCrossfade) / phrase) * phrase;
   if (loop <= 0) {
     throw new Error(`${MUSIC.file} is ${trackSeconds.toFixed(1)} s: too short to loop one ${MUSIC.barsPerPhrase}-bar phrase with a ${MUSIC.loopCrossfade} s crossfade.`);
   }
-  const passes = [{at: 0, from: MUSIC.startAt as number, length: beatTime(0) + loop + MUSIC.loopCrossfade}];
+  const passes: Pass[] = [{at: 0, from: MUSIC.startAt, length: beatTime(0) + loop + MUSIC.loopCrossfade, cross: 0}];
   for (let at = beatTime(0) + loop; at < filmSeconds; at += loop) {
-    passes.push({at, from: MUSIC.firstDownbeat, length: loop + MUSIC.loopCrossfade});
+    passes.push({at, from: MUSIC.firstDownbeat, length: loop + MUSIC.loopCrossfade, cross: MUSIC.loopCrossfade});
   }
   return passes;
+};
+
+/** Seconds into the file that are playing as the film ends. */
+export const musicEnd = (passes: Pass[], filmSeconds: number) => {
+  const last = passes[passes.length - 1];
+  return last.from + filmSeconds - last.at;
+};
+
+/** Equal-power fade: 0 → 1 as t goes 0 → 1. */
+const fade = (t: number) => Math.sin((Math.min(1, Math.max(0, t)) * Math.PI) / 2);
+
+/** Gain of pass `i` at film time `t` (seconds), before the bed level: its crossfades, and the film's own fade in and out. */
+export const passGain = (passes: Pass[], i: number, t: number, filmSeconds: number) => {
+  const [pass, next] = [passes[i], passes[i + 1]];
+  return (
+    (pass.cross ? fade((t - pass.at) / pass.cross) : 1) *
+    (next ? fade((pass.at + pass.length - t) / next.cross) : 1) *
+    Math.min(1, Math.max(0, t / MUSIC.fadeIn), Math.max(0, (filmSeconds - t) / MUSIC.fadeOut))
+  );
 };
 
 /**

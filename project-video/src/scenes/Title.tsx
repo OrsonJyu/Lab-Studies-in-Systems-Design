@@ -9,8 +9,8 @@ import {C, M, enter, type} from '../theme';
 /** Cover image with a slow push-in; title, course line and names arrive in layers. */
 export const Title: React.FC = () => {
   const frame = useCurrentFrame();
-  const [title, course] = copy('title').captions[0].text.split('\n');
-  const names = card('title', 'credit').value;
+  const [title, course] = copy('title').captions.find((c) => c.id === 'project-title')!.text.split('\n');
+  const names = card('title', 'team-credit').value;
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <Still src={IMAGES.coverServer} push={0.06} position="50% 42%" />

@@ -3,7 +3,11 @@ import {FACTS} from './facts';
 // Words inside the generated diagrams and on footage labels that copy.json does not carry.
 // The system map is redrawn from outcomes/software-infrastructure/gecko-swimlanes.html.
 
-export const MODULE_SHORT = {hardware: 'Hardware', camera: 'IP cameras', thermal: 'Thermal', server: 'Server'} as const;
+export const MODULE_SHORT = {hardware: 'Hardware', camera: 'IP cameras', thermal: 'Thermal', server: 'Server', 'end-to-end': 'End-to-end'} as const;
+/** The chapters that are a place on the system map. */
+export const MODULES = ['hardware', 'camera', 'thermal', 'server'] as const;
+
+export const AGENDA_HEADINGS = {film: 'In this film', function: 'How it works', test: 'Tests'} as const;
 
 export const MAP = {
   lanes: [
@@ -13,9 +17,10 @@ export const MAP = {
     ['Storage', 'disk · MongoDB'],
     ['People', 'browsers'],
   ],
-  columns: {cam: 'Cameras', th: 'Thermal', hd: 'Hiding · partner', ops: 'Server care'},
-  db: ['MongoDB · sd5531', 'one database, all teams'],
-  chips: ['camera_events', 'thermal_frames', 'hiding_events'],
+  columns: {cam: 'Cameras', th: 'Thermal', others: 'Other teams', ops: 'Server care'},
+  others: 'same Node-RED',
+  db: ['MongoDB · sd5531', 'in Docker'],
+  chips: ['camera_events', 'thermal_frames'],
 } as const;
 
 export const PIPELINE = {
@@ -24,12 +29,7 @@ export const PIPELINE = {
   main: `MAIN · ${FACTS.mainStream} · ${FACTS.mainFps} fps`,
   detect: ['Motion detection', `${FACTS.detectFps} fps`],
   ring: [`${FACTS.ringSeconds} s ring in RAM`, `${FACTS.segmentSeconds} s segments`],
-  motion: 'motion',
-  zones: [`${FACTS.preRollSeconds} s before`, 'motion', `${FACTS.stillSeconds} s still`],
-  saved: 'MP4 + JSON',
 } as const;
-
-export const FLICKER = ['PWM flicker', 'After smoothing'] as const;
 
 export const THERMAL_PATH = {
   sensor: ['MLX90642', `${FACTS.thermalGrid.cols} × ${FACTS.thermalGrid.rows} = ${FACTS.thermalGrid.values} values`],
@@ -39,17 +39,12 @@ export const THERMAL_PATH = {
   pip: 'Live heatmap',
 } as const;
 
-export const HARDWARE = {
-  portraits: ['IP camera mount', 'Cable duct', 'Terminal wiring'],
-  wifi: {disk: 'Disk', router: 'Router', distance: '1–2 m'},
-} as const;
+export const HARDWARE = {portraits: ['IP camera mount', 'Cable duct', 'Under-shelf wiring']} as const;
 
-export const TRACE = {
-  steps: ['Clip', 'Timeline', 'camera_events'],
-  lane: `lane ${FACTS.eventLane}`,
-  preRoll: `pre-roll ${FACTS.eventPreRoll} s`,
-} as const;
+/** Small tags on evidence clips: what stage of a before-and-after the viewer is looking at. */
+export const EVIDENCE = {after: 'After the fix · 19 kHz', raw: 'Raw clip', tracked: 'Tracking replay', cooling: 'Heatsink and fan', strip: 'Console · CPU temperature'} as const;
 
-export const OVERNIGHT = {cameras: `${FACTS.overnight.cameras} cameras`, empty: 'Empty enclosure'} as const;
+export const TRACE = {steps: ['Clip', 'Timeline', 'camera_events']} as const;
+
 export const OPEN_ISSUES = 'Still open';
 export const SHOT_NEEDED = 'Shot needed';

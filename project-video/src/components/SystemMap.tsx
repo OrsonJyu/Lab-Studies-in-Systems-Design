@@ -1,44 +1,43 @@
 import React from 'react';
 import {interpolateColors, useCurrentFrame} from 'remotion';
-import {MODULES, chapter, type ModuleId} from '../copy';
-import {MAP, MODULE_SHORT} from '../labels';
+import {card, chapter, type ChapterId} from '../copy';
+import {MAP, MODULES, MODULE_SHORT} from '../labels';
 import {C, display, mono} from '../theme';
 import {HEIGHT, WIDTH} from '../timing';
 
 // The system map, redrawn from gecko-swimlanes.html: five lanes (devices → ROCK services → Node-RED → storage → people),
 // four columns. It is also the navigator between chapters, so every chapter opens on the same picture.
+// Other teams' work on the same server is one grey node and nothing more: it is theirs to show.
 
 const LANE_Y = 150;
 const LANE_H = 140;
 const NODE_H = 88;
-const X = {a: 320, b: 610, th: 910, hd: 1210, ops: 1510};
-const STROKE = {cam: C.cyan, th: C.orange, hd: C.dim, ops: C.dim} as const;
+const X = {a: 320, b: 610, th: 910, others: 1200, ops: 1510};
+const STROKE = {cam: C.cyan, th: C.orange, others: C.dim, ops: C.dim} as const;
 type Column = keyof typeof STROKE;
 
 const nodeY = (lane: number) => LANE_Y + lane * LANE_H + 26;
 
-type Node = {lane: number; x: number; w?: number; col: Column; title: string; sub: string; module?: ModuleId};
+type Node = {lane: number; x: number; w?: number; col: Column; title: string; sub: string; module?: ChapterId};
 const NODES: Node[] = [
   {lane: 0, x: X.a, col: 'cam', title: 'IP cameras ×3', sub: 'PoE · RTSP', module: 'camera'},
   {lane: 0, x: X.th, col: 'th', title: 'Thermal sensor', sub: 'MLX90642 · 32 × 24', module: 'thermal'},
-  {lane: 0, x: X.hd, col: 'hd', title: 'Hiding board', sub: 'partner ESP32'},
   {lane: 0, x: X.ops, w: 314, col: 'ops', title: 'Rack and wiring', sub: 'ROCK · router · disk', module: 'hardware'},
   {lane: 1, x: X.a, col: 'cam', title: 'recorder.py ×3', sub: '60 s RAM buffer'},
   {lane: 1, x: X.b, col: 'cam', title: 'webview.py ×3', sub: 'live view · clips'},
   {lane: 1, x: X.ops, w: 314, col: 'ops', title: 'Health checks', sub: 'network · apps'},
   {lane: 2, x: X.b, col: 'cam', title: 'Camera flow', sub: 'status · events'},
   {lane: 2, x: X.th, col: 'th', title: 'Thermal flow', sub: 'live · stored'},
-  {lane: 2, x: X.hd, col: 'hd', title: 'Hiding tab', sub: 'heater · history'},
+  {lane: 2, x: X.others, w: 290, col: 'others', title: card('overview', 'other-teams-node').label, sub: MAP.others},
   {lane: 3, x: X.a, col: 'cam', title: 'Event clips', sub: 'MP4 + JSON · disk'},
   {lane: 3, x: X.ops, w: 314, col: 'ops', title: 'Backups · 04:00', sub: 'database + flows'},
   {lane: 4, x: X.a, col: 'cam', title: 'Recorder pages', sub: 'one per camera'},
-  {lane: 4, x: X.b, col: 'cam', title: 'Camera console', sub: 'timeline · clips'},
+  {lane: 4, x: X.b, col: 'cam', title: 'Camera console', sub: 'timeline · clips', module: 'end-to-end'},
   {lane: 4, x: X.th, col: 'th', title: 'Thermal pages', sub: 'live heatmap'},
-  {lane: 4, x: X.hd, col: 'hd', title: 'Habitat page', sub: 'heater · history'},
   {lane: 4, x: X.ops, w: 314, col: 'ops', title: 'Maintainers', sub: 'SSH · Tailscale'},
 ];
 
-/** MongoDB is drawn once, across three columns: every team writes into the same database. */
+/** MongoDB is drawn once, wide: the camera and thermal flows both write into it. */
 const DB = {x: X.b, y: nodeY(3) - 8, w: 860, h: 104, lane: 3};
 
 /** Straight flows: [column, x1, y1, x2, y2, lane they arrive in]. */
@@ -53,14 +52,11 @@ const EDGES: [Column, number, number, number, number, number][] = [
   ['th', 1040, nodeY(0) + NODE_H, 1040, nodeY(2), 2],
   ['th', 1040, nodeY(2) + NODE_H, 1040, DB.y, 3],
   ['th', 1040, DB.y + DB.h, 1040, nodeY(4), 4],
-  ['hd', 1340, nodeY(0) + NODE_H, 1340, nodeY(2), 2],
-  ['hd', 1340, nodeY(2) + NODE_H, 1340, DB.y, 3],
-  ['hd', 1340, DB.y + DB.h, 1340, nodeY(4), 4],
   ['ops', DB.x + DB.w, DB.y + 52, X.ops, DB.y + 52, 3],
 ];
 
 /** Where a module sits on the map; the chapter transition zooms into this box. */
-export const moduleBox = (id: ModuleId) => {
+export const moduleBox = (id: ChapterId) => {
   if (id === 'server') return {x: DB.x, y: DB.y, w: DB.w, h: DB.h};
   const node = NODES.find((n) => n.module === id)!;
   return {x: node.x, y: nodeY(node.lane), w: node.w ?? 260, h: NODE_H};
@@ -73,17 +69,17 @@ export const SystemMap: React.FC<{
   reveal?: number;
   /** 0–1: the travelling dots. */
   flow?: number;
-  /** 0–1: the four module chips. */
+  /** 0–1: the module chips. */
   tags?: number;
   /** The module that turns chartreuse, and how far (0–1). */
-  active?: ModuleId;
+  active?: ChapterId;
   activeAmount?: number;
 }> = ({reveal = 5, flow = 1, tags = 1, active, activeAmount = 0}) => {
   const frame = useCurrentFrame();
   const lit = (lane: number) => clamp01(reveal - lane);
   const frameIn = clamp01(reveal * 2 + 0.0001 > 0 ? 1 : 0);
 
-  const tag = (id: ModuleId) => {
+  const tag = (id: ChapterId) => {
     const box = moduleBox(id);
     const on = id === active ? activeAmount : 0;
     const text = `${chapter(id).number} ${MODULE_SHORT[id]}`;
@@ -109,7 +105,7 @@ export const SystemMap: React.FC<{
     );
   };
 
-  const outline = (id: ModuleId | undefined, column: Column, amount: number) => ({
+  const outline = (id: ChapterId | undefined, column: Column, amount: number) => ({
     stroke: id && id === active ? interpolateColors(activeAmount, [0, 1], [STROKE[column], C.green]) : STROKE[column],
     strokeOpacity: 0.3 + 0.5 * amount,
     strokeWidth: id && id === active ? 1.5 + activeAmount : 1.5,
@@ -196,10 +192,10 @@ export const SystemMap: React.FC<{
           {MAP.db[1]}
         </text>
         {MAP.chips.map((chip, i) => {
-          const x = [X.b, X.th, X.hd][i] + 20;
+          const x = [X.b, X.th][i] + 20;
           return (
             <g key={chip}>
-              <rect x={x} y={DB.y + 52} width={chip.length * 14.5 + 24} height={38} rx={8} fill={C.bg} stroke={[C.cyan, C.orange, C.dim][i]} strokeOpacity={0.5} />
+              <rect x={x} y={DB.y + 52} width={chip.length * 14.5 + 24} height={38} rx={8} fill={C.bg} stroke={[C.cyan, C.orange][i]} strokeOpacity={0.5} />
               <text x={x + 12} y={DB.y + 79} fontFamily={mono} fontSize={24} fill={C.text}>
                 {chip}
               </text>
@@ -225,6 +221,8 @@ export const SystemMap: React.FC<{
       })}
 
       {MODULES.map(tag)}
+      {/* The end-to-end chapter has no place of its own on the map: its chip shows only while it is the one being opened. */}
+      {active === 'end-to-end' ? tag(active) : null}
     </svg>
   );
 };

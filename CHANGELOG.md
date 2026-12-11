@@ -6,6 +6,7 @@
 
 - 新增 Team 02 演示视频工程 `project-video/`（Remotion，约 5 分钟，英文字幕加背景音乐，无旁白）：文案在 `copy/copy.json`，时长在 `src/timing.ts`，素材由 `scripts/prepare_media.py` 生成、不进 git。v1 成片、接触表和补拍清单在文件库 `outcomes/final-demo-video/`；路由器镜头因便签上有网络名和密钥未使用，片中留占位卡。用法见 [project-video/README.md](project-video/README.md)。
 - 演示视频 v1.1：换上小组生成的正式音乐，冷开场三次硬切对在音乐的重拍上，片尾落在音乐自然收尾处（全片 4:56，比 v1 短 12 秒）；加了四种很轻的音效（章节转场、高亮框落下、sha256 逐字出现、MATCH 变绿）。声音的设置都在 `project-video/src/audio.ts`，来源和许可见 [project-video/AUDIO-CREDITS.md](project-video/AUDIO-CREDITS.md)。
+- 演示视频 v2（按 11 日的意见重排，全片 4:35）：每项测试归到自己的模块，按“测什么 → 证据画面 → 结果”讲，没有证据的位置留占位卡并列进补拍清单；新增第 05 章“端到端”；进度条覆盖全片并显示当前讲到哪一部分，每章开头有议程卡；别的小组的页面和数据不再出现；六条原始片段全部用上，路由器便签在打码的代理里看不到；音乐中间两处掉到没声的地方剪掉了。`npm run check` 现在会拦住：提到 Hiding、漏用原始片段、用了没打码的代理、音乐掉到字幕底下。
 - 文件库 `outcomes/` 新增双击启动脚本“启动守宫录像 gecko_rock.command”：在本机仓库运行 `project-camera/deploy/gecko_rock.py`（ROCK 重启后用它恢复录制）；当前分支没有这个文件时会提示，PR #14–#17 合并前要在 `code/console-v2` 上运行。
 - 新增[前端设计规范](docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格），供各组 Dashboard 页面统一外观和交互；数值取自摄像头控制台。
 - 2026-12-04 19:37 用 PR #15 的 `gecko_rock.py` 在 ROCK 上启用守宫录像：录像改存机械硬盘，早期片段已复制，`camera_events` 217 条同步、`camera_live` 开始写入，摄像头时间已校准；部署后录到一段守宫移动片段。

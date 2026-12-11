@@ -12,7 +12,7 @@ export const Ending: React.FC = () => {
   const {durationInFrames, fps} = useVideoConfig();
   // Picture and music fade out together: same length, same straight line.
   const fadeFrom = durationInFrames - MUSIC.fadeOut * fps;
-  const thanks = copy('ending').captions[1].text;
+  const thanks = copy('ending').captions.find((c) => c.id === 'thank-you')!.text;
   const credits = cards('ending', 'credit');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>

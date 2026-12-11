@@ -1,61 +1,157 @@
-// Self-check, run by `npm run check`: film length, and every caption readable for as long as copy.json asks.
-import {readFileSync} from 'node:fs';
-import {MUSIC, SFX, TARGET_LUFS, musicPasses} from './audio.ts';
-import {BEATS, CAPTIONS, FPS, SCENE_ORDER, TOTAL_FRAMES, captionWindows} from './timing.ts';
+// Self-check, run by `npm run check`. Everything here is a rule the film must keep; each failure says what to change.
+import {spawnSync} from 'node:child_process';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {MUSIC, SFX, TARGET_LUFS, beatTime, musicEnd, musicPasses, passGain} from './audio.ts';
+import {BEATS, DISPLAYED, FPS, PARTS, PINS, SCENE_ORDER, TOTAL_FRAMES, captionFrames, captionWindows, type CaptionCopy} from './timing.ts';
 
+const problems: string[] = [];
 const must = (ok: boolean, message: string): void => {
-  if (!ok) throw new Error(message);
+  if (!ok) problems.push(message);
 };
+const here = (file: string) => new URL(file, import.meta.url);
 
-type Scene = {id: string; captions: {text: string; minSeconds: number}[]};
-const scenes: Scene[] = JSON.parse(readFileSync(new URL('../copy/copy.json', import.meta.url), 'utf8')).scenes;
+type Scene = {id: string; agenda: {id: string; kind: string}[]; captions: CaptionCopy[]};
+const copyText = readFileSync(here('../copy/copy.json'), 'utf8');
+const scenes: Scene[] = JSON.parse(copyText).scenes;
 
+// ---- Length -------------------------------------------------------------------------------------------------------
 const seconds = TOTAL_FRAMES / FPS;
-must(seconds >= 285 && seconds <= 315, `Film is ${seconds.toFixed(1)} s; it must be 4:45–5:15. Change BEATS in timing.ts.`);
+must(seconds >= 270 && seconds <= 315, `Film is ${seconds.toFixed(1)} s; it must be 4:30–5:15. Change BEATS in timing.ts.`);
 
-const short: string[] = [];
+// ---- Captions and parts -------------------------------------------------------------------------------------------
 for (const id of SCENE_ORDER) {
   const scene = scenes.find((s) => s.id === id);
   if (!scene) throw new Error(`copy.json has no scene "${id}"`);
-  must(new Set(CAPTIONS[id].map(([index]) => index)).size === CAPTIONS[id].length, `${id}: a caption is scheduled twice`);
-  for (const {index, from, to} of captionWindows(id)) {
-    const caption: Scene['captions'][number] | undefined = scene.captions[index];
-    if (!caption) throw new Error(`${id}: CAPTIONS in timing.ts points at caption #${index}, which copy.json does not have`);
-    const lines = caption.text.split('\n');
-    must(lines.length <= 2, `${id} caption #${index} has ${lines.length} lines; the limit is 2`);
-    const shown = (to - from) / FPS;
-    const words = caption.text.split(/\s+/).length;
-    const needed = Math.max(caption.minSeconds, words / 2.5);
-    if (shown < needed - 0.01) short.push(`${id} caption #${index}: on screen ${shown.toFixed(1)} s, needs ${needed.toFixed(1)} s`);
+  const ids = scene.captions.map((c) => c.id);
+  for (const pinned of Object.keys(PINS[id] ?? {})) must(ids.includes(pinned), `${id}: PINS in timing.ts names caption "${pinned}", which copy.json does not have`);
+  const set = DISPLAYED[id];
+  for (const shown of set && set !== 'all' ? set : []) must(ids.includes(shown), `${id}: DISPLAYED in timing.ts names caption "${shown}", which copy.json does not have`);
+
+  // Every agenda entry gets its beats, in the agenda's order, and no beat shows a part the agenda does not list.
+  const parts = Object.values((PARTS[id] ?? {}) as Record<string, string>);
+  const order = parts.filter((part, i) => part !== parts[i - 1]);
+  const agenda = scene.agenda.filter((entry) => entry.kind !== 'section').map((entry) => entry.id);
+  must(order.join(' ') === agenda.join(' '), `${id}: beats in PARTS (timing.ts) show the parts [${order.join(', ')}], but the agenda in copy.json is [${agenda.join(', ')}]`);
+
+  for (const caption of scene.captions) must(caption.text.split('\n').length <= 2, `${id} caption "${caption.id}" has more than 2 lines`);
+  const windows = captionWindows(id, scene.captions);
+  for (const {id: captionId, from, to} of windows) {
+    const needed = captionFrames(scene.captions.find((c) => c.id === captionId)!);
+    must(
+      to - from >= needed - 1,
+      `${id} caption "${captionId}": on screen ${((to - from) / FPS).toFixed(1)} s, needs ${(needed / FPS).toFixed(1)} s. Lengthen its beat in timing.ts by ${needed - (to - from)} frames (or the beats of its part).`,
+    );
   }
 }
-must(short.length === 0, `Captions too short. Move the next caption later or lengthen the beat in timing.ts.\n${short.join('\n')}`);
+
+// ---- Sound --------------------------------------------------------------------------------------------------------
 for (const [name, effect] of Object.entries(SFX)) {
   must(effect.peak < TARGET_LUFS, `Sound effect "${name}" peaks at ${effect.peak} dBFS; it must stay below the music bed (${TARGET_LUFS}). Lower SFX.${name}.peak in audio.ts.`);
 }
 for (const [shot, frames] of Object.entries(BEATS['cold-open'])) {
   must(frames >= FPS, `Cold-open shot "${shot}" is ${frames} frames; MUSIC.coldOpenCuts in audio.ts must rise by at least a second per shot.`);
 }
-// A track shorter than the film: every pass starts on a bar line and overlaps the one before by the crossfade.
+const bar = (60 / MUSIC.bpm) * MUSIC.beatsPerBar;
+const onBar = (fileSeconds: number) => Math.abs((fileSeconds - MUSIC.firstDownbeat) / bar - Math.round((fileSeconds - MUSIC.firstDownbeat) / bar)) < 0.05;
+// A track shorter than the film (and with no cuts): every pass starts on a bar line and overlaps the one before by the crossfade.
 {
-  const bar = (60 / MUSIC.bpm) * MUSIC.beatsPerBar;
-  const passes = musicPasses(MUSIC.firstDownbeat + 61, seconds);
+  const passes = musicPasses(MUSIC.firstDownbeat + 61, seconds, []);
   must(passes.length > 1 && passes[0].at === 0, 'musicPasses: a short track must loop, starting at 0');
   passes.slice(1).forEach((pass, i) => {
-    const bars = (pass.at + MUSIC.startAt - MUSIC.firstDownbeat) / bar;
-    must(Math.abs(bars - Math.round(bars)) < 1e-6, `musicPasses: pass ${i + 1} starts off the bar line`);
+    must(onBar(pass.at + MUSIC.startAt), `musicPasses: pass ${i + 1} starts off the bar line`);
     const before = passes[i];
-    must(Math.abs(before.at + before.length - pass.at - MUSIC.loopCrossfade) < 1e-6, `musicPasses: pass ${i + 1} does not overlap by the crossfade`);
+    must(Math.abs(before.at + before.length - pass.at - pass.cross) < 1e-6, `musicPasses: pass ${i + 1} does not overlap by its crossfade`);
   });
   const last = passes[passes.length - 1];
   must(last.at + last.length - MUSIC.loopCrossfade >= seconds, 'musicPasses: the film is not covered');
-  must(musicPasses(MUSIC.startAt + seconds + 1, seconds).length === 1, 'musicPasses: a long track must play once');
+  must(musicPasses(MUSIC.startAt + seconds + 1, seconds, []).length === 1, 'musicPasses: a long track must play once');
 }
-if (MUSIC.endAt) {
-  const lands = MUSIC.startAt + seconds;
-  must(
-    Math.abs(lands - MUSIC.endAt) <= 0.25,
-    `The film ends ${lands.toFixed(2)} s into the music; it must end at ${MUSIC.endAt} s (MUSIC.endAt in audio.ts). Change BEATS in timing.ts by ${((MUSIC.endAt - lands) * FPS).toFixed(0)} frames.`,
-  );
+for (const cut of MUSIC.cuts) must(onBar(cut.at), `MUSIC.cuts: ${cut.at} s is not on a bar line of the track (audio.ts)`);
+
+/** The music file as mono samples, or undefined where the file or ffmpeg is missing (a fresh clone has no media). */
+const RATE = 8000;
+const decode = (): Float32Array | undefined => {
+  const file = here(`../public/${MUSIC.file}`);
+  if (!existsSync(file)) return undefined;
+  const {stdout, status} = spawnSync('ffmpeg', ['-v', 'error', '-i', file.pathname, '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'], {maxBuffer: 1 << 28});
+  if (status !== 0 || !stdout?.length) return undefined;
+  return new Float32Array(stdout.buffer, stdout.byteOffset, Math.floor(stdout.length / 4));
+};
+const track = decode();
+if (!track) {
+  console.log(`check: music checks skipped (no public/${MUSIC.file}, or no ffmpeg)`);
+} else {
+  const passes = musicPasses(track.length / RATE, seconds);
+  if (MUSIC.endAt) {
+    const lands = musicEnd(passes, seconds);
+    must(
+      Math.abs(lands - MUSIC.endAt) <= 0.25,
+      `The film ends ${lands.toFixed(2)} s into the music; it must end at ${MUSIC.endAt} s (MUSIC.endAt in audio.ts). Change BEATS in timing.ts by ${Math.round((MUSIC.endAt - lands) * FPS)} frames.`,
+    );
+  }
+  // The bed as the film plays it, then its level every 0.1 s (over 0.4 s). It may never sag more than 12 dB under
+  // its own running median for over a second: that is the music dropping out from under the captions.
+  // Left alone: the quiet swell before the first downbeat, and the track's own tail at the very end.
+  const [block, span, sag, longest] = [RATE / 10, 150, 12, 1];
+  const power = new Float64Array(Math.floor((seconds * RATE) / block));
+  passes.forEach((pass, i) => {
+    const [first, end] = [Math.round(pass.at * RATE), Math.min(Math.round((pass.at + pass.length) * RATE), power.length * block)];
+    const bed = new Float64Array(end - first);
+    for (let n = first; n < end; n++) bed[n - first] = (track[Math.round(pass.from * RATE) + n - first] ?? 0) * passGain(passes, i, n / RATE, seconds);
+    // Passes overlap only inside crossfades, where adding powers is close enough for a level reading.
+    for (let n = first; n < end; n++) power[Math.floor(n / block)] += bed[n - first] ** 2 / block;
+  });
+  const level = Array.from(power, (_, b) => 10 * Math.log10((power[b] + (power[b + 1] ?? 0) + (power[b + 2] ?? 0) + (power[b + 3] ?? 0)) / 4 + 1e-12));
+  const quietUntil = Math.ceil(beatTime(0) * 10);
+  const tailFrom = Math.floor((seconds - MUSIC.tail) * 10);
+  let run = 0;
+  for (let b = quietUntil; b < tailFrom; b++) {
+    const around = level.slice(Math.max(quietUntil, b - span), Math.min(tailFrom, b + span)).sort((x, y) => x - y);
+    run = level[b] < around[around.length >> 1] - sag ? run + 1 : 0;
+    if (run === longest * 10 + 1) {
+      const at = (b - run + 1) / 10;
+      problems.push(`Music: the bed drops more than ${sag} dB under its usual level for over ${longest} s from ${Math.floor(at / 60)}:${(at % 60).toFixed(1).padStart(4, '0')}. Cut that stretch out with MUSIC.cuts in audio.ts.`);
+    }
+  }
+}
+
+// ---- What may and may not be on screen ------------------------------------------------------------------------------
+const sources = readdirSync(here('.'), {recursive: true, encoding: 'utf8'})
+  .filter((file) => /\.tsx?$/.test(file) && file !== 'check.ts')
+  .map((file) => ({file: `src/${file}`, text: readFileSync(here(`./${file}`), 'utf8')}));
+// Another team's page: not ours to show, anywhere.
+const theirs = /hiding|habitat/i;
+for (const {file, text} of [...sources, {file: 'copy/copy.json', text: copyText}]) {
+  const line = text.split('\n').findIndex((l) => theirs.test(l));
+  must(line < 0, `${file}:${line + 1} mentions the Hiding team's page or data. Remove it: the film shows other teams only as "Other teams' flows".`);
+}
+
+const media = sources.find((s) => s.file === 'src/media.ts')!.text;
+const scenesText = sources.filter((s) => s.file !== 'src/media.ts').map((s) => s.text).join('\n');
+const shotKeys = [...media.slice(media.indexOf('export const SHOTS')).matchAll(/^  (\w+): (?:shot|still)\(/gm)].map((m) => m[1]);
+for (const key of shotKeys) must(new RegExp(`SHOTS\\.${key}\\b`).test(scenesText), `media.ts: SHOTS.${key} is not used by any scene. Use it or delete it.`);
+
+const indexFile = here('../public/media/index.json');
+if (!existsSync(indexFile)) {
+  console.log('check: media checks skipped (no public/media/index.json; run scripts/prepare_media.py)');
+} else {
+  const index: {name: string; source: string}[] = JSON.parse(readFileSync(indexFile, 'utf8'));
+  const used = new Set([...media.matchAll(/'([\w./-]+\.mp4)'/g)].map((m) => m[1]));
+  for (const name of used) must(existsSync(here(`../public/media/${name}`)), `media.ts uses ${name}, which is not in public/media. Fix the name, or build it with scripts/prepare_media.py.`);
+  // The owner's raw clips: every one appears in the film.
+  const raw = index.filter((entry) => entry.source.includes('/Video clips raw/'));
+  for (const source of new Set(raw.map((entry) => entry.source))) {
+    const proxies = raw.filter((entry) => entry.source === source).map((entry) => entry.name);
+    must(proxies.some((name) => used.has(name)), `Raw clip ${source.split('/').pop()} is not in the film. Add a shot from ${proxies.join(' or ')} to SHOTS in media.ts.`);
+  }
+  // The router's sticky note shows the network name and key: these three clips only ever as their masked proxies.
+  for (const entry of index.filter((e) => /a287fe|eab7da|fc95ed/.test(e.source) && used.has(e.name))) {
+    must(entry.name.endsWith('-masked.mp4'), `media.ts uses ${entry.name}, an unmasked proxy of a clip that shows the router's sticky note. Use its "-masked" proxy.`);
+  }
+}
+
+if (problems.length) {
+  console.error(`check failed (${problems.length}):\n- ${problems.join('\n- ')}`);
+  process.exit(1);
 }
 console.log(`check ok: ${TOTAL_FRAMES} frames, ${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`);

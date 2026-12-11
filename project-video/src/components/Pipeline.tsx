@@ -1,18 +1,16 @@
 import React from 'react';
-import {AbsoluteFill, interpolateColors, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {card} from '../copy';
 import {PIPELINE} from '../labels';
 import {C, display, mono, ramp} from '../theme';
 import {HEIGHT, WIDTH} from '../timing';
 
 // The camera pipeline: the sub stream feeds motion detection; the main stream is cut into segments that circle a RAM ring.
-// On motion, a clip is taken from before the motion to after the stillness.
 
 type Point = [number, number];
 const SUB: Point[] = [[346, 440], [430, 440], [430, 280], [700, 280]];
 const MAIN: Point[] = [[346, 484], [430, 484], [430, 640], [826, 640]];
 const RING = {x: 930, y: 640, r: 92};
-const BAR = {x: 1080, y: 600, h: 80, zones: [196, 294, 244]};
 
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
 /** Point at distance `d` along a polyline. */
@@ -27,9 +25,9 @@ const along = (points: Point[], d: number): Point => {
 };
 const pathOf = (points: Point[]) => `M${points.map((p) => p.join(' ')).join(' L')}`;
 
-const Node: React.FC<{x: number; y: number; w: number; title: string; sub: string; on: number; flash?: number}> = ({x, y, w, title, sub, on, flash = 0}) => (
+const Node: React.FC<{x: number; y: number; w: number; title: string; sub: string; on: number}> = ({x, y, w, title, sub, on}) => (
   <g opacity={on} transform={`translate(0 ${(1 - on) * 12})`}>
-    <rect x={x} y={y} width={w} height={120} rx={16} fill={C.panel} stroke={interpolateColors(flash, [0, 1], [C.cyan, C.text])} strokeOpacity={0.7 + 0.3 * flash} strokeWidth={1.5 + flash} />
+    <rect x={x} y={y} width={w} height={120} rx={16} fill={C.panel} stroke={C.cyan} strokeOpacity={0.7} strokeWidth={1.5} />
     <text x={x + 28} y={y + 54} fontFamily={display} fontWeight={700} fontSize={30} fill={C.text}>
       {title}
     </text>
@@ -39,16 +37,14 @@ const Node: React.FC<{x: number; y: number; w: number; title: string; sub: strin
   </g>
 );
 
-/** `settled` shows the finished diagram with the flows still running (used behind the chapter's last caption). */
-export const Pipeline: React.FC<{settled?: boolean}> = ({settled}) => {
+/** The two streams, what detection costs, and the ring in RAM. What happens on motion is the next beat's replay. */
+export const Pipeline: React.FC = () => {
   const frame = useCurrentFrame();
-  const t = settled ? 10_000 : frame;
-  const cpu = card('camera', 'metric', 1);
+  // Drawn for a slower read; this beat plays it a little faster.
+  const t = frame * 1.6;
+  const cpu = card('camera', 'records-sub-cpu');
 
   const flowing = ramp(t, 44, 20);
-  const trigger = 345;
-  const flash = ramp(t, trigger, 8) * (1 - ramp(t, trigger + 14, 24));
-  const widths = [ramp(t, trigger + 21, 24), ramp(t, trigger + 45, 50), ramp(t, 486, 40)].map((p, i) => p * BAR.zones[i]);
   const head = Math.floor(frame / 5) % 30;
 
   return (
@@ -77,7 +73,7 @@ export const Pipeline: React.FC<{settled?: boolean}> = ({settled}) => {
         })}
 
         <Node x={96} y={400} w={250} title={PIPELINE.camera[0]} sub={PIPELINE.camera[1]} on={ramp(t, 0)} />
-        <Node x={700} y={220} w={420} title={PIPELINE.detect[0]} sub={PIPELINE.detect[1]} on={ramp(t, 34)} flash={flash} />
+        <Node x={700} y={220} w={420} title={PIPELINE.detect[0]} sub={PIPELINE.detect[1]} on={ramp(t, 34)} />
 
         {/* What decoding the sub stream costs, from copy.json. */}
         <g opacity={ramp(t, 168)} transform={`translate(0 ${(1 - ramp(t, 168)) * 12})`}>
@@ -107,7 +103,7 @@ export const Pipeline: React.FC<{settled?: boolean}> = ({settled}) => {
               />
             );
           })}
-          <text x={RING.x} y={RING.y + RING.r + 54} textAnchor="middle" fontFamily={display} fontWeight={700} fontSize={28} fill={C.text} opacity={0.6 + 0.4 * ramp(t, 324)}>
+          <text x={RING.x} y={RING.y + RING.r + 54} textAnchor="middle" fontFamily={display} fontWeight={700} fontSize={28} fill={C.text} opacity={ramp(t, 200)}>
             {PIPELINE.ring[0]}
           </text>
           <text x={RING.x} y={RING.y + RING.r + 90} textAnchor="middle" fontFamily={mono} fontSize={24} fill={C.dim}>
@@ -115,35 +111,6 @@ export const Pipeline: React.FC<{settled?: boolean}> = ({settled}) => {
           </text>
         </g>
 
-        {/* Motion: detection reaches down to the ring. */}
-        <g opacity={ramp(t, trigger, 6)}>
-          <line x1={910} y1={340} x2={910} y2={340 + 186 * ramp(t, trigger, 18)} stroke={C.text} strokeWidth={2} />
-          <path d="M910 536 L903 522 L917 522 Z" fill={C.text} opacity={ramp(t, trigger + 14, 6)} />
-          <text x={930} y={446} fontFamily={mono} fontSize={24} fill={C.text}>
-            {PIPELINE.motion}
-          </text>
-        </g>
-
-        {/* The clip: before the motion, the motion, the stillness after it. */}
-        <line x1={RING.x + RING.r + 12} y1={RING.y} x2={BAR.x} y2={RING.y} stroke={C.cyan} strokeOpacity={0.5} strokeWidth={2} opacity={ramp(t, trigger + 18, 6)} />
-        {widths.map((w, i) => {
-          const x = BAR.x + BAR.zones.slice(0, i).reduce((a, b) => a + b, 0);
-          const shown = w > 0 ? ramp(w, 0, 40) : 0;
-          return (
-            <g key={i} opacity={shown}>
-              <rect x={x} y={BAR.y} width={Math.max(w - 4, 0)} height={BAR.h} rx={8} fill={C.cyan} fillOpacity={i === 1 ? 0.55 : 0.2} stroke={C.cyan} strokeOpacity={0.7} />
-              <text x={x} y={BAR.y - 18} fontFamily={display} fontWeight={600} fontSize={24} fill={i === 1 ? C.text : C.dim}>
-                {PIPELINE.zones[i]}
-              </text>
-            </g>
-          );
-        })}
-        <g opacity={ramp(t, 536)} transform={`translate(0 ${(1 - ramp(t, 536)) * 10})`}>
-          <rect x={BAR.x + 734 - 176} y={BAR.y + BAR.h + 24} width={172} height={44} rx={10} fill={C.bg} stroke={C.text} strokeOpacity={0.5} />
-          <text x={BAR.x + 734 - 90} y={BAR.y + BAR.h + 55} textAnchor="middle" fontFamily={mono} fontWeight={500} fontSize={24} fill={C.text}>
-            {PIPELINE.saved}
-          </text>
-        </g>
       </svg>
     </AbsoluteFill>
   );

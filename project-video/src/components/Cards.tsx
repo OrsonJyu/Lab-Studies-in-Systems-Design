@@ -47,7 +47,8 @@ export const Compare: React.FC<{card: Card; at?: number; size?: number; style?: 
   return (
     <Panel style={{display: 'flex', flexDirection: 'column', gap: 16, ...enter(frame, at), ...style}}>
       <div style={type.eyebrow}>{card.label}</div>
-      <div style={{display: 'flex', alignItems: 'center', gap: 24, whiteSpace: 'nowrap'}}>
+      {/* Long values wrap: the arrow stays with the old value, the new one drops to its own line. */}
+      <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 24px', whiteSpace: 'nowrap'}}>
         <div style={{...type.mono, fontSize: size, color: C.dim}}>{card.before}</div>
         <svg width={56} height={24} viewBox="0 0 56 24">
           <path d="M2 12 H50 M40 4 L52 12 L40 20" fill="none" stroke={C.dim} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />

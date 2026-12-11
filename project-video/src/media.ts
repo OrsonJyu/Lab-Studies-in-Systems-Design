@@ -3,13 +3,18 @@ import {getStaticFiles} from '@remotion/studio';
 // Which part of which proxy each shot uses. Times are seconds in the proxy (see public/media/index.json and sheets/).
 // Proxies are built by scripts/prepare_media.py and are not in git; a missing file renders as a SHOT NEEDED card.
 //
+// Rules check.ts enforces:
+// - The router carries a sticky note with the network name and key. The three raw clips that show it are used only
+//   as their "-masked" proxies, where the note is boxed out in every frame.
+// - Every clip in the library's "Video clips raw" folder is used at least once.
+// - Another team's pages and data are never shown.
+//
 // Not used on purpose:
-// - raw-rock-router-hdd.mp4 14–19 s, raw-ip-camera-mount.mp4 17–21 s, raw-router-conduit.mp4 0–10 s:
-//   sticky notes on the router show the network name and key.
 // - a5-server.mp4 0–22 s: the old Chinese console.
 // - screens/thermal-live.mp4 as a page: its labels are Chinese. Only the heatmap itself is cropped out of it.
 
-export type Shot = {src: string; from: number; to: number; rate?: number; still?: boolean};
+/** `zoom` and `origin` show only part of the frame, enlarged (CSS transform-origin says which part). */
+export type Shot = {src: string; from: number; to: number; rate?: number; still?: boolean; zoom?: number; origin?: string};
 
 const shot = (src: string, from: number, to: number, rate?: number): Shot => ({src: `media/${src}`, from, to, rate});
 /** One frame held as a still, for clips whose steady part is too short to play. */
@@ -18,44 +23,69 @@ const still = (src: string, at: number): Shot => ({src: `media/${src}`, from: at
 export const SHOTS = {
   nightHand: shot('night-hand-19khz.mp4', 0.5, 3.7),
   nightHandRuler: shot('night-hand-19khz.mp4', 0, 7.2),
+  nightHandAfter: shot('night-hand-19khz.mp4', 4.5, 9),
   nightHandTrace: shot('night-hand-19khz.mp4', 0, 14.4),
   thermalHandOpen: shot('raw-thermal-hand.mp4', 5.9, 8.5),
   thermalHand: shot('raw-thermal-hand.mp4', 5.4, 9.9),
-  rockOpen: shot('raw-rock-router-hdd.mp4', 0.4, 4.2),
-  rock: shot('raw-rock-router-hdd.mp4', 4.0, 9.2),
-  rockCooling: shot('raw-rock-router-hdd.mp4', 0.6, 12.2),
-  diskDock: still('raw-rock-router-hdd.mp4', 21.6),
-  portraitMount: shot('raw-ip-camera-mount.mp4', 0.3, 5.4),
+  rockOpen: shot('raw-rock-router-hdd-masked.mp4', 0.4, 4.2),
+  rock: shot('raw-rock-router-hdd-masked.mp4', 4.0, 9.2),
+  rockCooling: shot('raw-rock-router-hdd-masked.mp4', 0.6, 12.2),
+  diskDock: still('raw-rock-router-hdd-masked.mp4', 21.6),
+  portraitMount: shot('raw-ip-camera-mount-masked.mp4', 0.3, 5.4),
   portraitDuct: shot('raw-camera-wiring.mp4', 8.5, 11.5),
-  portraitTerminals: still('raw-camera-wiring.mp4', 21.2),
+  portraitUnderShelf: shot('raw-undershelf-wiring.mp4', 0.2, 5.8),
+  // Only the right half of the frame: the box over the sticky note is on the left and stays out of the picture.
+  portraitRouter: {...shot('raw-router-conduit-masked.mp4', 3.8, 8.25), zoom: 2, origin: '100% 62%'},
+  ringBuffer: shot('a3-ring-buffer-timeline.mp4', 2, 12),
+  toyGeckoRaw: shot('a3-toy-gecko-raw.mp4', 4, 10),
   toyGecko: shot('a3-toy-gecko-box.mp4', 3.4, 13.6),
-  mongoBefore: shot('a5-mongodb.mp4', 46.8, 54.4),
+  handVsToy: shot('a3-hand-vs-toy-gecko.mp4', 4, 12),
+  // Sped up so the whole take, up to the count appearing, fits its slot.
+  mongoBefore: shot('a5-mongodb.mp4', 46.8, 54.4, 1.45),
   mongoAfter: shot('a5-mongodb.mp4', 57.8, 61.5),
   nodeRedTabs: shot('a5-server.mp4', 26.6, 29.2),
-  nodeRedFlow: shot('a5-server.mp4', 74.0, 77.2),
-  hidingHistory: shot('a5-hiding.mp4', 30.5, 35.8),
   // Fresh English captures (screens/README.md lists what happens when).
   consoleOpen: shot('screens/camera-console.mp4', 1.2, 7.2),
   consoleCamera1: shot('screens/camera-console.mp4', 8.5, 10.1),
   consoleCamera2: shot('screens/camera-console.mp4', 11.2, 14.5),
-  consoleCamera3: shot('screens/camera-console.mp4', 16.3, 21.6),
+  consoleBoard: shot('screens/camera-console.mp4', 17.4, 21.6),
   consoleTimeline: shot('screens/camera-console.mp4', 21.3, 24.4),
   consoleClip: shot('screens/camera-console.mp4', 24.6, 28.2),
   consoleAllClips: shot('screens/camera-console.mp4', 38.6, 41.1),
-  hidingPage: shot('screens/hiding-habitat.mp4', 0.5, 14.6, 2),
   thermalLive: shot('screens/thermal-live.mp4', 0.5, 14.5),
+  // Evidence for the tests (W2's ev-* proxies).
+  evLatency: shot('ev-latency-clock.mp4', 0.5, 8),
+  // The left of this one is a blacked-out terminal; show the web view only.
+  evHandTest1: {...shot('ev-handtest-1.mp4', 3.5, 12), zoom: 1.35, origin: '100% 30%'},
+  evHandTest2: shot('ev-handtest-2.mp4', 26, 35),
+  evFirstRun: shot('ev-firstrun-grid.mp4', 0, 8),
+  // Enlarged a little so the desk clutter beside the laptop stays out.
+  evHandOnSite: {...shot('ev-hand-onsite.mp4', 30.5, 37.6), zoom: 1.25, origin: '75% 40%'},
+  evToyOnSite: {...shot('ev-toygecko-onsite.mp4', 61, 74), zoom: 1.25, origin: '75% 40%'},
+  evUnitTests: shot('ev-unittests.mp4', 0.4, 7.4),
 } as const;
 
 /** The heatmap inside screens/thermal-live.mp4, in recording pixels. Nothing else of that page may show. */
 export const THERMAL_LIVE_HEATMAP = [316, 238, 725, 541] as const;
 
+/** The CPU temperature line of the console's board strip, in recording pixels. The usage and load figures under it stay out. */
+export const CONSOLE_CPU_TEMP = [1130, 108, 520, 86] as const;
+
+/** The terminal text in ev-unittests.mp4, in recording pixels. */
+export const UNIT_TESTS_TEXT = [80, 80, 1200, 675] as const;
+
+/**
+ * The only part of the Node-RED editor that may show, in recording pixels: the first tabs and the canvas under them.
+ * The sidebar on the left and the tabs further right list other teams' flows and people's names.
+ */
+export const NODE_RED_TABS = [219, 0, 1176, 480] as const;
+
 /** Background colour of each recorded page, shown where a view runs past the recording's edge. */
-export const PAGE = {console: '#f9f9fb', hiding: '#f5f4f7', terminal: '#1e1e1e', nodeRed: '#f0f0f0'} as const;
+export const PAGE = {console: '#f9f9fb', terminal: '#1e1e1e'} as const;
 
 export const IMAGES = {
   coverServer: 'media/images/cover-server-codex.png',
   coverCamera: 'media/images/cover-camera-codex.png',
-  flicker: 'media/images/ai_flicker_bands.png',
 } as const;
 
 let files: Set<string> | undefined;

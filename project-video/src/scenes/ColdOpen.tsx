@@ -12,7 +12,7 @@ import {BEATS} from '../timing';
 
 /** Three shots, hard-cut on the bar line, then the question. */
 export const ColdOpen: React.FC = () => {
-  const standIn = card('cold-open', 'label');
+  const standIn = card('cold-open', 'stand-in-badge');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <Beats

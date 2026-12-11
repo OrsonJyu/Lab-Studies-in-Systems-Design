@@ -42,7 +42,8 @@ export const Placeholder: React.FC<{what: string; spec?: string; steps?: Card[];
           textWrap: 'balance',
         }}
       >
-        {what}
+        {/* Non-breaking hyphens: "Wi-Fi" must not split across lines. */}
+        {what.replace(/-/g, '\u2011')}
       </div>
       {spec ? <div style={{...type.eyebrow, textTransform: 'none', letterSpacing: '0.04em'}}>{spec}</div> : null}
       {steps ? (

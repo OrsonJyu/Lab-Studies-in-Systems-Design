@@ -31,7 +31,7 @@ export const Footage: React.FC<{shot: Shot; push?: number; origin?: string; comp
   );
   return (
     <AbsoluteFill style={{overflow: 'hidden', backgroundColor: C.bg}}>
-      <AbsoluteFill style={{transform: `scale(${1 + (Math.min(push, 0.06) * frame) / durationInFrames})`, transformOrigin: origin}}>
+      <AbsoluteFill style={{transform: `scale(${(shot.zoom ?? 1) * (1 + (Math.min(push, 0.06) * frame) / durationInFrames)})`, transformOrigin: shot.origin ?? origin}}>
         {shot.still ? <Freeze frame={0}>{video}</Freeze> : video}
       </AbsoluteFill>
     </AbsoluteFill>

@@ -1,12 +1,15 @@
 import React from 'react';
 import {AbsoluteFill, interpolateColors, useCurrentFrame} from 'remotion';
+import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
-import {Metric, Tag} from '../components/Cards';
+import {Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Crop} from '../components/Crop';
+import {Needed, Test} from '../components/Test';
+import {captionAt} from '../captions';
 import {ThermalHand} from '../components/ThermalHand';
-import {card, cards, placeholder} from '../copy';
+import {card} from '../copy';
 import {FACTS} from '../facts';
 import {THERMAL_PATH} from '../labels';
 import {SHOTS, THERMAL_LIVE_HEATMAP} from '../media';
@@ -24,12 +27,12 @@ const heat = (cx: number, cy: number, frame: number, seed = 0) => {
 const heatColor = (v: number) => interpolateColors(v, [0, 0.45, 1], [C.panel, '#6B3220', C.orange]);
 
 const Hand: React.FC = () => {
-  const standIn = cards('thermal', 'label')[0];
+  const standIn = card('thermal', 'hand-test-stand-in');
   return (
     <AbsoluteFill>
       <ThermalHand shot={SHOTS.thermalHand} />
       <Tag label={standIn.note ?? standIn.label} at={6} />
-      <Crop shot={SHOTS.thermalLive} rect={THERMAL_LIVE_HEATMAP} width={400} fallback={placeholder('thermal', 0).what} style={{position: 'absolute', left: M, top: 136}} />
+      <Crop shot={SHOTS.thermalLive} rect={THERMAL_LIVE_HEATMAP} width={400} fallback={THERMAL_PATH.pip} style={{position: 'absolute', left: M, top: 136}} />
       <Tag label={THERMAL_PATH.pip} at={10} style={{top: 136 + 298 - 62, left: M + 16}} />
     </AbsoluteFill>
   );
@@ -84,40 +87,14 @@ const DataPath: React.FC = () => {
             {THERMAL_PATH.sensor[1]}
           </text>
         </g>
-        <Flow from={[gx + cols * cell + 8, mid]} to={[772, mid]} on={ramp(frame, 150)} />
-        <Flow from={[1022, mid]} to={[1172, mid]} on={ramp(frame, 186)} label={THERMAL_PATH.edges[0]} />
-        <Flow from={[1297, mid + 48]} to={[1297, 572]} on={ramp(frame, 226)} />
-        <Flow from={[1422, mid]} to={[1574, mid]} on={ramp(frame, 262)} label={THERMAL_PATH.edges[1]} />
-        <Box x={772} y={mid - 48} w={250} title={THERMAL_PATH.nodes[0]} on={ramp(frame, 150)} />
-        <Box x={1172} y={mid - 48} w={250} title={THERMAL_PATH.nodes[1]} on={ramp(frame, 186)} />
-        <Box x={1082} y={572} w={430} title={THERMAL_PATH.browser} on={ramp(frame, 226)} />
-        <Box x={1574} y={mid - 48} w={250} title={THERMAL_PATH.nodes[2]} on={ramp(frame, 262)} />
-      </svg>
-    </AbsoluteFill>
-  );
-};
-
-/** The 3 Dec history query: 61 stored frames, 768 values each. */
-const History: React.FC = () => {
-  const frame = useCurrentFrame();
-  const [tileW, tileH, gap, perRow] = [64, 48, 12, 10];
-  return (
-    <AbsoluteFill style={{backgroundColor: C.bg}}>
-      <div style={{position: 'absolute', left: M, top: 176, width: 820, display: 'flex', flexDirection: 'column', gap: 32}}>
-        <Metric card={card('thermal', 'metric', 1)} at={0} size={120} color={C.orange} />
-        <Metric card={card('thermal', 'metric', 0)} at={170} size={56} />
-      </div>
-      <svg width={760} height={420} style={{position: 'absolute', left: 1064, top: 200}}>
-        {Array.from({length: FACTS.thermalHistoryFrames}, (_, i) => {
-          const [x, y] = [(i % perRow) * (tileW + gap), Math.floor(i / perRow) * (tileH + gap)];
-          return (
-            <g key={i} opacity={ramp(frame, 20 + i * 2, 8)}>
-              {Array.from({length: 12}, (_, c) => (
-                <rect key={c} x={x + (c % 4) * 16} y={y + Math.floor(c / 4) * 16} width={15} height={15} rx={2} fill={heatColor(heat((c % 4) * 8 + 4, Math.floor(c / 4) * 8 + 4, i * 9, 1))} />
-              ))}
-            </g>
-          );
-        })}
+        <Flow from={[gx + cols * cell + 8, mid]} to={[772, mid]} on={ramp(frame, 24)} />
+        <Flow from={[1022, mid]} to={[1172, mid]} on={ramp(frame, 44)} label={THERMAL_PATH.edges[0]} />
+        <Flow from={[1297, mid + 48]} to={[1297, 572]} on={ramp(frame, 64)} />
+        <Flow from={[1422, mid]} to={[1574, mid]} on={ramp(frame, 84)} label={THERMAL_PATH.edges[1]} />
+        <Box x={772} y={mid - 48} w={250} title={THERMAL_PATH.nodes[0]} on={ramp(frame, 24)} />
+        <Box x={1172} y={mid - 48} w={250} title={THERMAL_PATH.nodes[1]} on={ramp(frame, 44)} />
+        <Box x={1082} y={572} w={430} title={THERMAL_PATH.browser} on={ramp(frame, 64)} />
+        <Box x={1574} y={mid - 48} w={250} title={THERMAL_PATH.nodes[2]} on={ramp(frame, 84)} />
       </svg>
     </AbsoluteFill>
   );
@@ -125,7 +102,24 @@ const History: React.FC = () => {
 
 export const Thermal: React.FC = () => (
   <AbsoluteFill style={{backgroundColor: C.bg}}>
-    <Beats scene="thermal" parts={{intro: <ChapterIntro module="thermal" />, hand: <Hand />, path: <DataPath />, history: <History />}} />
+    <Beats
+      scene="thermal"
+      parts={{
+        intro: <ChapterIntro module="thermal" />,
+        agenda: <Agenda scene="thermal" />,
+        path: <DataPath />,
+        hand: <Hand />,
+        history: (
+          <Test
+            scene="thermal"
+            part="history-query"
+            evidence={<Needed scene="thermal" id="history-query-evidence" />}
+            results={['history-query-result']}
+            resultAt={captionAt('thermal', 'history-query-2', 'history')}
+          />
+        ),
+      }}
+    />
     <Captions scene="thermal" />
   </AbsoluteFill>
 );
