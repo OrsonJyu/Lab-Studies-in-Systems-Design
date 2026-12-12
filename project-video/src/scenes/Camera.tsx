@@ -6,15 +6,16 @@ import {Captions} from '../components/Captions';
 import {Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Crop} from '../components/Crop';
-import {Footage} from '../components/Footage';
+import {Footage, playRate} from '../components/Footage';
 import {Pipeline} from '../components/Pipeline';
-import {Clip, Needed, Screen, Test} from '../components/Test';
+import {Clip, Photo, Screen, Test} from '../components/Test';
 import {captionAt} from '../captions';
 import {card, cards} from '../copy';
 import {FACTS} from '../facts';
 import {EVIDENCE} from '../labels';
-import {SHOTS, UNIT_TESTS_TEXT} from '../media';
+import {IMAGES, SHOTS, UNIT_TESTS_TEXT, type Shot} from '../media';
 import {C, M, enter, mono, type} from '../theme';
+import {BEATS} from '../timing';
 
 /** A small tag inside the evidence slot, top left. */
 const SlotTag: React.FC<{label: string}> = ({label}) => <Tag label={label} at={4} style={{left: 20, top: 20}} />;
@@ -65,21 +66,26 @@ const Detects: React.FC = () => {
   );
 };
 
-/** The night clip with a time ruler: the clip already holds the seconds before the motion. */
-const NightClip: React.FC = () => {
+/**
+ * A recorder clip with a ruler of its own seconds: the clip already holds the time before the motion.
+ * `motion` marks where the motion was detected, and is left out where FACTS.md has no figure for it.
+ * `lift` raises the picture, for a clip whose action is at the foot of the frame, under the ruler and the caption.
+ */
+const RulerClip: React.FC<{shot: Shot; tag: string; motion?: {at: number; label: string}; lift?: number; seconds?: number}> = ({shot, tag, motion, lift = 0, seconds = 8}) => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const label = card('camera', 'pre-roll-night-label');
-  const [x0, perSecond, seconds] = [176, 196, 8];
+  const {durationInFrames, fps} = useVideoConfig();
+  const [x0, perSecond] = [176, 1568 / seconds];
   const at = (s: number) => x0 + s * perSecond;
-  const now = SHOTS.nightHandRuler.from + frame / fps;
+  const now = shot.from + (frame / fps) * playRate(shot, durationInFrames, fps);
   return (
     <AbsoluteFill>
-      <Footage shot={SHOTS.nightHandRuler} push={0.03} />
-      <Tag label={label.note ?? ''} at={6} style={{top: 136}} />
+      <AbsoluteFill style={{top: -lift}}>
+        <Footage shot={shot} push={lift ? 0 : 0.03} />
+      </AbsoluteFill>
+      <Tag label={tag} at={6} style={{top: 136}} />
       <svg width="100%" height="100%" style={{position: 'absolute', ...enter(frame, 10)}}>
         <rect x={M} y={700} width={1728} height={140} rx={16} fill="rgba(8,13,16,0.8)" stroke={C.hairline} />
-        <rect x={at(0)} y={768} width={FACTS.eventPreRoll * perSecond} height={16} rx={4} fill={C.cyan} opacity={0.35} />
+        {motion ? <rect x={at(0)} y={768} width={motion.at * perSecond} height={16} rx={4} fill={C.cyan} opacity={0.35} /> : null}
         <line x1={at(0)} x2={at(seconds)} y1={776} y2={776} stroke={C.dim} strokeWidth={2} />
         {Array.from({length: seconds + 1}, (_, s) => (
           <g key={s}>
@@ -89,10 +95,14 @@ const NightClip: React.FC = () => {
             </text>
           </g>
         ))}
-        <line x1={at(FACTS.eventPreRoll)} x2={at(FACTS.eventPreRoll)} y1={722} y2={790} stroke={C.cyan} strokeWidth={3} />
-        <text x={at(FACTS.eventPreRoll) + 16} y={746} fontFamily={mono} fontWeight={500} fontSize={24} fill={C.text}>
-          {label.label}
-        </text>
+        {motion ? (
+          <>
+            <line x1={at(motion.at)} x2={at(motion.at)} y1={722} y2={790} stroke={C.cyan} strokeWidth={3} />
+            <text x={at(motion.at) + 16} y={746} fontFamily={mono} fontWeight={500} fontSize={24} fill={C.text}>
+              {motion.label}
+            </text>
+          </>
+        ) : null}
         <line x1={at(now)} x2={at(now)} y1={756} y2={796} stroke={C.text} strokeWidth={3} />
       </svg>
     </AbsoluteFill>
@@ -116,6 +126,8 @@ const Takes: React.FC<{children: React.ReactNode[]}> = ({children}) => {
 
 export const Camera: React.FC = () => {
   const early = (id: string) => card('camera', id).label;
+  const night = card('camera', 'pre-roll-night-label');
+  const earlyTake = 72;
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <Beats
@@ -145,22 +157,26 @@ export const Camera: React.FC = () => {
               resultAt={captionAt('camera', 'latency-2', 'latency')}
             />
           ),
-          preRollEarly: (
-            <Test
-              scene="camera"
-              part="pre-roll"
-              evidence={
-                <Takes>
-                  <Screen shot={SHOTS.evHandTest1} date={early('pre-roll-early-label')} />
-                  <Screen shot={SHOTS.evHandTest2} date={early('pre-roll-early-label')} />
-                </Takes>
-              }
-              conditions={['pre-roll-early-label']}
-              results={['pre-roll-nov5']}
-              resultAt={90}
-            />
+          // The caption names both hand tests, so both are shown under it: 5 Nov first, then the night clip.
+          preRoll: (
+            <Series>
+              <Series.Sequence durationInFrames={earlyTake}>
+                <Test
+                  scene="camera"
+                  part="pre-roll"
+                  evidence={<Screen shot={SHOTS.evHandTest1} date={early('pre-roll-early-label')} />}
+                  conditions={['pre-roll-early-label']}
+                  results={['pre-roll-nov5']}
+                  resultAt={8}
+                />
+              </Series.Sequence>
+              <Series.Sequence durationInFrames={BEATS.camera.preRoll - earlyTake}>
+                <RulerClip shot={SHOTS.nightHandRuler} tag={night.note ?? ''} motion={{at: FACTS.eventPreRoll, label: night.label}} />
+              </Series.Sequence>
+            </Series>
           ),
-          preRollNight: <NightClip />,
+          // A real trigger: the desk is empty when the clip starts.
+          preRollReal: <RulerClip shot={SHOTS.geckoPreRoll} tag={EVIDENCE.realGecko} lift={380} seconds={10} />,
           firstRun: (
             <Test
               scene="camera"
@@ -191,14 +207,18 @@ export const Camera: React.FC = () => {
               pass="false-triggers-round3"
             />
           ),
-          // No clip of the banding survives, so the "before" is a slot still to fill; the "after" is the night clip.
+          // No clip of the banding survives: the "before" is a photo of the console that night; the "after" is the night clip.
           flicker: (
             <Test
               scene="camera"
               part="flicker"
               evidence={
                 <Takes>
-                  <Needed scene="camera" id="flicker-evidence" />
+                  <>
+                    <Photo src={IMAGES.flickerBefore} />
+                    {/* Top right: the photo has the camera's own date at top left. */}
+                    <Tag label={EVIDENCE.flickerBefore} at={4} style={{left: 'auto', right: 20, top: 20}} />
+                  </>
                   <>
                     <Clip shot={SHOTS.nightHandAfter} />
                     <SlotTag label={EVIDENCE.after} />
@@ -218,7 +238,7 @@ export const Camera: React.FC = () => {
               evidence={
                 <>
                   <Clip shot={SHOTS.nightLightSwitch} push={0} />
-                  <SlotTag label={card('camera', 'pre-roll-night-label').note ?? ''} />
+                  <SlotTag label={night.note ?? ''} />
                 </>
               }
               results={['day-night-result', 'day-night-rebuild']}

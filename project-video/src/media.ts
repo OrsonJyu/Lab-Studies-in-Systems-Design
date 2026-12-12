@@ -22,8 +22,8 @@ const shot = (src: string, from: number, to: number, rate?: number): Shot => ({s
 const still = (src: string, at: number): Shot => ({src: `media/${src}`, from: at, to: at + 1, still: true});
 
 export const SHOTS = {
-  nightHand: shot('night-hand-19khz.mp4', 0.5, 3.7),
-  nightHandRuler: shot('night-hand-19khz.mp4', 0, 7.2),
+  // Hand motion is at 4.962 s; the ruler take starts with the pre-roll already running.
+  nightHandRuler: shot('night-hand-19khz.mp4', 3, 6.1),
   nightHandAfter: shot('night-hand-19khz.mp4', 4.5, 9),
   nightHandTrace: shot('night-hand-19khz.mp4', 0, 14.4),
   // The room light comes on at 23.5 s (index.json, day_night_transition); the picture settles again by 24.9 s.
@@ -62,12 +62,16 @@ export const SHOTS = {
   evLatency: shot('ev-latency-clock.mp4', 0.5, 8),
   // The left of this one is a blacked-out terminal; show the web view only.
   evHandTest1: {...shot('ev-handtest-1.mp4', 3.5, 12), zoom: 1.35, origin: '100% 30%'},
-  evHandTest2: shot('ev-handtest-2.mp4', 26, 35),
   evFirstRun: shot('ev-firstrun-grid.mp4', 0, 8),
   // Enlarged a little so the desk clutter beside the laptop stays out.
   evHandOnSite: {...shot('ev-hand-onsite.mp4', 30.5, 37.6), zoom: 1.25, origin: '75% 40%'},
   evToyOnSite: {...shot('ev-toygecko-onsite.mp4', 61, 74), zoom: 1.25, origin: '75% 40%'},
   evUnitTests: shot('ev-unittests.mp4', 0.4, 7.4),
+  // The live gecko, 12 Nov, on a desk (not in the enclosure). In this recorder clip the desk is empty at first;
+  // the gecko is set down at the right edge about 4 s in and has crawled into view by 8 s.
+  // The pre-roll take starts 2.4 s into the clip and runs a little fast, so that both the empty desk and the gecko fit.
+  geckoEnter: {...shot('gecko-real/gecko-20261112-edge-entry.mp4', 6.6, 9.8), zoom: 1.3, origin: '75% 100%'},
+  geckoPreRoll: shot('gecko-real/gecko-20261112-edge-entry.mp4', 2.4, 9.5, 1.4),
 } as const;
 
 /** The heatmap inside screens/thermal-live.mp4, in recording pixels. Nothing else of that page may show. */
@@ -98,6 +102,8 @@ export const IMAGES = {
   wifiFixed: 'media/images/43-compute-storage-layout-2.jpg',
   rockCooling: 'media/images/42-rock-cooling-1.png',
   thermalPlayback: 'media/images/30-thermal-history-playback-1.jpg',
+  // The owner's phone photo of the 9 Dec console, cropped to camera01's picture (scripts/prepare_media.py).
+  flickerBefore: 'media/images/ev-flicker-before-photo.jpg',
   coverServer: 'media/images/cover-server-codex.png',
   coverCamera: 'media/images/cover-camera-codex.png',
 } as const;

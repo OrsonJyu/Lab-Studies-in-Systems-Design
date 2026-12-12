@@ -4,6 +4,9 @@ import {hasMedia, type Shot} from '../media';
 import {C} from '../theme';
 import {Placeholder} from './Placeholder';
 
+/** How fast a shot plays in a slot: its own rate, or slower when the slot is longer than the shot. */
+export const playRate = (shot: Shot, slotFrames: number, fps: number) => Math.min(shot.rate ?? 1, ((shot.to - shot.from) * fps - 2) / slotFrames);
+
 /**
  * One trimmed shot filling its parent, muted, with a slow push-in (6% at most).
  * If the slot is longer than the shot's stable range, the shot slows down rather than running past it.
@@ -17,8 +20,7 @@ export const Footage: React.FC<{shot: Shot; push?: number; origin?: string; comp
   const frame = useCurrentFrame();
   const {durationInFrames, fps} = useVideoConfig();
   if (!hasMedia(shot.src)) return <Placeholder compact={compact} what={`Missing file: public/${shot.src}`} />;
-  const available = (shot.to - shot.from) * fps;
-  const rate = Math.min(shot.rate ?? 1, (available - 2) / durationInFrames);
+  const rate = playRate(shot, durationInFrames, fps);
   const video = (
     <OffthreadVideo
       muted

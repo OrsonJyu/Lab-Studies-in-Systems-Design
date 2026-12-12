@@ -45,6 +45,15 @@ export const Photo: React.FC<{src: string; fill?: boolean; crop?: {rect: readonl
   );
 };
 
+/** Read-only command output, set like the terminal recordings: the prompt in green, nothing retyped or trimmed. */
+export const Terminal: React.FC<{lines: readonly string[]}> = ({lines}) => (
+  <div style={{...frameStyle, ...type.mono, width: '100%', height: '100%', boxSizing: 'border-box', padding: '104px 40px 40px', fontSize: 26, lineHeight: 1.8, whiteSpace: 'pre'}}>
+    {lines.map((line, i) => (
+      <div key={i}>{line.startsWith('$ ') ? <><span style={{color: C.green}}>$</span>{line.slice(1)}</> : line}</div>
+    ))}
+  </div>
+);
+
 /** Portrait phone footage only ever appears like this: 9:16 cards side by side, never stretched across the frame. */
 export const Portraits: React.FC<{shots: Shot[]; labels?: readonly string[]; height?: number}> = ({shots, labels, height = SLOT.height}) => {
   const frame = useCurrentFrame();

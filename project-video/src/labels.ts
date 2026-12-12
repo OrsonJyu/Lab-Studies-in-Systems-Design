@@ -44,7 +44,16 @@ export const HARDWARE = {portraits: ['IP camera mount', 'Cable duct', 'Under-she
 /** Small tags on evidence clips: what stage of a before-and-after the viewer is looking at. */
 export const THERMAL_READ = {before: '100 kHz I²C', after: '400 kHz I²C', cycle: `${FACTS.thermalRead.cycle} ms cycle`, unit: 'ms'} as const;
 
-export const EVIDENCE = {setup: '10 Dec', fixed: '11 Dec', early4Dec: '4 Dec · early build', playback: '10 Dec · playback at 4×', after: 'After the fix · 19 kHz', raw: 'Raw clip', tracked: 'Tracking replay', cooling: 'Heatsink and fan', strip: 'Console · CPU temperature'} as const;
+export const EVIDENCE = {setup: '10 Dec', fixed: '11 Dec', early4Dec: '4 Dec · early build', playback: '10 Dec · playback at 4×', flickerBefore: '9 Dec · before the 19 kHz fix · photo of screen', after: 'After the fix · 19 kHz', realGecko: 'Real gecko · desk test · 12 Nov', backupDaily: '12 Dec · daily 04:00 backup', raw: 'Raw clip', tracked: 'Tracking replay', cooling: 'Heatsink and fan', strip: 'Console · CPU temperature'} as const;
+
+/** Read-only output from the ROCK, 12 Dec, about 10:50 HKT (FACTS.md, System verification). Shown exactly as captured. */
+export const BACKUP_TIMER = [
+  '$ systemctl list-timers --all sd5531-backup.timer',
+  'NEXT  Sun 2026-12-13 04:00:00 HKT    LAST  Sat 2026-12-12 04:00:00 HKT    UNIT  sd5531-backup.timer',
+  '$ systemctl show -p Result,ExecMainStatus sd5531-backup.service',
+  'Result=success',
+  'ExecMainStatus=0',
+] as const;
 
 export const TRACE = {steps: ['Clip', 'Timeline', 'camera_events']} as const;
 

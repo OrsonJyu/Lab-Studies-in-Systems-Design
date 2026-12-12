@@ -21,7 +21,7 @@ const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(
  * when a part's captions need more than its beats give, and when the film no longer ends where the music does.
  */
 export const BEATS = {
-  'cold-open': {night: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
+  'cold-open': {gecko: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
   title: {title: 144},
   overview: {map: 417, agenda: 99},
   'how-to-use': {console: 642, thermal: 132},
@@ -33,8 +33,8 @@ export const BEATS = {
     buffer: 132,
     detects: 252,
     latency: 252,
-    preRollEarly: 162,
-    preRollNight: 162,
+    preRoll: 162,
+    preRollReal: 156,
     firstRun: 237,
     thirdRound: 297,
     flicker: 252,
@@ -42,10 +42,10 @@ export const BEATS = {
     unitTests: 162,
   },
   thermal: {intro: INTRO, agenda: AGENDA, path: 147, readTime: 336, hand: 297, history: 423},
-  server: {intro: INTRO, agenda: AGENDA, services: 147, liveWrites: 252, backup: 297, heat: 267},
+  server: {intro: INTRO, agenda: AGENDA, services: 147, liveWrites: 252, backup: 306, heat: 267},
   'end-to-end': {intro: INTRO, agenda: AGENDA, clip: 132, timeline: 132, database: 87, sha: 132},
   'open-issues': {lines: 243},
-  ending: {credits: 210},
+  ending: {credits: 207},
 } as const;
 
 export type SceneId = keyof typeof BEATS;
@@ -96,8 +96,8 @@ export const PARTS: {[K in SceneId]?: {[B in BeatOf<K>]?: string}} = {
     buffer: 'records',
     detects: 'detects',
     latency: 'latency',
-    preRollEarly: 'pre-roll',
-    preRollNight: 'pre-roll',
+    preRoll: 'pre-roll',
+    preRollReal: 'pre-roll',
     firstRun: 'false-triggers',
     thirdRound: 'false-triggers',
     flicker: 'flicker',
@@ -117,14 +117,14 @@ export const partOf = (id: SceneId, beat: string): string | undefined => (PARTS[
  */
 export const PINS: {[K in SceneId]?: Record<string, readonly [BeatOf<K>, number]>} = {
   // With the first cut and the music.
-  'cold-open': {hook: ['night', 3.1]},
+  'cold-open': {hook: ['gecko', 3.1]},
   // After the title has finished arriving.
   title: {tagline: ['title', 2]},
   'how-to-use': {'open-thermal': ['thermal', 0.2]},
   hardware: {'rack-2': ['wiring', 0.2]},
   camera: {
     'records-2': ['buffer', 0.2],
-    'pre-roll-2': ['preRollNight', 0.2],
+    'pre-roll-3': ['preRollReal', 0.2],
     'false-triggers-3': ['thirdRound', 0.2],
   },
 };

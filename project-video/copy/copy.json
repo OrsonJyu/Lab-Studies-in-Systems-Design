@@ -39,7 +39,6 @@
           "part": null,
           "kind": "label",
           "label": "Hand stand-in",
-          "note": "No real gecko yet",
           "factRefs": [
             "Team and project: stand-ins"
           ]
@@ -613,16 +612,6 @@
           ]
         },
         {
-          "id": "pre-roll-1",
-          "part": "pre-roll",
-          "text": "Pre-roll test, 5 Nov, early build:\nhand standing in for the gecko.",
-          "minSeconds": 5.0,
-          "factRefs": [
-            "02 IP cameras: hand test (5 Nov)",
-            "Team and project: stand-ins"
-          ]
-        },
-        {
           "id": "pre-roll-2",
           "part": "pre-roll",
           "text": "Clips kept 3.70–4.65 s on 5 Nov,\nand 4.962 s at night.",
@@ -630,6 +619,15 @@
           "factRefs": [
             "02 IP cameras: hand test (5 Nov)",
             "02 IP cameras: night hand clip"
+          ]
+        },
+        {
+          "id": "pre-roll-3",
+          "part": "pre-roll",
+          "text": "Real gecko, desk test, 12 Nov:\nthe clip starts before it enters.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "System verification: real gecko desk test (12 Nov)"
           ]
         },
         {
@@ -997,11 +995,6 @@
           "id": "records-console",
           "part": "records",
           "text": "SHOT NEEDED · English console screen recording (detection zone, All clips sheet, board status strip), landscape, 8 s"
-        },
-        {
-          "id": "flicker-evidence",
-          "part": "flicker",
-          "text": "SHOT NEEDED · Before-fix IP camera clip showing 1 kHz LED flicker rolling bands (read-only fetch or capture), landscape, 5 s"
         }
       ]
     },
@@ -1264,16 +1257,6 @@
           ]
         },
         {
-          "id": "backup-restore-1",
-          "part": "backup-restore",
-          "text": "Backup and isolated restore test\nfrom the 8 Dec 04:00 job.",
-          "minSeconds": 4.5,
-          "factRefs": [
-            "04 Shared server: backup",
-            "04 Shared server: restore"
-          ]
-        },
-        {
           "id": "backup-restore-2",
           "part": "backup-restore",
           "text": "Backup: 46 s, SHA-256 checked.\nRestore: 15/15 collections, 112,022 docs.",
@@ -1281,6 +1264,15 @@
           "factRefs": [
             "04 Shared server: backup",
             "04 Shared server: restore"
+          ]
+        },
+        {
+          "id": "backup-restore-3",
+          "part": "backup-restore",
+          "text": "The 04:00 backup still runs daily:\nlast run 12 Dec, result success.",
+          "minSeconds": 4.5,
+          "factRefs": [
+            "System verification: backup still runs daily (12 Dec)"
           ]
         },
         {
@@ -1382,13 +1374,7 @@
           ]
         }
       ],
-      "placeholders": [
-        {
-          "id": "backup-restore-evidence",
-          "part": "backup-restore",
-          "text": "SHOT NEEDED · Terminal screen recording or screenshot of 04:00 backup (46 s, SHA-256) and isolated restore check, landscape, 6 s"
-        }
-      ]
+      "placeholders": []
     },
     {
       "id": "end-to-end",
@@ -1554,7 +1540,7 @@
         {
           "id": "no-real-gecko",
           "part": null,
-          "text": "No real gecko\nnight recording yet.",
+          "text": "No real gecko\nin the enclosure yet.",
           "minSeconds": 2.5,
           "factRefs": [
             "Still open: real gecko"
@@ -1589,8 +1575,8 @@
           "part": null,
           "kind": "step",
           "number": "03",
-          "label": "Real gecko footage",
-          "note": "No night recording yet",
+          "label": "No real gecko in the enclosure yet",
+          "note": "Only a 12 Nov desk test",
           "factRefs": [
             "Still open: real gecko"
           ]

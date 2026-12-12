@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Series} from 'remotion';
+import {AbsoluteFill, Sequence, Series} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
@@ -7,10 +7,10 @@ import {Compare, Metric, Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Crop} from '../components/Crop';
 import {Spot} from '../components/Spot';
-import {Needed, Photo, Test} from '../components/Test';
+import {Photo, Terminal, Test} from '../components/Test';
 import {captionAt} from '../captions';
 import {card} from '../copy';
-import {EVIDENCE} from '../labels';
+import {BACKUP_TIMER, EVIDENCE} from '../labels';
 import {CONSOLE_CPU_TEMP, IMAGES, NODE_RED_TABS, PAGE, SHOTS} from '../media';
 import {C, M} from '../theme';
 import {BEATS} from '../timing';
@@ -63,6 +63,26 @@ const Cooling: React.FC = () => (
   </div>
 );
 
+/** The 8 Dec results as numbers only; then the 12 Dec timer output, so the picture and the caption name the same day. */
+const Backup: React.FC = () => {
+  const daily = captionAt('server', 'backup-restore-3', 'backup');
+  const half = (1920 - 2 * M - 48) / 2;
+  return (
+    <AbsoluteFill style={{backgroundColor: C.bg}}>
+      <Sequence durationInFrames={daily}>
+        <Metric card={card('server', 'backup-restore-backup')} at={6} size={96} style={{position: 'absolute', left: M, top: 150, width: half}} />
+        <Metric card={card('server', 'backup-restore-restore')} at={20} size={96} color={C.green} style={{position: 'absolute', left: M + half + 48, top: 150, width: half}} />
+      </Sequence>
+      <Sequence from={daily}>
+        <div style={{position: 'absolute', left: M, top: 150, width: 1920 - 2 * M, height: 400}}>
+          <Terminal lines={BACKUP_TIMER} />
+          <Tag label={EVIDENCE.backupDaily} at={4} style={{left: 20, top: 20}} />
+        </div>
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
+
 export const Server: React.FC = () => (
   <AbsoluteFill style={{backgroundColor: C.bg}}>
     <Beats
@@ -72,16 +92,7 @@ export const Server: React.FC = () => (
         agenda: <Agenda scene="server" />,
         services: <NodeRed />,
         liveWrites: <Mongo />,
-        backup: (
-          <Test
-            scene="server"
-            part="backup-restore"
-            evidence={<Needed scene="server" id="backup-restore-evidence" />}
-            results={['backup-restore-backup', 'backup-restore-restore']}
-            resultAt={captionAt('server', 'backup-restore-2', 'backup')}
-            pass="backup-restore-restore"
-          />
-        ),
+        backup: <Backup />,
         heat: (
           <Test
             scene="server"

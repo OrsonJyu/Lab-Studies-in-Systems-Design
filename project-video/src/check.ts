@@ -131,6 +131,13 @@ const scenesText = sources.filter((s) => s.file !== 'src/media.ts').map((s) => s
 const shotKeys = [...media.slice(media.indexOf('export const SHOTS')).matchAll(/^  (\w+): (?:shot|still)\(/gm)].map((m) => m[1]);
 for (const key of shotKeys) must(new RegExp(`SHOTS\\.${key}\\b`).test(scenesText), `media.ts: SHOTS.${key} is not used by any scene. Use it or delete it.`);
 
+// A test whose evidence slot still shows a SHOT NEEDED card: allowed only when the library's reshoot list names it.
+const reshootFile = here('../../library/outcomes/final-demo-video/RESHOOT.md');
+const reshoot = existsSync(reshootFile) ? readFileSync(reshootFile, 'utf8') : '';
+for (const [, scene, id] of scenesText.matchAll(/<Needed scene="([\w-]+)" id="([\w-]+)"/g)) {
+  must(reshoot.includes(`\`${scene}.${id}\``), `The film shows a SHOT NEEDED card for ${scene}.${id}. Put the evidence in its place, or list \`${scene}.${id}\` in RESHOOT.md (library, outcomes/final-demo-video) if it is left open on purpose.`);
+}
+
 const mediaDir = here('../public/media/');
 if (existsSync(mediaDir)) {
   for (const [, image] of media.matchAll(/'media\/(images\/[\w./-]+)'/g)) {
