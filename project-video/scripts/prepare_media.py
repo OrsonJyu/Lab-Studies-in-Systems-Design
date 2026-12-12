@@ -3,11 +3,15 @@
 
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from math import ceil, floor, pi
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zoneinfo import ZoneInfo
 import argparse
 import fcntl
+import hashlib
+import io
 import json
 import re
 import shutil
@@ -29,6 +33,18 @@ OWNER_PHOTOS = (
      "Router and cabling in the rack, with the handwritten label covered."),
     ("console-20261204-evening-timeline.png", "photo-console-20261204.png",
      "Early Chinese console showing the evening timeline on 4 December."),
+)
+FLICKER_PHOTO = "flicker-before-fix-20261209-console-photo.jpg"
+LOCAL_GECKOS = (
+    ("20261112-062114-5ee7a7", "gecko-20261112-hand-supported",
+     "Daytime CAM01 desk test. A hand brings the live gecko in; it lowers its head over the palm.",
+     ((0.0, 3.2), (3.3, 7.0), (10.7, 13.7)), (1.5, 3.2, 4.5, 6.5, 12.0)),
+    ("20261112-062255-a9bb21", "gecko-20261112-edge-entry",
+     "Daytime CAM01 desk test. The live gecko enters from the lower-right edge, crawls left and turns.",
+     ((0.0, 3.5), (3.7, 11.8)), (1.75, 3.6, 5.1, 7.8, 10.0)),
+    ("20261112-062305-029af3", "gecko-20261112-table-crawl",
+     "Daytime CAM01 desk test. The live gecko turns and walks across the table toward the laptop.",
+     ((0.0, 7.0),), (1.1, 2.3, 3.1, 4.0, 6.0)),
 )
 
 
@@ -255,6 +271,32 @@ def prepare_owner_photos(directory, stage):
     return rows
 
 
+def prepare_flicker_photo(source, stage):
+    name = "images/ev-flicker-before-photo.jpg"
+    check = "sheets/crop-check-ev-flicker-before-photo.jpg"
+    # Inset CAM01 corners in the 2000×1500 source, clockwise from upper left:
+    # (194, 613), (1284, 488), (1314, 1026), (298, 1193).
+    # Coefficients map 1280×720 target pixels back to that quadrilateral.
+    perspective = (0.952379366248, 0.1736118297301, 194, -0.0596689597583,
+                   0.9226390977034, 613, 0.0000779992702, 0.0000972029832)
+    width, height = 1280, 720
+    with Image.open(source) as original:
+        if original.size != (2000, 1500) or original.getexif().get(274, 1) != 1:
+            raise ValueError("Review the CAM01 crop after a change in photo dimensions or orientation")
+        corrected = original.convert("RGB").transform(
+            (width, height), Image.Transform.PERSPECTIVE, perspective, Image.Resampling.BICUBIC)
+    corrected.save(stage / name, quality=96, subsampling=0)
+    sheet = Image.new("RGB", (width, height + 180), "#161b23")
+    sheet.paste(corrected, (0, 0))
+    corners = [(0, 0), (width - 320, 0), (0, height - 180), (width - 320, height - 180)]
+    for i, (x, y) in enumerate(corners):
+        sheet.paste(corrected.crop((x, y, x + 320, y + 180)), (320 * i, height))
+    sheet.save(stage / check, quality=95, subsampling=0)
+    return {"name": name, "source": str(source), "duration_s": None, "width": width, "height": height,
+            "orientation": "landscape", "description": "Perspective-corrected CAM01 crop showing "
+            "rolling light bands before the LED flicker fix.", "stable_ranges": [], "crop_check": check}
+
+
 def filtering_router_review(video, output):
     """Show the router once per quarter second at native proxy crop resolution."""
     width, height = 768, 504
@@ -469,6 +511,51 @@ def retained_take(name, stage):
     return result
 
 
+def prepare_local_geckos(recordings, stage):
+    output = stage / "gecko-real"
+    output.mkdir()
+    tile_w, tile_h, label_h = 384, 216, 40
+    sheet = Image.new("RGB", (tile_w * 5, (tile_h + label_h) * len(LOCAL_GECKOS)), "#161b23")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=17)
+    entries = []
+    for row, (event_id, stem, description, stable, picks) in enumerate(LOCAL_GECKOS):
+        source = recordings / f"{event_id}.mp4"
+        sidecar = source.with_suffix(".json")
+        meta = json.loads(sidecar.read_text())
+        if meta["event_id"] != event_id or hashlib.sha256(source.read_bytes()).hexdigest() != meta["sha256"]:
+            raise ValueError(f"Local clip does not match its event JSON: {event_id}")
+        entry = proxy(Shot(stem, source, description, stable), stage)
+        filename = entry["name"]
+        (stage / filename).replace(output / filename)
+        shutil.copyfile(sidecar, output / f"{stem}.json")
+        first_motion = datetime.fromtimestamp(meta["first_motion"], ZoneInfo("Asia/Hong_Kong"))
+        entry.update(
+            name=f"gecko-real/{filename}",
+            event_id=event_id,
+            camera_id=meta["camera_id"],
+            first_motion_hkt=first_motion.isoformat(timespec="milliseconds"),
+            lighting="daytime",
+            recorded_pre_roll_s=round(meta["first_motion"] - meta["clip_window"][0], 3),
+            event_json=f"gecko-real/{stem}.json",
+            contact_sheet="sheets/gecko-real-picks.jpg",
+        )
+        entries.append(entry)
+        for col, second in enumerate(picks):
+            frame = ffmpeg("-v", "error", "-ss", second, "-i", output / filename,
+                           "-frames:v", "1", "-vf", f"scale={tile_w}:{tile_h}",
+                           "-f", "image2pipe", "-c:v", "mjpeg", "-", stdout=subprocess.PIPE).stdout
+            x, y = col * tile_w, row * (tile_h + label_h)
+            with Image.open(io.BytesIO(frame)) as image:
+                sheet.paste(image, (x, y))
+            caption = f"CAM01 · {first_motion:%H:%M:%S} HKT · {second:.2f} s"
+            draw.text((x + 8, y + tile_h + 4), caption, font=font, fill="white")
+            if col == 0:
+                draw.text((x + 8, y + tile_h + 22), stem, font=font, fill="#bdc7d6")
+    sheet.save(stage / "sheets/gecko-real-picks.jpg", quality=93)
+    return entries
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path,
@@ -479,7 +566,12 @@ def main():
     args = parser.parse_args()
     shots = sources(args.library, args.archive)
     owner_dir = args.library / "outcomes/final-demo-video/owner-material-2026-12-12"
+    local_recordings = args.library / "localdata/Video_SD5531/recordings"
+    gecko_sources = [local_recordings / f"{event}{suffix}" for event, *_ in LOCAL_GECKOS
+                     for suffix in (".mp4", ".json")]
     build_owner_photos = not args.only or "owner-photos" in args.only
+    build_flicker = "flicker-photo" in (args.only or ()) or (not args.only and (owner_dir / FLICKER_PHOTO).is_file())
+    build_geckos = "gecko-real" in (args.only or ()) or (not args.only and all(p.is_file() for p in gecko_sources))
     if args.gecko_source:
         shots.append(Shot("gecko-live-20261204", args.gecko_source.resolve(),
                           "Live animal event from the 4 Dec deployment."))
@@ -488,7 +580,7 @@ def main():
     index_takes = ["ev-unittests.mp4", "screens/hiding-habitat.mp4"]
     if args.only:
         unknown = (set(args.only) - {shot.name for shot in shots}
-                   - {"ev-firstrun-grid", "ev-unittests", "owner-photos"})
+                   - {"ev-firstrun-grid", "ev-unittests", "owner-photos", "flicker-photo", "gecko-real"})
         if unknown:
             parser.error("unknown proxy stems: " + ", ".join(sorted(unknown)))
         if "ev-unittests" in args.only and not (MEDIA / "ev-unittests.mp4").is_file():
@@ -502,6 +594,10 @@ def main():
     required = [shot.source for shot in shots]
     if build_owner_photos:
         required += [owner_dir / original for original, _, _ in OWNER_PHOTOS]
+    if build_flicker:
+        required.append(owner_dir / FLICKER_PHOTO)
+    if build_geckos:
+        required.extend(gecko_sources)
     if not args.only:
         required += [*stills, metadata]
     missing = [str(path) for path in required
@@ -523,6 +619,10 @@ def main():
             index.extend(pool.map(build, shots))
         if build_owner_photos:
             index.extend(prepare_owner_photos(owner_dir, stage))
+        if build_flicker:
+            index.append(prepare_flicker_photo(owner_dir / FLICKER_PHOTO, stage))
+        if build_geckos:
+            index.extend(prepare_local_geckos(local_recordings, stage))
         if build_grid:
             print("ev-firstrun-grid", flush=True)
             index.append(first_run_grid(args.library, stage))
