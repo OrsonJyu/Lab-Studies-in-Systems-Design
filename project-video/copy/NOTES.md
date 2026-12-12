@@ -75,3 +75,15 @@ Every test below has a matching `<part>-evidence` placeholder in `copy.json`:
 - `thermal` `history-query-3`: 205 frames from 11 Dec at 4× (FACTS.md, history capture). The 10 Dec, 215-frame line is gone with its image.
 - `open-issues`: third line is "No night recording of the real gecko yet" / "12 Dec daylight only".
 - Placeholders removed because the 12 Dec material covers them: `thermal-heatmap`, `hand-test-ui`, `rack-rock-disk`, `rack-router-cables`.
+
+## W1 edits for v4 (12 Dec)
+
+The owner found v3.3 too busy and too fast. Shots are fewer and longer, so some captions went; the film length is still fixed by the music.
+
+- Removed: `overview.docker-storage`, `how-to-use.pick-camera`, `how-to-use.board-strip`, `thermal.history-query-2`, `thermal.hand-test-2`.
+- `how-to-use`: three console steps (live views, timeline, clip playback) and the thermal page. Cards `step-live`, `step-board-strip` and `speed-2x` are gone; `step-clip` is new.
+- `thermal` `hand-test-1` now reads "Hand test: the browser shows the live heatmap from ROCK." The stand-in tag stays on the picture. The hand clip has only 4.6 s of usable footage and plays at its own speed, so the shot holds one caption.
+- `thermal` `history-query-1` carries the 3 Dec result in one line (61 frames, 768 values each).
+- `camera` `day-night-1`: "simulated 9 Dec" (one word shorter, so the light-switch clip plays at its own speed).
+- `end-to-end`: agenda has three entries (Live tracking, Recorded clip, MongoDB and SHA-256); the record and the hash check share one frame. Card `clip-preroll` is gone; the pre-roll is in the caption.
+

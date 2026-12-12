@@ -1,70 +1,22 @@
 import React from 'react';
-import {AbsoluteFill, Series, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
 import {Tag} from '../components/Cards';
-import {ChapterIntro} from '../components/ChapterIntro';
 import {Crop} from '../components/Crop';
 import {Footage, playRate} from '../components/Footage';
 import {Pipeline} from '../components/Pipeline';
-import {Clip, Photo, Screen, Test} from '../components/Test';
+import {Clip, Photo, Screen, Stage, Test} from '../components/Test';
 import {captionAt} from '../captions';
-import {card, cards} from '../copy';
+import {card} from '../copy';
 import {FACTS} from '../facts';
 import {EVIDENCE} from '../labels';
 import {IMAGES, SHOTS, UNIT_TESTS_TEXT, type Shot} from '../media';
-import {C, M, enter, mono, type} from '../theme';
-import {BEATS} from '../timing';
+import {C, M, enter, mono} from '../theme';
 
 /** A small tag inside the evidence slot, top left. */
 const SlotTag: React.FC<{label: string}> = ({label}) => <Tag label={label} at={4} style={{left: 20, top: 20}} />;
-
-/** The toy gecko, first as the camera saw it, then with the tracker's boxes, beside the five detection steps. */
-const Detects: React.FC = () => {
-  const frame = useCurrentFrame();
-  const {durationInFrames} = useVideoConfig();
-  const [raw, early] = [60, 84];
-  const steps = cards('camera', 'step', 'detects');
-  return (
-    <AbsoluteFill style={{backgroundColor: C.bg}}>
-      <div style={{position: 'absolute', left: M, top: 150, width: 1104, height: 621, borderRadius: 24, overflow: 'hidden', border: `1px solid ${C.hairline}`}}>
-        <Series>
-          <Series.Sequence durationInFrames={raw}>
-            <Footage shot={SHOTS.toyGeckoRaw} push={0.03} compact />
-            <SlotTag label={EVIDENCE.raw} />
-          </Series.Sequence>
-          <Series.Sequence durationInFrames={durationInFrames - raw - early}>
-            {/* The replay's own status strip is cut off at the foot of the proxy; this crops just above it. */}
-            <div style={{position: 'absolute', left: 0, right: 0, top: 0, height: '114%'}}>
-              <Footage shot={SHOTS.toyGecko} push={0.03} compact />
-            </div>
-            <SlotTag label={EVIDENCE.tracked} />
-          </Series.Sequence>
-          {/* The same boxes and track on the real enclosure, in the early console. */}
-          <Series.Sequence durationInFrames={early}>
-            <Screen shot={SHOTS.evFiltering} date={EVIDENCE.early4Dec} />
-          </Series.Sequence>
-        </Series>
-      </div>
-      <Tag label={card('camera', 'detects-toy-label').label} at={6} />
-      <div style={{position: 'absolute', left: 1256, top: 150, width: 568}}>
-        {steps.map((step, i) => {
-          const on = frame >= 12 + i * 42;
-          return (
-            <div key={step.id} style={{display: 'flex', gap: 24, height: 124, opacity: on ? 1 : 0.35, borderTop: i ? `1px solid ${C.hairline}` : undefined, paddingTop: 18, boxSizing: 'border-box'}}>
-              <div style={{...type.mono, fontSize: 24, color: on ? C.cyan : C.dim, width: 40, paddingTop: 6}}>{step.number}</div>
-              <div>
-                <div style={{...type.body, fontWeight: 700, fontSize: 30}}>{step.label}</div>
-                <div style={{...type.body, fontSize: 24, color: C.dim, marginTop: 6}}>{step.note}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
-  );
-};
 
 /**
  * A recorder clip with a ruler of its own seconds: the clip already holds the time before the motion.
@@ -102,152 +54,103 @@ const RulerClip: React.FC<{shot: Shot; tag: string; motion: {at: number; label: 
   );
 };
 
-/** Several takes in one evidence slot, one after the other, each for an equal share of the beat. */
-const Takes: React.FC<{children: React.ReactNode[]}> = ({children}) => {
-  const {durationInFrames} = useVideoConfig();
-  const each = Math.ceil(durationInFrames / children.length);
-  return (
-    <Series>
-      {children.map((take, i) => (
-        <Series.Sequence key={i} durationInFrames={each}>
-          {take}
-        </Series.Sequence>
-      ))}
-    </Series>
-  );
-};
-
 export const Camera: React.FC = () => {
-  const early = (id: string) => card('camera', id).label;
-  const night = card('camera', 'pre-roll-night-label');
-  const real = card('camera', 'pre-roll-real-label');
-  const earlyTake = 72;
+  const c = (id: string) => card('camera', id);
+  const night = c('pre-roll-night-label');
+  const real = c('pre-roll-real-label');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <Beats
         scene="camera"
         parts={{
-          intro: <ChapterIntro module="camera" />,
-          agenda: <Agenda scene="camera" />,
+          intro: <Agenda scene="camera" />,
           pipeline: <Pipeline />,
-          // The desk replay names each phase in its own status strip: pre-roll already in RAM, motion, stillness.
-          buffer: (
-            <Test
-              scene="camera"
-              part="records"
-              evidence={<Clip shot={SHOTS.ringBuffer} />}
-              conditions={['records-systemd']}
-              results={['records-main-stream', 'records-preroll-target']}
-              resultAt={20}
-            />
+          // The toy gecko with the tracker's boxes. The replay's own status strip is cut off at the foot of the proxy;
+          // the taller inner box crops just above it.
+          detects: (
+            <Stage>
+              <div style={{position: 'relative', width: '100%', height: '100%', borderRadius: 24, overflow: 'hidden', border: `1px solid ${C.hairline}`}}>
+                <div style={{position: 'absolute', left: 0, right: 0, top: 0, height: '114%'}}>
+                  <Footage shot={SHOTS.toyGecko} push={0.03} compact />
+                </div>
+                <SlotTag label={c('detects-toy-label').label} />
+              </div>
+            </Stage>
           ),
-          detects: <Detects />,
           latency: (
             <Test
-              scene="camera"
-              part="latency"
-              evidence={<Screen portrait shot={SHOTS.evLatency} date={early('latency-early-label')} />}
-              results={['latency-result']}
+              evidence={<Screen portrait shot={SHOTS.evLatency} date={c('latency-early-label').label} />}
+              result={c('latency-result')}
               resultAt={captionAt('camera', 'latency-2', 'latency')}
             />
           ),
-          // The caption names both hand tests, so both are shown under it: 5 Nov first, then the night clip.
-          preRoll: (
-            <Series>
-              <Series.Sequence durationInFrames={earlyTake}>
-                <Test
-                  scene="camera"
-                  part="pre-roll"
-                  evidence={<Screen shot={SHOTS.evHandTest1} date={early('pre-roll-early-label')} />}
-                  conditions={['pre-roll-early-label']}
-                  results={['pre-roll-nov5']}
-                  resultAt={8}
-                />
-              </Series.Sequence>
-              <Series.Sequence durationInFrames={BEATS.camera.preRoll - earlyTake}>
-                <RulerClip shot={SHOTS.nightHandRuler} tag={night.note ?? ''} motion={{at: FACTS.nightPreRoll, label: night.label}} />
-              </Series.Sequence>
-            </Series>
-          ),
-          // A real trigger, in the enclosure: the gecko is resting on the rail when the clip starts.
+          // The night hand clip, then a real trigger in the enclosure: the gecko is resting on the rail when the clip starts.
+          preRoll: <RulerClip shot={SHOTS.nightHandRuler} tag={night.note ?? ''} motion={{at: FACTS.nightPreRoll, label: night.label}} />,
           preRollReal: <RulerClip shot={SHOTS.geckoEvent} tag={real.note ?? ''} motion={{at: FACTS.geckoPreRoll, label: real.label}} />,
           firstRun: (
             <Test
-              scene="camera"
-              part="false-triggers"
               evidence={<Clip shot={SHOTS.evFirstRun} push={0} />}
-              conditions={[]}
-              results={['false-triggers-nov5-first']}
+              result={c('false-triggers-nov5-first')}
               resultAt={captionAt('camera', 'false-triggers-2', 'firstRun')}
             />
           ),
           thirdRound: (
             <Test
-              scene="camera"
-              part="false-triggers"
               evidence={
-                <Takes>
-                  <Screen shot={SHOTS.evHandOnSite} date={early('pre-roll-early-label')} />
-                  <Screen shot={SHOTS.evToyOnSite} date={early('pre-roll-early-label')} />
-                  <>
-                    <Clip shot={SHOTS.handVsToy} />
-                    <SlotTag label={EVIDENCE.tracked} />
-                  </>
-                </Takes>
+                <>
+                  <Clip shot={SHOTS.handVsToy} />
+                  <SlotTag label={c('false-triggers-toy-label').label} />
+                </>
               }
-              conditions={['false-triggers-toy-label']}
-              results={['false-triggers-round3']}
+              result={c('false-triggers-round3')}
               resultAt={captionAt('camera', 'false-triggers-4', 'thirdRound')}
-              pass="false-triggers-round3"
+              tone="pass"
             />
           ),
           // No clip of the banding survives: the "before" is a photo of the console that night; the "after" is the night clip.
-          flicker: (
+          flickerBefore: (
             <Test
-              scene="camera"
-              part="flicker"
               evidence={
-                <Takes>
-                  <>
-                    <Photo src={IMAGES.flickerBefore} />
-                    {/* Top right: the photo has the camera's own date at top left. */}
-                    <Tag label={EVIDENCE.flickerBefore} at={4} style={{left: 'auto', right: 20, top: 20}} />
-                  </>
-                  <>
-                    <Clip shot={SHOTS.nightHandAfter} />
-                    <SlotTag label={EVIDENCE.after} />
-                  </>
-                </Takes>
+                <>
+                  <Photo src={IMAGES.flickerBefore} />
+                  {/* Top right: the photo has the camera's own date at top left. */}
+                  <Tag label={EVIDENCE.flickerBefore} at={4} style={{left: 'auto', right: 20, top: 20}} />
+                </>
               }
-              conditions={[]}
-              results={['flicker-smoothing', 'flicker-pwm-compare']}
-              resultAt={captionAt('camera', 'flicker-2', 'flicker')}
+            />
+          ),
+          flickerAfter: (
+            <Test
+              evidence={
+                <>
+                  <Clip shot={SHOTS.nightHandAfter} />
+                  <SlotTag label={EVIDENCE.after} />
+                </>
+              }
+              result={c('flicker-pwm-compare')}
+              resultAt={12}
             />
           ),
           // Simulated: the room light is switched on during the 9 Dec night event.
           dayNight: (
             <Test
-              scene="camera"
-              part="day-night"
               evidence={
                 <>
                   <Clip shot={SHOTS.nightLightSwitch} push={0} />
                   <SlotTag label={night.note ?? ''} />
                 </>
               }
-              results={['day-night-result', 'day-night-rebuild']}
-              // Once the light is on (see SHOTS.nightLightSwitch).
-              resultAt={195}
+              result={c('day-night-result')}
+              // As the light comes on (see SHOTS.nightLightSwitch).
+              resultAt={240}
             />
           ),
           unitTests: (
             <Test
-              scene="camera"
-              part="unit-tests"
-              evidence={<Crop shot={SHOTS.evUnitTests} rect={UNIT_TESTS_TEXT} width={1056} fallback={card('camera', 'unit-tests-result').label} />}
-              results={['unit-tests-result']}
+              evidence={<Crop shot={SHOTS.evUnitTests} rect={UNIT_TESTS_TEXT} width={1056} fallback={c('unit-tests-result').label} />}
+              result={c('unit-tests-result')}
               resultAt={captionAt('camera', 'unit-tests-2', 'unitTests')}
-              pass="unit-tests-result"
+              tone="pass"
             />
           ),
         }}

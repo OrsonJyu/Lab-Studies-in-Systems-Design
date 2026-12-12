@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
-import {card, cards, placeholder, type Card} from '../copy';
+import {placeholder, type Card} from '../copy';
 import {hasMedia, type Shot} from '../media';
 import {C, M, display, enter, type} from '../theme';
 import type {SceneId} from '../timing';
@@ -8,7 +8,7 @@ import {Compare, Metric, Panel} from './Cards';
 import {Footage} from './Footage';
 import {Placeholder} from './Placeholder';
 
-// Every test in the film reads the same way: what was tested (right, top), the evidence (left), the result (right, below).
+// Every test in the film reads the same way: the evidence (left), then its one result card (right). The caption says what was tested.
 
 /** Where the evidence plays. */
 const SLOT = {left: M, top: 150, width: 1056, height: 594};
@@ -54,23 +54,6 @@ export const Terminal: React.FC<{lines: readonly string[]}> = ({lines}) => (
   </div>
 );
 
-/** Portrait phone footage only ever appears like this: 9:16 cards side by side, never stretched across the frame. */
-export const Portraits: React.FC<{shots: Shot[]; labels?: readonly string[]; height?: number}> = ({shots, labels, height = SLOT.height}) => {
-  const frame = useCurrentFrame();
-  return (
-    <div style={{display: 'flex', justifyContent: 'center', gap: 28, height: '100%'}}>
-      {shots.map((shot, i) => (
-        <div key={shot.src + shot.from} style={{width: (height * 9) / 16, ...enter(frame, i * 6)}}>
-          <div style={{...frameStyle, height}}>
-            <Footage shot={shot} push={0.05} compact />
-          </div>
-          {labels ? <div style={{...type.body, fontWeight: 600, fontSize: 26, marginTop: 16, textAlign: 'center'}}>{labels[i]}</div> : null}
-        </div>
-      ))}
-    </div>
-  );
-};
-
 /**
  * A phone filming a laptop screen: shown small inside a framed card with its date, so nobody takes the old
  * interface on that screen for today's, and small enough that its (Chinese) labels cannot be read.
@@ -115,35 +98,29 @@ const Result: React.FC<{card: Card; at: number; color: string}> = ({card: result
 };
 
 /**
- * One test: the condition (the part's label cards), the evidence, then the result cards, which arrive at `resultAt`.
- * `pass` names the result that reads as a pass (chartreuse); `alert` the one that is the overheating alarm (orange).
+ * One test shot: the evidence, and beside it at most one result card, which arrives at `resultAt`.
+ * `tone` says how the result reads: a pass (chartreuse) or the overheating alarm (orange).
  */
-export const Test: React.FC<{
-  scene: SceneId;
-  part: string;
-  evidence: React.ReactNode;
-  results: string[];
-  resultAt: number;
-  conditions?: string[];
-  pass?: string;
-  alert?: string;
-}> = ({scene, part, evidence, results, resultAt, conditions, pass, alert}) => {
+export const Test: React.FC<{evidence: React.ReactNode; result?: Card; resultAt?: number; tone?: 'pass' | 'alert'}> = ({evidence, result, resultAt = 0, tone}) => {
   const frame = useCurrentFrame();
-  const said = conditions ? conditions.map((id) => card(scene, id)) : cards(scene, 'label', part);
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <div style={{position: 'absolute', ...SLOT, ...enter(frame, 0)}}>{evidence}</div>
-      <div style={{position: 'absolute', ...COLUMN, display: 'flex', flexDirection: 'column', gap: 24}}>
-        {said.map((condition, i) => (
-          <div key={condition.id} style={enter(frame, 4 + i * 6)}>
-            <div style={{...type.body, fontWeight: 700, fontSize: 32}}>{condition.label}</div>
-            <div style={{...type.body, fontSize: 26, color: C.dim, marginTop: 6}}>{condition.note}</div>
-          </div>
-        ))}
-        {results.map((id, i) => (
-          <Result key={id} card={card(scene, id)} at={resultAt + i * 8} color={id === pass ? C.green : id === alert ? C.orange : C.text} />
-        ))}
-      </div>
+      {result ? (
+        <div style={{position: 'absolute', ...COLUMN}}>
+          <Result card={result} at={resultAt} color={tone === 'pass' ? C.green : tone === 'alert' ? C.orange : C.text} />
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+};
+
+/** One picture on its own, centred and clear of the captions: for a shot that shows a single thing and no result card. */
+export const Stage: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{backgroundColor: C.bg}}>
+      <div style={{position: 'absolute', left: 320, top: 150, width: 1280, height: 720, ...enter(frame, 0)}}>{children}</div>
     </AbsoluteFill>
   );
 };

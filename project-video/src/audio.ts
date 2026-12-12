@@ -109,7 +109,7 @@ export const passGain = (passes: Pass[], i: number, t: number, filmSeconds: numb
  * Every effect peaks below the music bed (TARGET_LUFS); check.ts enforces it.
  */
 export const SFX = {
-  /** Chapter transition, under the navigator zoom. */
+  /** Chapter card, as it comes on. */
   whoosh: {file: 'media/sfx/mixkit-air-woosh-1489.wav', filePeak: -1.5, peak: -18},
   /** How-to-use, as the spotlight lands. */
   click: {file: 'media/sfx/kenney-click_001.ogg', filePeak: -4.4, peak: -21},

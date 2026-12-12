@@ -66,14 +66,6 @@ export const part = (id: SceneId, partId: string): Part => {
   return found;
 };
 
-/** What the progress bar says under itself while a part is on: "Test 3 / 6 · LED flicker", or just the label. */
-export const subLabel = (id: SceneId, partId: string): string => {
-  const found = part(id, partId);
-  if (found.kind !== 'test') return found.label;
-  const tests = copy(id).agenda.filter((p) => p.kind === 'test');
-  return `Test ${tests.indexOf(found) + 1} / ${tests.length} · ${found.label}`;
-};
-
 /** "SHOT NEEDED · <what>, landscape, 8 s" split into its parts; undefined if the copy has no such placeholder. */
 export const placeholder = (id: SceneId, placeholderId: string) => {
   const found = copy(id).placeholders.find((p) => p.id === placeholderId);

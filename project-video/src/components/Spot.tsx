@@ -5,24 +5,24 @@ import {C, lerp, ramp} from '../theme';
 import {HEIGHT, WIDTH} from '../timing';
 import {Placeholder} from './Placeholder';
 
-/** Which part of the 1920×1080 recording is on screen from frame `at`: top-left corner and zoom (1.35 at most). */
-export type View = {at: number; x: number; y: number; z: number};
+/** Which part of the 1920×1080 recording is on screen: top-left corner and zoom (1.35 at most). */
+export type View = {x: number; y: number; z: number};
 /** Area in use, in recording pixels. Everything else dims to 50% and a thin chartreuse ring marks it. */
 export type Ring = {from: number; to?: number; rect: readonly [number, number, number, number]};
 
 /** The window a recording plays in: inset, so the chapter bar above it and the captions over its foot stay on dark ground. */
 const WINDOW = {left: 96, top: 120, scale: 0.9};
 
-/** "Spotlight" treatment for screen recordings. `page` is the recording's own background, shown if a view runs past its edge. */
-export const Spot: React.FC<{shot: Shot; views: View[]; rings?: Ring[]; page?: string}> = ({shot, views, rings = [], page = C.bg}) => {
+/**
+ * "Spotlight" treatment for screen recordings. The view holds still, or makes one slow push from `from` to `to` over
+ * the whole shot. `page` is the recording's own background, shown if a view runs past its edge.
+ */
+export const Spot: React.FC<{shot: Shot; from: View; to?: View; rings?: Ring[]; page?: string}> = ({shot, from, to = from, rings = [], page = C.bg}) => {
   const frame = useCurrentFrame();
   const {durationInFrames, fps} = useVideoConfig();
   if (!hasMedia(shot.src)) return <Placeholder what={`Missing file: public/${shot.src}`} />;
 
-  const current = Math.max(0, views.findLastIndex((v) => v.at <= frame));
-  const to = views[current];
-  const from = views[current - 1] ?? to;
-  const t = ramp(frame, to.at, 18);
+  const t = ramp(frame, 0, durationInFrames);
   const z = Math.min(lerp(from.z, to.z, t), 1.35);
   const x = lerp(from.x, to.x, t);
   const y = lerp(from.y, to.y, t);

@@ -1,17 +1,15 @@
 import React from 'react';
-import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
 import {Tag} from '../components/Cards';
-import {ChapterIntro} from '../components/ChapterIntro';
 import {Footage} from '../components/Footage';
-import {Photo, Portraits, Test} from '../components/Test';
-import {captionAt} from '../captions';
+import {Photo, Test} from '../components/Test';
 import {card, type Card} from '../copy';
-import {EVIDENCE, HARDWARE} from '../labels';
+import {EVIDENCE} from '../labels';
 import {IMAGES, SHOTS} from '../media';
-import {C, M, enter, ramp, type} from '../theme';
+import {C, enter, ramp, type} from '../theme';
 
 /** Thin vector leader line from a device in the shot to its name. */
 const Leader: React.FC<{at: number; from: [number, number]; to: [number, number]; label: Card}> = ({at, from, to, label}) => {
@@ -50,72 +48,49 @@ const Leader: React.FC<{at: number; from: [number, number]; to: [number, number]
   );
 };
 
-export const Hardware: React.FC = () => {
-  const disk = 96;
-  const pan = 78;
-  // The photo changes from the 10 Dec plate to the 11 Dec layout as the caption about the fix comes on.
-  const fixAt = captionAt('hardware', 'wifi-test-3', 'wifi');
-  return (
-    <AbsoluteFill style={{backgroundColor: C.bg}}>
-      <Beats
-        scene="hardware"
-        parts={{
-          intro: <ChapterIntro module="hardware" />,
-          agenda: <Agenda scene="hardware" />,
-          rock: (
-            <AbsoluteFill>
-              <Sequence durationInFrames={disk}>
-                <Footage shot={SHOTS.rock} />
-                <Leader at={14} from={[905, 465]} to={[1250, 250]} label={card('hardware', 'rack-rock')} />
-              </Sequence>
-              <Sequence from={disk}>
-                <Footage shot={SHOTS.diskDock} push={0.05} />
-                <Leader at={6} from={[900, 590]} to={[1250, 300]} label={card('hardware', 'rack-disk')} />
-              </Sequence>
-            </AbsoluteFill>
-          ),
-          // The 12 Dec pan over the rack first; then the close-ups, which exist only as portrait phone clips.
-          // The router clip is the masked proxy: the sticky note on it is boxed out.
-          wiring: (
-            <AbsoluteFill style={{backgroundColor: C.bg}}>
-              <Sequence durationInFrames={pan}>
-                <Footage shot={SHOTS.rackPan} push={0} />
-                <Tag label={EVIDENCE.rack} at={6} style={{top: 136}} />
-              </Sequence>
-              <Sequence from={pan}>
-                <AbsoluteFill style={{padding: `136px ${M}px 0`}}>
-                  <Portraits
-                    shots={[SHOTS.portraitMount, SHOTS.portraitDuct, SHOTS.portraitUnderShelf, SHOTS.portraitRouter]}
-                    labels={[...HARDWARE.portraits, card('hardware', 'rack-router').label]}
-                    height={620}
-                  />
-                </AbsoluteFill>
-              </Sequence>
-            </AbsoluteFill>
-          ),
-          wifi: (
-            <Test
-              scene="hardware"
-              part="wifi-test"
-              evidence={
-                <>
-                  <Sequence durationInFrames={fixAt}>
-                    <Photo src={IMAGES.wifiSetup} />
-                    <Tag label={EVIDENCE.setup} at={4} style={{left: 20, top: 20}} />
-                  </Sequence>
-                  <Sequence from={fixAt}>
-                    <Photo src={IMAGES.wifiFixed} />
-                    <Tag label={EVIDENCE.fixed} at={4} style={{left: 20, top: 20}} />
-                  </Sequence>
-                </>
-              }
-              results={['wifi-test-compare']}
-              resultAt={captionAt('hardware', 'wifi-test-2', 'wifi')}
-            />
-          ),
-        }}
-      />
-      <Captions scene="hardware" />
-    </AbsoluteFill>
-  );
-};
+export const Hardware: React.FC = () => (
+  <AbsoluteFill style={{backgroundColor: C.bg}}>
+    <Beats
+      scene="hardware"
+      parts={{
+        intro: <Agenda scene="hardware" />,
+        rock: (
+          <AbsoluteFill>
+            <Footage shot={SHOTS.rock} />
+            <Leader at={14} from={[905, 465]} to={[1250, 250]} label={card('hardware', 'rack-rock')} />
+          </AbsoluteFill>
+        ),
+        rack: (
+          <AbsoluteFill>
+            <Footage shot={SHOTS.rackStill} push={0.05} />
+            <Leader at={10} from={[945, 450]} to={[1290, 250]} label={card('hardware', 'rack-disk')} />
+          </AbsoluteFill>
+        ),
+        // The two photos one after the other, each with its date; the result card comes with the second.
+        wifiSetup: (
+          <Test
+            evidence={
+              <>
+                <Photo src={IMAGES.wifiSetup} />
+                <Tag label={EVIDENCE.setup} at={4} style={{left: 20, top: 20}} />
+              </>
+            }
+          />
+        ),
+        wifiFixed: (
+          <Test
+            evidence={
+              <>
+                <Photo src={IMAGES.wifiFixed} />
+                <Tag label={EVIDENCE.fixed} at={4} style={{left: 20, top: 20}} />
+              </>
+            }
+            result={card('hardware', 'wifi-test-compare')}
+            resultAt={12}
+          />
+        ),
+      }}
+    />
+    <Captions scene="hardware" />
+  </AbsoluteFill>
+);

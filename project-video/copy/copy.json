@@ -156,16 +156,6 @@
             "03 Thermal camera: architecture",
             "01 Hardware integration: rack"
           ]
-        },
-        {
-          "id": "docker-storage",
-          "part": null,
-          "text": "Docker runs Node-RED and MongoDB.\nClips save to 2 TB.",
-          "minSeconds": 4.5,
-          "factRefs": [
-            "04 Shared server: docker",
-            "01 Hardware integration: rack"
-          ]
         }
       ],
       "cards": [
@@ -247,25 +237,6 @@
           ]
         },
         {
-          "id": "pick-camera",
-          "part": null,
-          "text": "Pick any camera to focus\nits live view and controls.",
-          "minSeconds": 4.0,
-          "factRefs": [
-            "02 IP cameras: streams",
-            "02 IP cameras: console"
-          ]
-        },
-        {
-          "id": "board-strip",
-          "part": null,
-          "text": "Check the board strip, top right:\nCPU, temperature, load, memory.",
-          "minSeconds": 4.0,
-          "factRefs": [
-            "02 IP cameras: console"
-          ]
-        },
-        {
           "id": "read-timeline",
           "part": null,
           "text": "Read the timeline below.\nEach marker flags a motion clip.",
@@ -278,7 +249,7 @@
         {
           "id": "open-clip",
           "part": null,
-          "text": "Click a marker or All clips\nto play video with pre-roll.",
+          "text": "Click a marker to play its clip,\npre-roll included.",
           "minSeconds": 5.0,
           "factRefs": [
             "02 IP cameras: console",
@@ -308,34 +279,23 @@
           ]
         },
         {
-          "id": "step-live",
-          "part": null,
-          "kind": "step",
-          "number": "02",
-          "label": "Live views",
-          "note": "3 cameras plus Start/Stop control",
-          "factRefs": [
-            "02 IP cameras: console"
-          ]
-        },
-        {
-          "id": "step-board-strip",
-          "part": null,
-          "kind": "step",
-          "number": "03",
-          "label": "Board status strip",
-          "note": "CPU, temperature, load, memory",
-          "factRefs": [
-            "02 IP cameras: console"
-          ]
-        },
-        {
           "id": "step-timeline",
           "part": null,
           "kind": "step",
-          "number": "04",
-          "label": "Timeline and clips",
-          "note": "Click markers or All clips",
+          "number": "02",
+          "label": "Timeline",
+          "note": "Each marker is a motion clip",
+          "factRefs": [
+            "02 IP cameras: console"
+          ]
+        },
+        {
+          "id": "step-clip",
+          "part": null,
+          "kind": "step",
+          "number": "03",
+          "label": "Clip playback",
+          "note": "Video with pre-roll",
           "factRefs": [
             "02 IP cameras: console"
           ]
@@ -344,20 +304,12 @@
           "id": "step-thermal",
           "part": null,
           "kind": "step",
-          "number": "05",
+          "number": "04",
           "label": "Thermal heatmap",
           "note": "32×24 live field in browser",
           "factRefs": [
             "03 Thermal camera: architecture"
           ]
-        },
-        {
-          "id": "speed-2x",
-          "part": null,
-          "kind": "label",
-          "label": "2×",
-          "note": "Loading wait sped up",
-          "factRefs": []
         }
       ],
       "placeholders": [
@@ -637,7 +589,7 @@
           "id": "false-triggers-3",
           "part": "false-triggers",
           "text": "Third on-site round, 5 Nov:\nhand 8 s; toy gecko, on site.",
-          "minSeconds": 5.5,
+          "minSeconds": 4.5,
           "factRefs": [
             "System verification: false-trigger history",
             "Team and project: stand-ins"
@@ -674,7 +626,7 @@
         {
           "id": "day-night-1",
           "part": "day-night",
-          "text": "Day and night, simulated on 9 Dec:\nthe room light switches on mid-event.",
+          "text": "Day and night, simulated 9 Dec:\nthe room light switches on mid-event.",
           "minSeconds": 5.0,
           "factRefs": [
             "System verification: day/night test, simulated"
@@ -1055,37 +1007,18 @@
         {
           "id": "hand-test-1",
           "part": "hand-test",
-          "text": "Live thermal test under MLX90642:\nhand standing in for the gecko.",
-          "minSeconds": 4.5,
+          "text": "Hand test: the browser shows\nthe live heatmap from ROCK.",
+          "minSeconds": 4.0,
           "factRefs": [
             "Team and project: stand-ins",
             "03 Thermal camera: architecture"
           ]
         },
         {
-          "id": "hand-test-2",
-          "part": "hand-test",
-          "text": "Frames reach Node-RED on ROCK;\nthe browser shows the live heatmap.",
-          "minSeconds": 5.0,
-          "factRefs": [
-            "03 Thermal camera: architecture"
-          ]
-        },
-        {
           "id": "history-query-1",
           "part": "history-query",
-          "text": "History query test on 3 Dec,\nreading selected frames from MongoDB.",
+          "text": "History query, 3 Dec: 61 frames returned,\neach with 768 temperature values.",
           "minSeconds": 4.5,
-          "factRefs": [
-            "03 Thermal camera: architecture",
-            "03 Thermal camera: history query (3 Dec)"
-          ]
-        },
-        {
-          "id": "history-query-2",
-          "part": "history-query",
-          "text": "Result: 61 frames returned,\neach with 768 temperature values.",
-          "minSeconds": 4.0,
           "factRefs": [
             "03 Thermal camera: history query (3 Dec)"
           ]
@@ -1388,12 +1321,7 @@
         },
         {
           "id": "database",
-          "label": "MongoDB record",
-          "kind": "function"
-        },
-        {
-          "id": "sha256",
-          "label": "SHA-256 match",
+          "label": "MongoDB and SHA-256",
           "kind": "function"
         }
       ],
@@ -1427,7 +1355,7 @@
         },
         {
           "id": "sha256-1",
-          "part": "sha256",
+          "part": "database",
           "text": "MP4 and MongoDB share the exact\nSHA-256: adccc9c2…4ea76.",
           "minSeconds": 4.0,
           "factRefs": [
@@ -1437,19 +1365,8 @@
       ],
       "cards": [
         {
-          "id": "clip-preroll",
-          "part": "clip",
-          "kind": "metric",
-          "label": "Recorded pre-roll",
-          "value": "4.151 s",
-          "note": "First motion 13:06:52.333 HKT (ROCK clock) · clip 42.4 s",
-          "factRefs": [
-            "System verification: enclosure replay (12 Dec)"
-          ]
-        },
-        {
           "id": "sha256-match",
-          "part": "sha256",
+          "part": "database",
           "kind": "match",
           "label": "SHA-256 check",
           "left": "MP4: adccc9c2…4ea76",

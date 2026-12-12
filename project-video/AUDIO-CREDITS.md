@@ -16,7 +16,7 @@
 
 | 用在哪 | 文件（`public/media/sfx/`） | 网站和页面 | 作者 | 许可 | 为什么选它 |
 | --- | --- | --- | --- | --- | --- |
-| 五次章节转场（系统图推进时） | `mixkit-air-woosh-1489.wav` | Mixkit，“Air woosh”：<https://mixkit.co/free-sound-effects/whoosh/>，文件 <https://assets.mixkit.co/active_storage/sfx/1489/1489.wav> | Mixkit（页面不写个人作者） | [Mixkit Sound Effects Free License](https://mixkit.co/license/#sfxFree) | Mixkit whoosh 分类的第一条；1.5 秒，4 kHz 以上几乎没有能量，够软。Mixkit 不显示评分和下载量。 |
+| 五张章节卡出现时 | `mixkit-air-woosh-1489.wav` | Mixkit，“Air woosh”：<https://mixkit.co/free-sound-effects/whoosh/>，文件 <https://assets.mixkit.co/active_storage/sfx/1489/1489.wav> | Mixkit（页面不写个人作者） | [Mixkit Sound Effects Free License](https://mixkit.co/license/#sfxFree) | Mixkit whoosh 分类的第一条；1.5 秒，4 kHz 以上几乎没有能量，够软。Mixkit 不显示评分和下载量。 |
 | “怎么用”里高亮框落下时 | `kenney-click_001.ogg` | Kenney，“Interface Sounds” 1.0：<https://kenney.nl/assets/interface-sounds>，包内 `click_001.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 包里几个 click 中实测高频最少、最短的一个。Kenney 不显示评分。 |
 | 端到端一章里 sha256 逐字出现时 | `kenney-tick_001.ogg` | 同上，包内 `tick_001.ogg` | Kenney | CC0 1.0 | 包里几个 tick 中最轻的一个。 |
 | MATCH 变绿时，只响一次 | `kenney-confirmation_001.ogg` | 同上，包内 `confirmation_001.ogg` | Kenney | CC0 1.0 | 包里几个 confirmation 中最干净、尾音最短的一个。 |

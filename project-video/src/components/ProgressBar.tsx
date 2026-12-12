@@ -1,17 +1,14 @@
 import React from 'react';
 import {AbsoluteFill, interpolateColors, useCurrentFrame} from 'remotion';
-import {PROGRESS, copy, subLabel} from '../copy';
-import {C, M, display, mono, ramp} from '../theme';
-import {BEATS, SCENE_ORDER, beatStart, partOf, sceneStart, type SceneId} from '../timing';
+import {PROGRESS, copy} from '../copy';
+import {C, M, display, ramp} from '../theme';
+import {SCENE_ORDER, sceneStart, type SceneId} from '../timing';
 
 const HIDDEN: readonly SceneId[] = ['cold-open', 'title', 'ending'];
 
-/** The beat a scene is in at `since` frames after it starts. */
-const beatAt = (id: SceneId, since: number) => Object.keys(BEATS[id]).findLast((beat) => since >= beatStart(id, beat))!;
-
 /**
- * Progress through the whole film, top right: the seven sections, the current one in chartreuse, and under them
- * the part of the chapter that is on ("Test 3 / 6 · LED flicker").
+ * Progress through the whole film, top right: the seven sections, the current one in chartreuse.
+ * Which part of a chapter is on is left to the chapter card and the captions.
  */
 export const ProgressBar: React.FC = () => {
   const frame = useCurrentFrame();
@@ -27,14 +24,6 @@ export const ProgressBar: React.FC = () => {
 
   const lit = (id: SceneId | undefined) => (id ? copy(id).progressIndex : null);
   const amount = (i: number) => (i === lit(scene) ? change : i === lit(previous) ? 1 - change : 0);
-
-  const beat = beatAt(scene, since);
-  const part = partOf(scene, beat);
-  const sincePart = since - beatStart(scene, beat);
-  // The label changes as one part crossfades into the next; it stays put between beats of the same part.
-  const beats = Object.keys(BEATS[scene]);
-  const before = beats[beats.indexOf(beat) - 1];
-  const steady = before !== undefined && partOf(scene, before) === part;
 
   return (
     <AbsoluteFill style={{opacity}}>
@@ -55,11 +44,6 @@ export const ProgressBar: React.FC = () => {
           </div>
         ))}
       </div>
-      {part ? (
-        <div style={{position: 'absolute', right: M, top: 88, fontFamily: mono, fontWeight: 500, fontSize: 24, color: C.text, opacity: steady ? 1 : ramp(sincePart, 4, 10)}}>
-          {subLabel(scene, part)}
-        </div>
-      ) : null}
     </AbsoluteFill>
   );
 };

@@ -9,14 +9,14 @@ import {C, EASE, ramp} from '../theme';
 /** The system map lights up lane by lane, in step with the captions, and ends with the four module chips. */
 const Map: React.FC = () => {
   const frame = useCurrentFrame();
-  const reveal = interpolate(frame, [15, 50, 141, 176, 276, 311, 325, 355, 365, 395], [0, 1, 1, 2, 2, 3, 3, 4, 4, 5], {
+  const reveal = interpolate(frame, [15, 50, 141, 171, 177, 201, 207, 229, 235, 255], [0, 1, 1, 2, 2, 3, 3, 4, 4, 5], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: EASE,
   });
   return (
     <AbsoluteFill style={{backgroundColor: C.bg, opacity: ramp(frame, 0, 15)}}>
-      <SystemMap reveal={reveal} flow={ramp(frame, 50, 30)} tags={ramp(frame, 385, 18)} />
+      <SystemMap reveal={reveal} flow={ramp(frame, 50, 30)} tags={ramp(frame, 246, 18)} />
     </AbsoluteFill>
   );
 };

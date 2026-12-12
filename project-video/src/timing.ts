@@ -6,47 +6,50 @@ export const WIDTH = 1920;
 export const HEIGHT = 1080;
 /** 0.4 s crossfade, used between beats inside a scene and between scenes. */
 export const XFADE = 12;
-/** The navigator intro that opens every chapter (map, zoom, chapter card). */
-export const INTRO = 78;
-
-/** The agenda card that follows it: the chapter's parts, read out one by one. */
-export const AGENDA = 78;
+/** The card that opens every chapter: its title and its agenda, read in one go. */
+export const CHAPTER = 120;
 
 /** The cold open's three hard cuts land on beats of the music (MUSIC.coldOpenCuts in audio.ts). */
 const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(beat) * FPS));
 
 /**
- * Beats per scene, in frames. Change a number here and everything else follows.
+ * Beats per scene, in frames. Change a number here and everything else follows. One beat is one shot: a scene never
+ * changes its picture inside a beat, so the cuts of the film can be read off this table.
  * A beat gives its captions 12 frames less than its length (the crossfade into the next beat); check.ts says
- * when a part's captions need more than its beats give, and when the film no longer ends where the music does.
+ * when a part's captions need more than its beats give, when the film no longer ends where the music does, and when
+ * the cutting gets too fast (a beat under MIN_BEAT, or more than MAX_CUTS cuts in any CUT_WINDOW).
  */
 export const BEATS = {
   'cold-open': {gecko: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
   title: {title: 144},
-  overview: {map: 417, agenda: 99},
-  'how-to-use': {console: 642, thermal: 132},
-  hardware: {intro: INTRO, agenda: AGENDA, rock: 168, wiring: 168, wifi: 480},
+  overview: {map: 282, agenda: 105},
+  'how-to-use': {console: 192, timeline: 189, clip: 186, thermal: 180},
+  hardware: {intro: CHAPTER, rock: 186, rack: 180, wifiSetup: 324, wifiFixed: 168},
   camera: {
-    intro: INTRO,
-    agenda: 84,
-    pipeline: 177,
-    buffer: 132,
+    intro: CHAPTER,
+    pipeline: 297,
     detects: 252,
     latency: 252,
     preRoll: 162,
-    preRollReal: 156,
+    preRollReal: 192,
     firstRun: 237,
-    thirdRound: 297,
-    flicker: 252,
-    dayNight: 303,
+    thirdRound: 276,
+    flickerBefore: 162,
+    flickerAfter: 150,
+    dayNight: 300,
     unitTests: 162,
   },
-  thermal: {intro: INTRO, agenda: AGENDA, path: 147, readTime: 336, hand: 297, history: 423},
-  server: {intro: INTRO, agenda: AGENDA, services: 147, liveWrites: 252, backup: 306, heat: 267},
-  'end-to-end': {intro: INTRO, agenda: AGENDA, live: 132, clip: 132, database: 87, sha: 132},
+  thermal: {intro: CHAPTER, path: 204, readTime: 336, hand: 136, historyQuery: 174, historyPlay: 234},
+  server: {intro: CHAPTER, services: 156, liveBefore: 210, liveAfter: 162, backupResult: 162, backupTimer: 174, heatPeak: 162, heatFix: 198},
+  'end-to-end': {intro: 168, live: 133, popup: 185, record: 239},
   'open-issues': {lines: 243},
-  ending: {credits: 207},
+  ending: {credits: 204},
 } as const;
+
+/** Pacing (owner, v4): no shot shorter than 3.5 s, and no more than three cuts in any 15 s. The cold open's beat cuts are exempt. */
+export const MIN_BEAT = 105;
+export const MAX_CUTS = 3;
+export const CUT_WINDOW = 450;
 
 export type SceneId = keyof typeof BEATS;
 export const SCENE_ORDER = Object.keys(BEATS) as SceneId[];
@@ -86,27 +89,34 @@ export const TOTAL_FRAMES = sceneStart('ending') + sceneFrames('ending');
 type BeatOf<K extends SceneId> = keyof (typeof BEATS)[K] & string;
 
 /**
- * Which agenda entry (copy.json) each beat shows. The progress bar reads its sub-label from this, and a part's
- * captions run across its beats. Beats left out (chapter intro, agenda card) belong to no part.
+ * Which agenda entry (copy.json) each beat shows. A part's captions run across its beats. Beats left out (the chapter card) belong to no part.
  */
 export const PARTS: {[K in SceneId]?: {[B in BeatOf<K>]?: string}} = {
-  hardware: {rock: 'rack', wiring: 'rack', wifi: 'wifi-test'},
+  hardware: {rock: 'rack', rack: 'rack', wifiSetup: 'wifi-test', wifiFixed: 'wifi-test'},
   camera: {
     pipeline: 'records',
-    buffer: 'records',
     detects: 'detects',
     latency: 'latency',
     preRoll: 'pre-roll',
     preRollReal: 'pre-roll',
     firstRun: 'false-triggers',
     thirdRound: 'false-triggers',
-    flicker: 'flicker',
+    flickerBefore: 'flicker',
+    flickerAfter: 'flicker',
     dayNight: 'day-night',
     unitTests: 'unit-tests',
   },
-  thermal: {path: 'pipeline', readTime: 'read-time', hand: 'hand-test', history: 'history-query'},
-  server: {services: 'services', liveWrites: 'live-writes', backup: 'backup-restore', heat: 'overheating'},
-  'end-to-end': {live: 'live', clip: 'clip', database: 'database', sha: 'sha256'},
+  thermal: {path: 'pipeline', readTime: 'read-time', hand: 'hand-test', historyQuery: 'history-query', historyPlay: 'history-query'},
+  server: {
+    services: 'services',
+    liveBefore: 'live-writes',
+    liveAfter: 'live-writes',
+    backupResult: 'backup-restore',
+    backupTimer: 'backup-restore',
+    heatPeak: 'overheating',
+    heatFix: 'overheating',
+  },
+  'end-to-end': {live: 'live', popup: 'clip', record: 'database'},
 };
 
 export const partOf = (id: SceneId, beat: string): string | undefined => (PARTS[id] as Record<string, string> | undefined)?.[beat];
@@ -120,13 +130,12 @@ export const PINS: {[K in SceneId]?: Record<string, readonly [BeatOf<K>, number]
   'cold-open': {hook: ['gecko', 3.1]},
   // After the title has finished arriving.
   title: {tagline: ['title', 2]},
-  'how-to-use': {'open-thermal': ['thermal', 0.2]},
-  hardware: {'rack-2': ['wiring', 0.2]},
-  camera: {
-    'records-2': ['buffer', 0.2],
-    'pre-roll-3': ['preRollReal', 0.2],
-    'false-triggers-3': ['thirdRound', 0.2],
-  },
+  // Where a part has one caption per shot, each caption comes on with its shot.
+  'how-to-use': {'read-timeline': ['timeline', 0.2], 'open-clip': ['clip', 0.2], 'open-thermal': ['thermal', 0.2]},
+  hardware: {'rack-2': ['rack', 0.2], 'wifi-test-3': ['wifiFixed', 0.2]},
+  camera: {'pre-roll-3': ['preRollReal', 0.2], 'false-triggers-3': ['thirdRound', 0.2], 'flicker-2': ['flickerAfter', 0.2]},
+  thermal: {'history-query-3': ['historyPlay', 0.2]},
+  server: {'live-writes-2': ['liveAfter', 0.2], 'backup-restore-3': ['backupTimer', 0.2], 'overheating-2': ['heatFix', 0.2]},
 };
 
 /** Captions a scene sets itself (as a title, a tag or a list), so they never show as captions: their ids, or all of them. */

@@ -2,7 +2,7 @@
 import {spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {MUSIC, SFX, TARGET_LUFS, beatTime, musicEnd, musicPasses, passGain} from './audio.ts';
-import {BEATS, DISPLAYED, FPS, PARTS, PINS, SCENE_ORDER, TOTAL_FRAMES, captionFrames, captionWindows, type CaptionCopy} from './timing.ts';
+import {BEATS, CUT_WINDOW, DISPLAYED, FPS, HARD_CUT, MAX_CUTS, MIN_BEAT, PARTS, PINS, SCENE_ORDER, TOTAL_FRAMES, beatStart, captionFrames, captionWindows, sceneStart, type CaptionCopy} from './timing.ts';
 
 const problems: string[] = [];
 const must = (ok: boolean, message: string): void => {
@@ -17,6 +17,26 @@ const scenes: Scene[] = JSON.parse(copyText).scenes;
 // ---- Length -------------------------------------------------------------------------------------------------------
 const seconds = TOTAL_FRAMES / FPS;
 must(seconds >= 270 && seconds <= 315, `Film is ${seconds.toFixed(1)} s; it must be 4:30–5:15. Change BEATS in timing.ts.`);
+
+// ---- Pacing (owner, v4: shots too short and too many made the film hard to watch) ------------------------------------
+const clock = (frame: number) => `${Math.floor(frame / FPS / 60)}:${((frame / FPS) % 60).toFixed(1).padStart(4, '0')}`;
+// Every beat is one shot, so the cuts are where the beats start. The cold open cuts on the music and is exempt,
+// and so is the cut out of it into the title.
+const cuts: {at: number; name: string}[] = [];
+for (const id of SCENE_ORDER.filter((scene) => !HARD_CUT.includes(scene))) {
+  for (const [beat, frames] of Object.entries(BEATS[id])) {
+    must(frames >= MIN_BEAT, `${id}.${beat} is ${(frames / FPS).toFixed(1)} s; no shot may be shorter than ${MIN_BEAT / FPS} s. Lengthen it in BEATS (timing.ts) by ${MIN_BEAT - frames} frames, or merge it into the shot beside it.`);
+    cuts.push({at: sceneStart(id) + beatStart(id, beat), name: `${id}.${beat}`});
+  }
+}
+cuts.shift();
+for (let i = 0; i + MAX_CUTS < cuts.length; i++) {
+  const [first, last] = [cuts[i], cuts[i + MAX_CUTS]];
+  must(
+    last.at - first.at >= CUT_WINDOW,
+    `${MAX_CUTS + 1} cuts in ${((last.at - first.at) / FPS).toFixed(1)} s, from ${first.name} (${clock(first.at)}) to ${last.name} (${clock(last.at)}); at most ${MAX_CUTS} are allowed in any ${CUT_WINDOW / FPS} s. Lengthen the shots between them in BEATS (timing.ts) by ${CUT_WINDOW - (last.at - first.at)} frames in all, or drop one.`,
+  );
+}
 
 // ---- Captions and parts -------------------------------------------------------------------------------------------
 for (const id of SCENE_ORDER) {
@@ -129,6 +149,13 @@ for (const {file, text} of [...sources, {file: 'copy/copy.json', text: copyText}
 const media = sources.find((s) => s.file === 'src/media.ts')!.text;
 const scenesText = sources.filter((s) => s.file !== 'src/media.ts').map((s) => s.text).join('\n');
 const shotKeys = [...media.slice(media.indexOf('export const SHOTS')).matchAll(/^  (\w+): (?:shot|still)\(/gm)].map((m) => m[1]);
+// A beat that changes its picture halfway is a cut the pacing check above cannot see.
+// (The cold open is exempt: it cuts on the music.)
+for (const {file, text} of sources.filter((s) => s.file.startsWith('src/scenes/') && s.file !== 'src/scenes/ColdOpen.tsx')) {
+  const line = text.split('\n').findIndex((l) => /<(Series|Sequence)\b/.test(l));
+  must(line < 0, `${file}:${line + 1} changes its picture inside a beat. Make each shot its own beat in BEATS (timing.ts), so the pacing check counts the cut.`);
+}
+
 for (const key of shotKeys) must(new RegExp(`SHOTS\\.${key}\\b`).test(scenesText), `media.ts: SHOTS.${key} is not used by any scene. Use it or delete it.`);
 
 // A test whose evidence slot still shows a SHOT NEEDED card: allowed only when the library's reshoot list names it.
@@ -155,13 +182,17 @@ if (!existsSync(indexFile)) {
   console.log('check: media checks skipped (no public/media/index.json; run scripts/prepare_media.py)');
 } else {
   const index: {name: string; source: string}[] = JSON.parse(readFileSync(indexFile, 'utf8'));
-  const used = new Set([...media.matchAll(/'([\w./-]+\.mp4)'/g)].map((m) => m[1]));
+  // What the film shows, and what it leaves out on purpose (DROPPED, with its reason).
+  const [shown, dropped] = media.split('export const DROPPED');
+  must(dropped !== undefined, 'media.ts has no DROPPED list. Put it back: it says which proxies the film leaves out, and why.');
+  const used = new Set([...shown.matchAll(/'(?:media\/)?([\w./-]+\.(?:mp4|jpg|png))'/g)].map((m) => m[1]));
+  const left = new Set([...(dropped ?? '').matchAll(/^  '([\w./-]+)':/gm)].map((m) => m[1]));
   for (const name of used) must(existsSync(here(`../public/media/${name}`)), `media.ts uses ${name}, which is not in public/media. Fix the name, or build it with scripts/prepare_media.py.`);
-  // The owner's raw clips: every one appears in the film.
-  const raw = index.filter((entry) => entry.source.includes('/Video clips raw/'));
-  for (const source of new Set(raw.map((entry) => entry.source))) {
-    const proxies = raw.filter((entry) => entry.source === source).map((entry) => entry.name);
-    must(proxies.some((name) => used.has(name)), `Raw clip ${source.split('/').pop()} is not in the film. Add a shot from ${proxies.join(' or ')} to SHOTS in media.ts.`);
+  for (const {name} of index) {
+    // Another team's recordings are covered by the rule above: never shown, never named.
+    if (theirs.test(name)) continue;
+    must(used.has(name) || left.has(name), `${name} is in public/media/index.json but the film neither uses it nor lists it as dropped. Use it in SHOTS or IMAGES (media.ts), or add it to DROPPED there with the reason.`);
+    must(!(used.has(name) && left.has(name)), `${name} is both used and listed in DROPPED (media.ts). Take it out of DROPPED.`);
   }
   // The router's sticky note shows the network name and key: these three clips only ever as their masked proxies.
   for (const entry of index.filter((e) => /a287fe|eab7da|fc95ed/.test(e.source) && used.has(e.name))) {

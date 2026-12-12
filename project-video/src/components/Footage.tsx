@@ -4,12 +4,13 @@ import {hasMedia, type Shot} from '../media';
 import {C} from '../theme';
 import {Placeholder} from './Placeholder';
 
-/** How fast a shot plays in a slot: its own rate, or slower when the slot is longer than the shot. */
+/** How fast a shot plays in a slot: its own rate, or slower when the slot is longer than the shot (Footage refuses that). */
 export const playRate = (shot: Shot, slotFrames: number, fps: number) => Math.min(shot.rate ?? 1, ((shot.to - shot.from) * fps - 2) / slotFrames);
 
 /**
  * One trimmed shot filling its parent, muted, with a slow push-in (6% at most).
- * If the slot is longer than the shot's stable range, the shot slows down rather than running past it.
+ * Camera footage plays at its own speed: slowed down it repeats frames and stutters, so a slot longer than the shot
+ * fails the render. (Screen recordings in Spot and Crop may slow down; their picture barely moves.)
  */
 export const Footage: React.FC<{shot: Shot; push?: number; origin?: string; compact?: boolean}> = ({
   shot,
@@ -21,6 +22,11 @@ export const Footage: React.FC<{shot: Shot; push?: number; origin?: string; comp
   const {durationInFrames, fps} = useVideoConfig();
   if (!hasMedia(shot.src)) return <Placeholder compact={compact} what={`Missing file: public/${shot.src}`} />;
   const rate = playRate(shot, durationInFrames, fps);
+  if (!shot.still && rate < 0.97) {
+    throw new Error(
+      `${shot.src} ${shot.from}–${shot.to} s would play at ${rate.toFixed(2)}× in its ${(durationInFrames / fps).toFixed(1)} s slot and stutter. Lengthen the range in media.ts, or shorten the beat in timing.ts to ${Math.floor((shot.to - shot.from) * fps - 2)} frames or fewer.`,
+    );
+  }
   const video = (
     <OffthreadVideo
       muted

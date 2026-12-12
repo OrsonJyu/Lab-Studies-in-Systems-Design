@@ -14,19 +14,20 @@ npm run studio                     # 在浏览器里预览和拖时间轴
 npm run check                      # 类型检查，并核对下面“约定”里能自动查的每一条
 npm run stills                     # 每个场景出一张静帧到 tmp/stills/（加 -- --beats 则每个段落一张）
 npm run render                     # 渲染成片，响度定到 −16 LUFS
+node pacing.mjs <成片.mp4> [报告.txt] # 量成片的节奏：每 15 秒画面变了几次、最短的镜头
 ```
 
-成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 到 v3.3 就是这样写到同一文件夹的，比如 `gecko-demo-v3.3.mp4`。
+成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 到 v4 就是这样写到同一文件夹的，比如 `gecko-demo-v4.mp4`。
 
 ## 改什么去哪里
 
 | 想改 | 文件 |
 | --- | --- |
 | 字幕和卡片上的字；进度条上的七个栏目；每章的议程（讲哪几部分、哪些是测试） | `copy/copy.json` |
-| 每段多长；哪一段属于议程里的哪一部分；哪条字幕要卡在哪一段开头 | `src/timing.ts`（全片的时长只在这一处）。字幕默认按所属部分的时长自动排开，不用逐条写时间 |
+| 每个镜头多长；哪个镜头属于议程里的哪一部分；哪条字幕要卡在哪个镜头开头 | `src/timing.ts`（全片的时长只在这一处；表里一行就是一个镜头）。字幕默认按所属部分的时长自动排开，不用逐条写时间 |
 | 图里用到的数字 | `src/facts.ts`，每个数都要能在文件库的 `FACTS.md` 里找到 |
 | 图里的标签（系统图节点、管线图等） | `src/labels.ts` |
-| 用哪条素材的哪几秒 | `src/media.ts` |
+| 用哪条素材的哪几秒；哪些素材不用、为什么 | `src/media.ts`（不用的写进 `DROPPED`） |
 | 音乐和音效：用哪个文件、多大声、从音乐的第几秒开始、剪掉哪几段、冷开场切在哪几拍 | `src/audio.ts`（声音的设置只在这一处；来源和许可见 [AUDIO-CREDITS.md](AUDIO-CREDITS.md)） |
 | 颜色、字体、缓动 | `src/theme.ts` |
 | 某个场景的画面 | `src/scenes/` 下同名文件 |
@@ -37,13 +38,32 @@ npm run render                     # 渲染成片，响度定到 −16 LUFS
 - 真守宫用的是 12 月 12 日白天在饲养箱里的素材（手机实拍 `ev-gecko-enclosure-20261212.mp4` 和录像事件 `gecko-real/gecko-enclosure-event-20261212.mp4`），每次出现都标 “Real gecko · enclosure · 12 Dec”。这条事件被录像程序标成不完整（`partial`）：弹窗或录像出现时标 “Marked incomplete: recorder stopped 13:07:30”，任何地方都不能说它是完整的。其余还是替身：手测标 “Hand standing in for the gecko”，玩具守宫标 “Toy gecko, desk test”。
 - 不出现密码、令牌、RTSP 地址和 Wi-Fi 密钥。路由器上贴着写有网络名和密钥的便签，拍到它的三条原始片段只用打了码的代理（文件名以 `-masked` 结尾）。`npm run check` 拦住没打码的。
 - 别的小组的页面和数据不上片（比如 Hiding）。系统图上只留一个灰色的 “Other teams' flows”；Node-RED 只露出开头几个标签页，左侧列表和后面带组名、人名的标签页不露。`npm run check` 拦住源码和文案里提到 Hiding 的地方。
-- 文件库 `Video clips raw/` 里的每条原始片段都至少用一次。`npm run check` 拦住漏用的。
-- 不出现中文界面，只有三种情况例外：12 月 12 日录的两页热成像页面（`ev-thermal-live-page.mp4`、`ev-thermal-history-4x.mp4`）整页上片，负责人 12 月 12 日同意，只限这两条；手测镜头里笔记本屏幕上的两个中文小标签做了跟随的柔化；11 月 5 日和 12 月 4 日手机拍的早期版本画面是测试证据，缩小放在带日期（比如 “5 Nov, early build”）的框里，小到界面上的字看不清。背景里带中文的东西（比如墙上的告示）靠放大裁掉。
+- 素材可以不用，但要写明：`public/media/index.json` 里的每条素材，要么在 `src/media.ts` 里用到，要么列在同一文件的 `DROPPED` 里并写上原因。`npm run check` 拦住两边都没有的，也拦住两边都有的。
+- 不出现中文界面，只有两种情况例外：12 月 12 日录的两页热成像页面（`ev-thermal-live-page.mp4`、`ev-thermal-history-4x.mp4`）整页上片，负责人 12 月 12 日同意，只限这两条；手测镜头里笔记本屏幕上的两个中文小标签做了跟随的柔化。延迟测试那条 11 月 5 日的手机画面缩小放在带日期的框里，小到界面上的字看不清。背景里带中文的东西（比如墙上的告示）靠放大裁掉。
 - 照片和 A5 讲稿导出的图放在 `public/media/images/`，文件名不改（讲稿的图以页码开头），用到哪张写进 `src/media.ts` 的 `IMAGES`。讲稿里这些图不能用：第 1、4、45 页的 AI 渲染图；第 12、14、16、22、27、28 页（有别的小组的数据）；第 21 页（露出 Wi-Fi 名）；第 44 页没打码的视频；`42-rock-cooling-2/3`（中文标签）。`npm run check` 按文件名拦住。带中文标签的截图只裁出要看的那一块（`Photo` 的 `crop`），比如历史回放只留热力图。
-- 每项测试都按同一个顺序讲：测什么 → 证据画面 → 结果卡片。证据还没有的，证据位放一张 “SHOT NEEDED” 占位卡（`Needed`），结果卡片照留；不拿不相干的旧素材顶替。现在片里一张占位卡都没有；要故意留一张，得把它的编号写进文件库的补拍清单 `outcomes/final-demo-video/RESHOOT.md`，否则 `npm run check` 报错。
+- 每项测试都按同一个顺序讲：测什么 → 证据画面 → 结果卡片。一个画面只有一个主体：一块主画面、一条字幕、最多一个小标签和一张结果卡片；不放画中画，不放小卡片拼成的格子。证据还没有的，证据位放一张 “SHOT NEEDED” 占位卡（`Needed`），结果卡片照留；不拿不相干的旧素材顶替。现在片里一张占位卡都没有；要故意留一张，得把它的编号写进文件库的补拍清单 `outcomes/final-demo-video/RESHOOT.md`，否则 `npm run check` 报错。
 - 画面和字幕说的是同一天：一项测试里有两天的证据时，先放前一天的字幕和它的画面（没有画面就只放结果卡片），再放后一天的。
-- 右上角的进度条从概览一直到 Still open，当前栏目是黄绿色，下面一行小字是当前这一部分（比如 “Test 3 / 6 · LED flicker”）。每章在转场之后先放一张议程卡。
+- 右上角的进度条从概览一直到 Still open，当前栏目是黄绿色。每章开头是一张章节卡：章节名和这一章的议程在同一张上，约 4 秒。
 - 素材（`public/media/`）、`node_modules/` 和 `tmp/` 不进 git。素材缺失时对应镜头会显示占位卡，工程照样能渲染。
-- 章节之间只用一种转场（系统图推进到下一个模块）；章节内只用 0.4 s 叠化或硬切。
+- 转场只有一种：0.4 s 叠化。冷开场的三次硬切对在音乐重拍上，是唯一的例外。屏幕录像一个镜头里最多一次慢推，不来回缩放。
+- 节奏（冷开场除外）：每个镜头不短于 3.5 秒；任意 15 秒里最多切 3 次。`src/timing.ts` 的 `BEATS` 里一行就是一个镜头，`npm run check` 按它算，超了会说该加长哪几个镜头、加多少帧；场景文件里不许再用 `Series` / `Sequence` 在一个镜头里偷偷换画面，也由 `npm run check` 拦住。
+- 实拍素材按原速播放。镜头比素材区间长时，放慢会重复帧、看起来一卡一卡，所以 `Footage` 直接报错不出片，并说明该把区间加长还是把镜头缩到多少帧。屏幕录像（`Spot`、`Crop`）画面几乎不动，可以放慢。
 - 片尾落在音乐自己的收尾上（`src/audio.ts` 的 `endAt`），画面和声音一起用 2 秒淡出。改了时长，`npm run check` 会说差几帧。
 - 音乐不能从字幕底下掉下去：现在这首曲子中间两处会淡到没声再重新起，这两段在 `src/audio.ts` 的 `cuts` 里剪掉了，前后在小节线上用两小节叠接。`npm run check` 会读音乐文件，哪里比平常低 12 dB 以上并且超过 1 秒就报错（开头的铺垫和结尾自然收掉的 4 秒除外）。换曲子时清空 `cuts`；新曲子比片子短时会按整段循环，在小节线上用 2 秒叠接。
+
+## v4 没用的素材（dropped in v4）
+
+负责人 12 月 12 日看完 v3.3 后说画面太杂、切得太快，不好用的素材可以不用。下面这些从 v4 起不上片，原因也写在 `src/media.ts` 的 `DROPPED` 里。每项测试仍有自己的证据。
+
+| 素材 | 原来用在哪 | 为什么不用 |
+| --- | --- | --- |
+| `raw-camera-wiring.mp4`、`raw-undershelf-wiring.mp4`、`raw-router-conduit-masked.mp4`、`raw-ip-camera-mount-masked.mp4` | 硬件一章的四张竖屏小卡片 | 竖屏，只能缩成小卡片拼格子；路由器那条还带遮盖黑块 |
+| `ev-handtest-1.mp4`、`ev-handtest-2.mp4`、`ev-toygecko-onsite.mp4`、`ev-hand-onsite.mp4` | 摄像头的预录和误触发测试 | 11 月 5 日手机对着屏幕拍的，糊，界面是中文的早期版本；其中一条还要挡脸 |
+| `ev-filtering-20261204.mp4` | 摄像头“怎么检测” | 12 月 4 日手机对着屏幕拍的，界面是中文的早期版本 |
+| `a3-ring-buffer-timeline.mp4` | 摄像头“怎么录” | 管线图已经讲了同一件事 |
+| `a3-toy-gecko-raw.mp4` | 摄像头“怎么检测” | 和带追踪框的那条是同一个场景 |
+| `gecko-real/gecko-20261112-*.mp4`（3 条） | v3.2 的真守宫桌面测试 | 已被 12 月 12 日饲养箱里的素材取代 |
+| `images/photo-router-disk-apart.jpg`、`images/photo-rack-router-masked.jpg`、`images/photo-console-20261204.png` | 没上过片 | 不属于 Wi-Fi 测试；带遮盖黑块；旧的中文控制台 |
+| 机架摇镜 `ev-rack-pan-20261212.mp4` 的大部分 | 硬件一章 | 只留 5.9 秒处的一帧做静帧：摇镜稳的地方只有 1.5 秒，4.3 秒前和 9 秒后画面里有遮盖黑块 |
+
+同时拿掉的画面元素：控制台录屏里的 “All clips” 一闪、切换摄像头和右上角状态条两步；热成像手测上的画中画热力图；进度条下面那行小字；章节之间的系统图转场；过热一段的控制台 50.0 °C 一行。
