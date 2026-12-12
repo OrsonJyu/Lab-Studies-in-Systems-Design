@@ -36,6 +36,27 @@ OWNER_PHOTOS = (
 )
 FLICKER_PHOTO = "flicker-before-fix-20261209-console-photo.jpg"
 THERMAL_TAKES = ("ev-thermal-live-page", "ev-thermal-history-4x")
+RESHOOT_PHOTO = "gecko-in-enclosure-20261212-photo.jpg"
+RESHOOT_RANGES = {
+    "ev-gecko-enclosure-20261212": (
+        (0.6, 3.0, "The gecko turns and steps down from the white enclosure edge."),
+        (7.7, 8.9, "The gecko walks across the front rail."),
+        (13.9, 15.1, "Close side view of the gecko walking along the rail."),
+        (22.0, 25.3, "The gecko advances along the rail before the hand enters."),
+        (25.4, 27.1, "A hand gestures close to the gecko as it turns at the rail."),
+        (29.5, 37.7, "The gecko climbs onto the sensor ledge beside the white duct."),
+        (43.5, 48.0, "English CAM01 dashboard shows the gecko and its green tracking overlay."),
+        (62.6, 65.7, "Close view of the gecko at the sensor ledge before the pan to the laptop."),
+        (71.7, 76.8, "The CAM01 timeline popup replays the gecko by the rail."),
+    ),
+    "ev-rack-pan-20261212": (
+        (0.15, 2.35, "Router antennas, white power strip and connected cables."),
+        (3.65, 5.15, "Pan over the control electronics, board and wiring."),
+        (5.2, 6.75, "Rack base with the disk and connected wiring."),
+        (7.55, 8.65, "Enclosure interior and white duct above the rack electronics."),
+        (15.55, 18.25, "Router, power strip and rack cabling, with the label covered."),
+    ),
+}
 LOCAL_GECKOS = (
     ("20261112-062114-5ee7a7", "gecko-20261112-hand-supported",
      "Daytime CAM01 desk test. A hand brings the live gecko in; it lowers its head over the palm.",
@@ -134,6 +155,12 @@ def evidence_sources(library):
              ((0.2, 3.6), (6.7, 7.55), (9.35, 13.3), (15.0, 18.8),
               (19.3, 23.5), (24.1, 26), (30.8, 33.5)),
              phone=True),
+        Shot("ev-gecko-enclosure-20261212", Path.home() / "Downloads/IMG_2525.MOV",
+             "12 Dec 13:06:39 HKT. Leopard gecko on the enclosure rail, CAM01 dashboard and replay.",
+             tuple((start, end) for start, end, _ in RESHOOT_RANGES["ev-gecko-enclosure-20261212"])),
+        Shot("ev-rack-pan-20261212", Path.home() / "Downloads/IMG_2531.MOV",
+             "12 Dec 13:08:46 HKT. Rack hardware, router, power strip and cabling with privacy masks.",
+             tuple((start, end) for start, end, _ in RESHOOT_RANGES["ev-rack-pan-20261212"])),
     ]
 
 
@@ -207,7 +234,7 @@ def redaction_commands(name, stage, width, height):
     return commands, scale, tracks
 
 
-def make_review_sheet(video, output, duration, width, height, scale, tracks):
+def make_review_sheet(video, output, duration, width, height, scale, tracks, max_tile_width=None):
     all_boxes = [box_at(track, time, scale, width, height)
                  for track in tracks for time, *_ in track]
     tile_w = min(width, max(x1 - x0 for x0, _, x1, _ in all_boxes) + 56)
@@ -217,9 +244,11 @@ def make_review_sheet(video, output, duration, width, height, scale, tracks):
         # Both labels may be visible on diagonally opposite parts of the router.
         tile_w = min(width, max(tile_w, round(width * 0.72)))
         tile_h = min(height, max(tile_h, round(height * 0.94)))
+    draw_w = min(tile_w, max_tile_width) if max_tile_width else tile_w
+    draw_h = round(tile_h * draw_w / tile_w)
     columns = 8
     count = ceil(duration * 4)
-    sheet = Image.new("RGB", (columns * tile_w, ceil(count / columns) * (tile_h + 25)), "#171b20")
+    sheet = Image.new("RGB", (columns * draw_w, ceil(count / columns) * (draw_h + 25)), "#171b20")
     draw = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=16)
     with TemporaryDirectory(dir=output.parent) as frames:
@@ -232,10 +261,13 @@ def make_review_sheet(video, output, duration, width, height, scale, tracks):
             cy = (min(b[1] for b in boxes) + max(b[3] for b in boxes)) // 2 if boxes else height // 2
             left = max(0, min(width - tile_w, cx - tile_w // 2))
             top = max(0, min(height - tile_h, cy - tile_h // 2))
-            x, y = (i % columns) * tile_w, (i // columns) * (tile_h + 25)
+            x, y = (i % columns) * draw_w, (i // columns) * (draw_h + 25)
             with Image.open(frame) as image:
-                sheet.paste(image.crop((left, top, left + tile_w, top + tile_h)), (x, y))
-            draw.text((x + 7, y + tile_h + 3), f"{i / 4:.2f} s", font=font, fill="white")
+                crop = image.crop((left, top, left + tile_w, top + tile_h))
+                if max_tile_width:
+                    crop = crop.resize((draw_w, draw_h), Image.Resampling.LANCZOS)
+                sheet.paste(crop, (x, y))
+            draw.text((x + 7, y + draw_h + 3), f"{i / 4:.2f} s", font=font, fill="white")
     sheet.save(output, quality=86)
 
 
@@ -379,11 +411,37 @@ def proxy(shot, stage):
     if shot.name in TRACKS:
         check = "face-check" if shot.blur else "mask-check"
         sheet = f"sheets/{check}-{shot.name}.jpg"
-        make_review_sheet(output, stage / sheet, duration, width, height, scale, tracks)
+        tile_limit = 320 if shot.name in RESHOOT_RANGES else None
+        make_review_sheet(output, stage / sheet, duration, width, height, scale, tracks, tile_limit)
         entry["mask_check"] = sheet
         command.unlink()
     if shot.editorial_use:
         entry["editorial_use"] = shot.editorial_use
+    if shot.name in RESHOOT_RANGES:
+        entry["range_descriptions"] = [
+            {"range_s": [start, end], "description": description}
+            for start, end, description in RESHOOT_RANGES[shot.name]
+        ]
+    if shot.name == "ev-gecko-enclosure-20261212":
+        entry["editing_notes"] = (
+            "English dashboard. The camera image and large headings read at 1080p, while "
+            "small metadata can be difficult to read. Browser chrome and faces at the edge "
+            "are covered. Do not use the stop confirmation around 48–50 s."
+        )
+        entry["popup_evidence"] = {
+            "event_id": "20261212-130652-8f679b",
+            "camera_id": "camera01",
+            "first_motion_hkt_displayed": "2026-12-12T13:06:52+08:00",
+            "clip_window_hkt_displayed": ["13:06:48", "13:07:30"],
+            "pre_roll_s_displayed": 4.2,
+            "duration_s_displayed": 42,
+            "status_displayed": "Incomplete",
+        }
+    if shot.name == "ev-rack-pan-20261212":
+        entry["excluded_from_stable_ranges"] = [
+            {"range_s": [11.75, 15.45], "reason": "Classmates and a second laptop; details covered."},
+        ]
+        entry["router_label_mask_ranges"] = [[0, 4.3], [9, 11.65], [14.5, 18.5]]
     if shot.name == "ev-filtering-20261204":
         review = "sheets/router-check-ev-filtering-20261204.jpg"
         filtering_router_review(output, stage / review)
@@ -573,6 +631,48 @@ def prepare_local_geckos(recordings, stage):
     return entries
 
 
+def reshoot_picks(photo, stage):
+    photo_path = f"images/{RESHOOT_PHOTO}"
+    shutil.copyfile(photo, stage / photo_path)
+    output = "sheets/reshoot-1212-picks.jpg"
+    picks = [
+        ("ev-gecko-enclosure-20261212", 2.8, "Gecko on the enclosure edge"),
+        ("ev-gecko-enclosure-20261212", 14.4, "Walking along the front rail"),
+        ("ev-gecko-enclosure-20261212", 26.4, "Hand gestures near the rail"),
+        ("ev-gecko-enclosure-20261212", 35.5, "Climbing onto the sensor ledge"),
+        ("ev-gecko-enclosure-20261212", 45, "English CAM01 console"),
+        ("ev-gecko-enclosure-20261212", 73, "CAM01 replay popup"),
+        ("ev-rack-pan-20261212", 4.75, "Control electronics"),
+        ("ev-rack-pan-20261212", 16.5, "Rack router, label covered"),
+    ]
+    tile = (480, 270)
+    row_height = tile[1] + 28
+    sheet = Image.new("RGB", (tile[0] * 3, row_height * 3), "#15191f")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=18)
+    for i, (stem, second, caption) in enumerate(picks):
+        video = stage / f"{stem}.mp4"
+        if not video.is_file():
+            video = MEDIA / video.name
+        frame = ffmpeg("-v", "error", "-ss", second, "-i", video, "-frames:v", "1",
+                       "-vf", "scale=480:270", "-f", "image2pipe", "-c:v", "png", "-",
+                       stdout=subprocess.PIPE).stdout
+        x, y = (i % 3) * tile[0], (i // 3) * row_height
+        with Image.open(io.BytesIO(frame)) as image:
+            sheet.paste(image, (x, y))
+        draw.text((x + 8, y + tile[1] + 4), f"{second:g} s · {caption}", fill="white", font=font)
+    with Image.open(photo) as image:
+        width, height = image.size
+        image.thumbnail(tile, Image.Resampling.LANCZOS)
+        sheet.paste(image, (2 * tile[0] + (tile[0] - image.width) // 2, 2 * row_height))
+    draw.text((2 * tile[0] + 8, 2 * row_height + tile[1] + 4),
+              "Owner photo · gecko in the enclosure", fill="white", font=font)
+    sheet.save(stage / output, quality=92)
+    return {"name": photo_path, "source": str(photo), "width": width, "height": height,
+            "orientation": "landscape", "stable_ranges": [], "contact_sheet": output,
+            "description": "12 Dec owner photo of the leopard gecko beside the enclosure duct."}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path,
@@ -589,6 +689,8 @@ def main():
     build_owner_photos = not args.only or "owner-photos" in args.only
     build_flicker = "flicker-photo" in (args.only or ()) or (not args.only and (owner_dir / FLICKER_PHOTO).is_file())
     build_geckos = "gecko-real" in (args.only or ()) or (not args.only and all(p.is_file() for p in gecko_sources))
+    reshoot_photo = owner_dir / RESHOOT_PHOTO
+    build_reshoot = "reshoot-picks" in (args.only or ()) or (not args.only and reshoot_photo.is_file())
     if args.gecko_source:
         shots.append(Shot("gecko-live-20261204", args.gecko_source.resolve(),
                           "Live animal event from the 4 Dec deployment."))
@@ -599,7 +701,8 @@ def main():
                      if (MEDIA / f"{stem}.mp4").is_file() and (MEDIA / f"{stem}.json").is_file()]
     if args.only:
         unknown = (set(args.only) - {shot.name for shot in shots}
-                   - {"ev-firstrun-grid", "ev-unittests", "owner-photos", "flicker-photo", "gecko-real", "thermal-pages"})
+                   - {"ev-firstrun-grid", "ev-unittests", "owner-photos", "flicker-photo", "gecko-real", "thermal-pages",
+                      "reshoot-picks"})
         if unknown:
             parser.error("unknown proxy stems: " + ", ".join(sorted(unknown)))
         if "ev-unittests" in args.only and not (MEDIA / "ev-unittests.mp4").is_file():
@@ -619,6 +722,8 @@ def main():
         required.append(owner_dir / FLICKER_PHOTO)
     if build_geckos:
         required.extend(gecko_sources)
+    if build_reshoot:
+        required.append(reshoot_photo)
     if not args.only:
         required += [*stills, metadata]
     missing = [str(path) for path in required
@@ -644,6 +749,8 @@ def main():
             index.append(prepare_flicker_photo(owner_dir / FLICKER_PHOTO, stage))
         if build_geckos:
             index.extend(prepare_local_geckos(local_recordings, stage))
+        if build_reshoot:
+            index.append(reshoot_picks(reshoot_photo, stage))
         if build_grid:
             print("ev-firstrun-grid", flush=True)
             index.append(first_run_grid(args.library, stage))
