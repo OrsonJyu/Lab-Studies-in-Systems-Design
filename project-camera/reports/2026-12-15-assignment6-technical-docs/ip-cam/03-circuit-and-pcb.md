@@ -1,0 +1,25 @@
+# IP cam · Circuit diagram and PCB layout
+
+No custom PCB or breadboard circuit was built. The cable-level Assignment 3 schematic was drawn in **EasyEDA Standard Edition 6.5.61**. Keep that sheet as the 5 November prototype record. [A3 schematic and attachments](../../2026-11-06-assignment3-individual/README.md)
+
+| Circuit or connection | A3 schematic | December module |
+| --- | --- | --- |
+| Camera connections | One camera (U1) on a separate 48 V inline injector (U2), with the injector's LAN port connected to the switch (U3) | Three camera Ethernet drops. The current design uses a PoE switch for data and camera power, replacing the old injector and ordinary non-PoE switch path. Verify the final switch model, occupied ports and whether any injector is still in the rack. |
+| LAN and client | Isolated switch shared by the camera, ROCK and wired Mac dock. Mac Wi-Fi provided Internet separately. | PoE switch uplinks to the team router. The ROCK and team clients reach one another on the team LAN. Confirm the actual ROCK Ethernet termination and uplink port from the current rack. |
+| ROCK power | MacBook USB-C 5 V supplied the ROCK (U4), Mac charger supplied the Mac | Standalone ROCK supply. The team recorded a supply replacement on 7 December. Verify the installed adapter rating. |
+| Recording medium | Early ROCK storage, then verified clip copies to the Mac | SATA HDD attached to the ROCK through external storage hardware. The Server owns the connection, power and mount. |
+
+**December block diagram**
+
+```text
+Camera 01 ─┐
+Camera 02 ─┼─ Ethernet data + PoE ─ PoE switch ─ Ethernet uplink ─ Team router
+Camera 03 ─┘                                                        │
+                                                    Team LAN ─ ROCK Ethernet
+                                                                  │
+                                                             SATA HDD via dock
+```
+
+**Attach — A3 `02_EasyEDA_Schematic.png` and `04_EasyEDA_Schematic_Source.zip`.** Caption both “5 November one-camera prototype”. Include `01_EasyEDA_Schematic_Editor_Screenshot.jpg` if the editor view is needed. Open the archived JSON from **File → Open → EasyEDA Source**.
+
+**Attach — current three-camera and PoE wiring photo, owner to capture.** Show the three camera cables at the switch and the uplink to the router. Use the photograph to confirm the physical connections in the block diagram. [December Server handoff](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/13)

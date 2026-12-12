@@ -35,7 +35,7 @@ Wi-Fi 名称和密码当场公布，不写进仓库，放在各自被忽略的�
 摄像头 ──RTSP──> ROCK 4C+ ┬ recorder.py + webview.py :8080
                           │  ├─ /live.mjpg    实时画面 ──────────────> dashboard (img 标签，浏览器直连)
                           │  ├─ /api/status   当前状态（约 0.5 秒更新）──> Node-RED ──> dashboard 文字、指标
-                          │  ├─ /api/events   事件记录（JSON）─────────> Node-RED ──> sd5531.events
+                          │  ├─ /api/events   事件记录（JSON）─────────> Node-RED ──> sd5531.camera_events
                           │  └─ /clips/xxx.mp4 片段，可拖动 ───────────> dashboard 的 video 标签
                           └ Node-RED :1880 ──127.0.0.1:27017──> MongoDB 4.4.18（同一块板）
 ```
@@ -57,26 +57,26 @@ Wi-Fi 名称和密码当场公布，不写进仓库，放在各自被忽略的�
 
 ## 2. 实时数据能接到 MongoDB 吗？
 
-能，存的是数据，不是视频流。建议分三个 collection：
+能，存的是数据，不是视频流。`sd5531` 是各组共用的库（已有 `thermal_frames`、`audio` 等），摄像头的 collection 都加 `camera_` 前缀。建议分三个：
 
 | collection | 来源 | 频率 |
 | --- | --- | --- |
-| `events` | `/api/events`，每个事件一条，带运动时刻、片段起止、实际预录秒数、状态、SHA-256 | 每个事件一次 |
-| `tracks`（普通 collection，按 `t` 建索引） | 守宫的 `t / state / x / y` | 1 Hz |
-| `status_changes` | 开始录、停止录、断流、环境变化这类状态变化 | 只在变化时写 |
+| `camera_events` | `/api/events`，每个事件一条，带运动时刻、片段起止、实际预录秒数、状态、SHA-256 | 每个事件一次 |
+| `camera_tracks`（普通 collection，按 `t` 建索引） | 守宫的 `t / state / x / y` | 1 Hz |
+| `camera_status_changes` | 开始录、停止录、断流、环境变化这类状态变化 | 只在变化时写 |
 
 **最省事的接法**：Node-RED 每 5–10 秒读一次 `/api/events`，按 `event_id` 做 upsert（重复读不会产生重复记录）。MongoDB 节点用 `node-red-contrib-mongodb4`。recorder 保持只用 Python 标准库，不用加 pymongo。以后要实时推送，再考虑让 recorder 发 MQTT，由 Node-RED 订阅后写库。
 
 有两件事要先知道：
 
-- **MongoDB 在 ROCK 上只能用 4.4。** RK3399 是 ARMv8.0，官方 MongoDB 5.0 及以后的 ARM 版本要求 ARMv8.2-A，在这块板上会 "Illegal instruction" 起不来，所以最终配置定为 4.4.18。4.4 已停止维护，time-series collection（5.0 才有）也用不了，`tracks` 只能建成普通 collection，按 `t` 建索引。板子内存小，每秒写入要节制；热成像交接里数据目录已放到外置硬盘。
-- **守宫的 1 Hz 轨迹目前没有对外接口。** `recorder.py` 只把它写进板上的轨迹文件（`self.track_file`），`/api/status` 只给当前这一刻的位置。要完整存进 `tracks`，需要给 `webview.py` 加一个小接口，比如 `/api/track?since=`，或者改发 MQTT。这属于代码改动，按仓库规则要走分支加 PR。
+- **MongoDB 在 ROCK 上只能用 4.4。** RK3399 是 ARMv8.0，官方 MongoDB 5.0 及以后的 ARM 版本要求 ARMv8.2-A，在这块板上会 "Illegal instruction" 起不来，所以最终配置定为 4.4.18。4.4 已停止维护，time-series collection（5.0 才有）也用不了，`camera_tracks` 只能建成普通 collection，按 `t` 建索引。板子内存小，每秒写入要节制；热成像交接里数据目录已放到外置硬盘。
+- **守宫的 1 Hz 轨迹目前没有对外接口。** `recorder.py` 只把它写进板上的轨迹文件（`self.track_file`），`/api/status` 只给当前这一刻的位置。要完整存进 `camera_tracks`，需要给 `webview.py` 加一个小接口，比如 `/api/track?since=`，或者改发 MQTT。这属于代码改动，按仓库规则要走分支加 PR。
 
 ## 3. 硬盘上的录像怎么让 Node-RED 和 MongoDB 读到
 
 Node-RED 和 MongoDB 不去解析 MP4 的内容，它们读的是**每个 MP4 旁边的同名 `.json` 记录**，里面已经有时间、时长、SHA-256、状态。按 D015，这些 JSON 一直留在 ROCK 的 `~/sd5531/events/`，正好和 Node-RED 在同一块板上。
 
-1. **补录已有文件**：一次性扫描 `~/sd5531/events/*.json`，用 `mongoimport` 或者一个 Node-RED flow 都行，全部 upsert 进 `events`。Node-RED 在容器里时，要先把这个目录挂载进容器（只读即可）。
+1. **补录已有文件**：一次性扫描 `~/sd5531/events/*.json`，用 `mongoimport` 或者一个 Node-RED flow 都行，全部 upsert 进 `camera_events`。Node-RED 在容器里时，要先把这个目录挂载进容器（只读即可）。
 2. **之后自动跟上**：Node-RED 的 `watch` 节点监视这个目录，出现新的 json 就读进来写库，同时写上 `video.location`（`rock` 或 `mac`）、`video.path` 和播放 URL。也可以只靠 `/api/events` 轮询，不挂载目录。
 3. **播放**：还在 ROCK 上的片段用 `/clips/`。已经移到 Mac 的片段，板上的 Node-RED 读不到；要在 dashboard 回放，得让 Mac 提供 HTTP，或者改为把视频留在 ROCK 的外置硬盘（见待确定）。
 4. **位置变化**：按 [D015](../DECISIONS.md)，视频核对哈希后会从 ROCK 移到 Mac，`/api/events` 里 `on_board` 会变成 `false`。Node-RED 看到这个变化时，就更新那条记录的 `video.location`，同一个 `event_id` 始终只有一条记录。
@@ -91,4 +91,4 @@ Node-RED 和 MongoDB 不去解析 MP4 的内容，它们读的是**每个 MP4 �
 4. 摄像头 ROCK 是否就是跑 Node-RED 的那块 ROCK，摄像头所在的隔离交换机和公布的 Wi-Fi 网络怎么连通。
 5. ROCK 已接外置硬盘后，D015“录像移到 Mac”是否保留。保留则 dashboard 回放需要 Mac 配合。
 
-建议的第一步：在一个单独的 Node-RED 测试实例里做摄像头的 flow.json，包括实时画面、状态、事件同步到 `sd5531.events`、已有录像补录；这一步不需要改 recorder。测通后再导入 ROCK 上的 Node-RED，放在单独的工作区标签，不要覆盖热成像组的标签。之后再在分支上加轨迹接口。
+第一步已做成可导入的流程：[`project-camera/flows/camera-recorder.json`](../../project-camera/flows/README.md)，包括实时画面、状态和事件同步到 `sd5531.camera_events`，不需要改 recorder；已在本机用模拟接口测过，尚未接真摄像头、未在 ROCK 部署。已有录像补录还没做。之后再在分支上加轨迹接口。

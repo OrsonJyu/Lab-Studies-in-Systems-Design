@@ -1,0 +1,16 @@
+[Unit]
+Description=SD5531 recording web page (%i)
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=%h/sd5531/recorder
+ExecStartPre=/usr/bin/python3 service_ready.py webview %i
+ExecStart=/usr/bin/python3 webview.py --config %i
+Restart=always
+RestartSec=10s
+TimeoutStartSec=15s
+TimeoutStopSec=10s
+
+[Install]
+WantedBy=default.target
