@@ -68,24 +68,21 @@ const Detects: React.FC = () => {
 
 /**
  * A recorder clip with a ruler of its own seconds: the clip already holds the time before the motion.
- * `motion` marks where the motion was detected, and is left out where FACTS.md has no figure for it.
- * `lift` raises the picture, for a clip whose action is at the foot of the frame, under the ruler and the caption.
+ * `motion` marks where the first motion was logged.
  */
-const RulerClip: React.FC<{shot: Shot; tag: string; motion?: {at: number; label: string}; lift?: number; seconds?: number}> = ({shot, tag, motion, lift = 0, seconds = 8}) => {
+const RulerClip: React.FC<{shot: Shot; tag: string; motion: {at: number; label: string}}> = ({shot, tag, motion}) => {
   const frame = useCurrentFrame();
   const {durationInFrames, fps} = useVideoConfig();
-  const [x0, perSecond] = [176, 1568 / seconds];
+  const [x0, perSecond, seconds] = [176, 196, 8];
   const at = (s: number) => x0 + s * perSecond;
   const now = shot.from + (frame / fps) * playRate(shot, durationInFrames, fps);
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{top: -lift}}>
-        <Footage shot={shot} push={lift ? 0 : 0.03} />
-      </AbsoluteFill>
+      <Footage shot={shot} push={0.03} />
       <Tag label={tag} at={6} style={{top: 136}} />
       <svg width="100%" height="100%" style={{position: 'absolute', ...enter(frame, 10)}}>
         <rect x={M} y={700} width={1728} height={140} rx={16} fill="rgba(8,13,16,0.8)" stroke={C.hairline} />
-        {motion ? <rect x={at(0)} y={768} width={motion.at * perSecond} height={16} rx={4} fill={C.cyan} opacity={0.35} /> : null}
+        <rect x={at(0)} y={768} width={motion.at * perSecond} height={16} rx={4} fill={C.cyan} opacity={0.35} />
         <line x1={at(0)} x2={at(seconds)} y1={776} y2={776} stroke={C.dim} strokeWidth={2} />
         {Array.from({length: seconds + 1}, (_, s) => (
           <g key={s}>
@@ -95,14 +92,10 @@ const RulerClip: React.FC<{shot: Shot; tag: string; motion?: {at: number; label:
             </text>
           </g>
         ))}
-        {motion ? (
-          <>
-            <line x1={at(motion.at)} x2={at(motion.at)} y1={722} y2={790} stroke={C.cyan} strokeWidth={3} />
-            <text x={at(motion.at) + 16} y={746} fontFamily={mono} fontWeight={500} fontSize={24} fill={C.text}>
-              {motion.label}
-            </text>
-          </>
-        ) : null}
+        <line x1={at(motion.at)} x2={at(motion.at)} y1={722} y2={790} stroke={C.cyan} strokeWidth={3} />
+        <text x={at(motion.at) + 16} y={746} fontFamily={mono} fontWeight={500} fontSize={24} fill={C.text}>
+          {motion.label}
+        </text>
         <line x1={at(now)} x2={at(now)} y1={756} y2={796} stroke={C.text} strokeWidth={3} />
       </svg>
     </AbsoluteFill>
@@ -127,6 +120,7 @@ const Takes: React.FC<{children: React.ReactNode[]}> = ({children}) => {
 export const Camera: React.FC = () => {
   const early = (id: string) => card('camera', id).label;
   const night = card('camera', 'pre-roll-night-label');
+  const real = card('camera', 'pre-roll-real-label');
   const earlyTake = 72;
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
@@ -171,12 +165,12 @@ export const Camera: React.FC = () => {
                 />
               </Series.Sequence>
               <Series.Sequence durationInFrames={BEATS.camera.preRoll - earlyTake}>
-                <RulerClip shot={SHOTS.nightHandRuler} tag={night.note ?? ''} motion={{at: FACTS.eventPreRoll, label: night.label}} />
+                <RulerClip shot={SHOTS.nightHandRuler} tag={night.note ?? ''} motion={{at: FACTS.nightPreRoll, label: night.label}} />
               </Series.Sequence>
             </Series>
           ),
-          // A real trigger: the desk is empty when the clip starts.
-          preRollReal: <RulerClip shot={SHOTS.geckoPreRoll} tag={EVIDENCE.realGecko} lift={380} seconds={10} />,
+          // A real trigger, in the enclosure: the gecko is resting on the rail when the clip starts.
+          preRollReal: <RulerClip shot={SHOTS.geckoEvent} tag={real.note ?? ''} motion={{at: FACTS.geckoPreRoll, label: real.label}} />,
           firstRun: (
             <Test
               scene="camera"

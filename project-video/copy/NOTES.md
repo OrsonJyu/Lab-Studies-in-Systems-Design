@@ -65,3 +65,13 @@ Every test below has a matching `<part>-evidence` placeholder in `copy.json`:
 - Placeholders `flicker-evidence` and `backup-restore-evidence` removed: the film shows no SHOT NEEDED card now.
 - `open-issues`: third line is "No real gecko in the enclosure yet" / "Only a 12 Nov desk test".
 - The other placeholders in this file are a wish list only; none is shown in the film.
+
+## W1 edits for v3.3 (12 Dec)
+
+- `end-to-end` is rebuilt around the real event `20261212-130652-8f679b`: agenda is now Live tracking, Recorded clip, MongoDB record, SHA-256 match; all four captions and both cards carry the 12 Dec numbers (FACTS.md, enclosure replay). The 9 Dec hand event, its "Hand stand-in" card and the `clip-evidence` placeholder are gone.
+- The event is `partial`. No caption or card calls the clip complete; the scene adds the tag "Marked incomplete: recorder stopped 13:07:30".
+- `clip-preroll` says "(ROCK clock)": the camera's own overlay clock in the picture runs about 42 minutes behind.
+- `camera` `pre-roll-3` and the new `pre-roll-real-label` are about the enclosure event; the 12 Nov desk test is no longer in the film.
+- `thermal` `history-query-3`: 205 frames from 11 Dec at 4× (FACTS.md, history capture). The 10 Dec, 215-frame line is gone with its image.
+- `open-issues`: third line is "No night recording of the real gecko yet" / "12 Dec daylight only".
+- Placeholders removed because the 12 Dec material covers them: `thermal-heatmap`, `hand-test-ui`, `rack-rock-disk`, `rack-router-cables`.

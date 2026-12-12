@@ -1,9 +1,10 @@
 import React from 'react';
-import {AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {MUSIC} from '../audio';
-import {Still} from '../components/Footage';
+import {Tag} from '../components/Cards';
 import {cards, copy} from '../copy';
-import {IMAGES} from '../media';
+import {EVIDENCE} from '../labels';
+import {IMAGES, hasMedia} from '../media';
 import {C, M, enter, type} from '../theme';
 
 /** Thank you, credits, fade to black. */
@@ -16,10 +17,16 @@ export const Ending: React.FC = () => {
   const credits = cards('ending', 'credit');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
-      <Still src={IMAGES.coverCamera} push={0.06} position="50% 38%" />
+      {/* The owner's photo, enlarged from its foot: the glass above the gecko reflects a person, and that part stays out. */}
+      {hasMedia(IMAGES.geckoPhoto) ? (
+        <AbsoluteFill style={{overflow: 'hidden'}}>
+          <Img src={staticFile(IMAGES.geckoPhoto)} style={{position: 'absolute', left: 0, bottom: 0, width: '100%', transform: 'scale(1.35)', transformOrigin: '40% 100%'}} />
+        </AbsoluteFill>
+      ) : null}
       <AbsoluteFill
-        style={{background: 'linear-gradient(to right, rgba(8,13,16,0.95) 0%, rgba(8,13,16,0.78) 50%, rgba(8,13,16,0.25) 100%)'}}
+        style={{background: 'linear-gradient(to right, rgba(8,13,16,0.95) 0%, rgba(8,13,16,0.82) 45%, rgba(8,13,16,0.2) 60%, rgba(8,13,16,0.1) 100%)'}}
       />
+      <Tag label={EVIDENCE.geckoPhoto} at={30} style={{left: 'auto', right: M, top: 'auto', bottom: 72}} />
       <AbsoluteFill style={{justifyContent: 'center', paddingLeft: M, paddingRight: M}}>
         <div style={{...type.title, fontSize: 168, ...enter(frame, 12, 18, 24)}}>{thanks}</div>
         <div style={{marginTop: 72, display: 'flex', flexDirection: 'column', gap: 20}}>

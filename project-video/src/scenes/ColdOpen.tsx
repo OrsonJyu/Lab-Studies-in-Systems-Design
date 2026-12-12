@@ -19,12 +19,12 @@ export const ColdOpen: React.FC = () => {
       <Beats
         scene="cold-open"
         parts={{
-          gecko: <Footage shot={SHOTS.geckoEnter} push={0.05} />,
+          gecko: <Footage shot={SHOTS.geckoRail} push={0.05} />,
           thermal: <ThermalHand shot={SHOTS.thermalHandOpen} />,
           rock: <Footage shot={SHOTS.rockOpen} push={0.06} />,
         }}
       />
-      {/* The gecko is real but on a desk, and the thermal shot is a hand: each says so. The ROCK shot needs no label. */}
+      {/* The gecko is real and in the enclosure, and the thermal shot is a hand: each says so. The ROCK shot needs no label. */}
       <Sequence durationInFrames={BEATS['cold-open'].gecko}>
         <Tag label={EVIDENCE.realGecko} at={6} style={{top: 120}} />
       </Sequence>

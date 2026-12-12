@@ -52,6 +52,7 @@ const Leader: React.FC<{at: number; from: [number, number]; to: [number, number]
 
 export const Hardware: React.FC = () => {
   const disk = 96;
+  const pan = 78;
   // The photo changes from the 10 Dec plate to the 11 Dec layout as the caption about the fix comes on.
   const fixAt = captionAt('hardware', 'wifi-test-3', 'wifi');
   return (
@@ -73,14 +74,23 @@ export const Hardware: React.FC = () => {
               </Sequence>
             </AbsoluteFill>
           ),
+          // The 12 Dec pan over the rack first; then the close-ups, which exist only as portrait phone clips.
           // The router clip is the masked proxy: the sticky note on it is boxed out.
           wiring: (
-            <AbsoluteFill style={{backgroundColor: C.bg, padding: `136px ${M}px 0`}}>
-              <Portraits
-                shots={[SHOTS.portraitMount, SHOTS.portraitDuct, SHOTS.portraitUnderShelf, SHOTS.portraitRouter]}
-                labels={[...HARDWARE.portraits, card('hardware', 'rack-router').label]}
-                height={620}
-              />
+            <AbsoluteFill style={{backgroundColor: C.bg}}>
+              <Sequence durationInFrames={pan}>
+                <Footage shot={SHOTS.rackPan} push={0} />
+                <Tag label={EVIDENCE.rack} at={6} style={{top: 136}} />
+              </Sequence>
+              <Sequence from={pan}>
+                <AbsoluteFill style={{padding: `136px ${M}px 0`}}>
+                  <Portraits
+                    shots={[SHOTS.portraitMount, SHOTS.portraitDuct, SHOTS.portraitUnderShelf, SHOTS.portraitRouter]}
+                    labels={[...HARDWARE.portraits, card('hardware', 'rack-router').label]}
+                    height={620}
+                  />
+                </AbsoluteFill>
+              </Sequence>
             </AbsoluteFill>
           ),
           wifi: (

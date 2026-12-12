@@ -7,7 +7,8 @@ import {Crop} from '../components/Crop';
 import {Sfx} from '../components/Sound';
 import {Spot, type Ring, type View} from '../components/Spot';
 import {card} from '../copy';
-import {PAGE, SHOTS, THERMAL_LIVE_HEATMAP, type Shot} from '../media';
+import {EVIDENCE} from '../labels';
+import {PAGE, SHOTS, THERMAL_LIVE_PAGE, type Shot} from '../media';
 import {C} from '../theme';
 
 // Areas of the camera console, in recording pixels (screens/camera-console.mp4).
@@ -69,11 +70,12 @@ export const HowToUse: React.FC = () => (
             ))}
           </Series>
         ),
-        // The thermal page's controls are Chinese, so only the heatmap itself is shown until an English page is recorded.
+        // The thermal page as it is, Chinese labels and all (the owner accepted that for this page).
         thermal: (
           <AbsoluteFill style={{backgroundColor: C.bg, alignItems: 'center'}}>
-            <Crop shot={SHOTS.thermalLive} rect={THERMAL_LIVE_HEATMAP} width={840} fallback={card('how-to-use', 'step-thermal').label} style={{marginTop: 150}} />
+            <Crop shot={SHOTS.thermalLivePage} rect={THERMAL_LIVE_PAGE} width={1728} fallback={card('how-to-use', 'step-thermal').label} style={{marginTop: 136}} />
             <StepTag id="step-thermal" note />
+            <Tag label={EVIDENCE.thermalLive} at={8} style={{left: 'auto', right: 120, top: 150}} />
           </AbsoluteFill>
         ),
       }}

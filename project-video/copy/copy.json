@@ -365,11 +365,6 @@
           "id": "console-walkthrough",
           "part": null,
           "text": "SHOT NEEDED · English console screen recording (/dashboard/camera: 3 live views, camera switch, board strip, timeline, clip playback, All clips; no passwords or RTSP URLs), landscape, 22 s"
-        },
-        {
-          "id": "thermal-heatmap",
-          "part": null,
-          "text": "SHOT NEEDED · Thermal live heatmap screen recording (browser UI crop), landscape, 6 s"
         }
       ]
     },
@@ -490,16 +485,6 @@
           "id": "rack-mounts",
           "part": "rack",
           "text": "SHOT NEEDED · Close-up push-in of camera mounts (no fingers or faces), landscape, 6 s"
-        },
-        {
-          "id": "rack-rock-disk",
-          "part": "rack",
-          "text": "SHOT NEEDED · Close-up of ROCK 4C+, fan, and 2 TB USB 3.0 disk, landscape, 6 s"
-        },
-        {
-          "id": "rack-router-cables",
-          "part": "rack",
-          "text": "SHOT NEEDED · ROCK on its shelf, disk on the lowest shelf, router and rack cable routing (Wi-Fi sticky note hidden), landscape, 6 s"
         }
       ]
     },
@@ -624,10 +609,10 @@
         {
           "id": "pre-roll-3",
           "part": "pre-roll",
-          "text": "Real gecko, desk test, 12 Nov:\nthe clip starts before it enters.",
+          "text": "Real gecko, enclosure, 12 Dec:\nthe clip keeps 4.151 s of pre-roll.",
           "minSeconds": 4.5,
           "factRefs": [
-            "System verification: real gecko desk test (12 Nov)"
+            "System verification: enclosure replay (12 Dec)"
           ]
         },
         {
@@ -890,6 +875,16 @@
           ]
         },
         {
+          "id": "pre-roll-real-label",
+          "part": "pre-roll",
+          "kind": "label",
+          "label": "Motion at +4.151 s",
+          "note": "Real gecko · enclosure · 12 Dec",
+          "factRefs": [
+            "System verification: enclosure replay (12 Dec)"
+          ]
+        },
+        {
           "id": "false-triggers-nov5-first",
           "part": "false-triggers",
           "kind": "metric",
@@ -1098,10 +1093,10 @@
         {
           "id": "history-query-3",
           "part": "history-query",
-          "text": "Playback test, 10 Dec: 215 stored frames\nreplayed at 4× in the browser.",
+          "text": "Playback test: 205 frames from 11 Dec\nreplayed at 4× in the browser.",
           "minSeconds": 5.0,
           "factRefs": [
-            "03 Thermal camera: history playback (slide 30)"
+            "03 Thermal camera: history capture (12 Dec)"
           ]
         }
       ],
@@ -1188,11 +1183,6 @@
           "id": "pipeline-mount",
           "part": "pipeline",
           "text": "SHOT NEEDED · Close-up of MLX90642 thermal sensor mounting position on enclosure, landscape, 5 s"
-        },
-        {
-          "id": "hand-test-ui",
-          "part": "hand-test",
-          "text": "SHOT NEEDED · Browser live heatmap screen recording during hand test, landscape, 5 s"
         }
       ]
     },
@@ -1387,13 +1377,13 @@
       "progressIndex": 5,
       "agenda": [
         {
-          "id": "clip",
-          "label": "Recorded clip",
+          "id": "live",
+          "label": "Live tracking",
           "kind": "function"
         },
         {
-          "id": "timeline",
-          "label": "Timeline marker",
+          "id": "clip",
+          "label": "Recorded clip",
           "kind": "function"
         },
         {
@@ -1409,21 +1399,21 @@
       ],
       "captions": [
         {
-          "id": "clip-2",
-          "part": "clip",
-          "text": "Clip 20261209-202929-28e833 keeps\n4.962 s of pre-roll.",
+          "id": "live-1",
+          "part": "live",
+          "text": "Real gecko in the enclosure:\nthe console tracks it live.",
           "minSeconds": 4.0,
           "factRefs": [
-            "System verification: end-to-end event"
+            "System verification: real gecko in the enclosure (12 Dec)"
           ]
         },
         {
-          "id": "timeline-1",
-          "part": "timeline",
-          "text": "The console marks the event\nin timeline lane 01.",
+          "id": "clip-2",
+          "part": "clip",
+          "text": "Clip 20261212-130652-8f679b keeps\n4.151 s of pre-roll.",
           "minSeconds": 4.0,
           "factRefs": [
-            "System verification: end-to-end event"
+            "System verification: enclosure replay (12 Dec)"
           ]
         },
         {
@@ -1432,62 +1422,29 @@
           "text": "MongoDB camera_events holds\nthe same event_id.",
           "minSeconds": 2.5,
           "factRefs": [
-            "System verification: end-to-end event"
+            "System verification: enclosure replay (12 Dec)"
           ]
         },
         {
           "id": "sha256-1",
           "part": "sha256",
-          "text": "MP4 and MongoDB share the exact\nSHA-256: 4980b030…bf74a.",
+          "text": "MP4 and MongoDB share the exact\nSHA-256: adccc9c2…4ea76.",
           "minSeconds": 4.0,
           "factRefs": [
-            "System verification: end-to-end event"
+            "System verification: enclosure replay (12 Dec)"
           ]
         }
       ],
       "cards": [
         {
-          "id": "clip-stand-in",
-          "part": "clip",
-          "kind": "label",
-          "label": "Hand stand-in",
-          "note": "Event 20261209-202929-28e833, 9 Dec",
-          "factRefs": [
-            "System verification: end-to-end event",
-            "Team and project: stand-ins"
-          ]
-        },
-        {
           "id": "clip-preroll",
           "part": "clip",
           "kind": "metric",
-          "label": "Measured pre-roll",
-          "value": "4.962 s",
-          "note": "Before hand motion starts",
+          "label": "Recorded pre-roll",
+          "value": "4.151 s",
+          "note": "First motion 13:06:52.333 HKT (ROCK clock) · clip 42.4 s",
           "factRefs": [
-            "System verification: end-to-end event"
-          ]
-        },
-        {
-          "id": "timeline-marker",
-          "part": "timeline",
-          "kind": "step",
-          "number": "01",
-          "label": "Timeline marker",
-          "note": "Shown in console lane 01",
-          "factRefs": [
-            "System verification: end-to-end event"
-          ]
-        },
-        {
-          "id": "database-record",
-          "part": "database",
-          "kind": "step",
-          "number": "02",
-          "label": "MongoDB record",
-          "note": "Same event_id in camera_events",
-          "factRefs": [
-            "System verification: end-to-end event"
+            "System verification: enclosure replay (12 Dec)"
           ]
         },
         {
@@ -1495,22 +1452,16 @@
           "part": "sha256",
           "kind": "match",
           "label": "SHA-256 check",
-          "left": "MP4: 4980b030…bf74a",
-          "right": "DB: 4980b030…bf74a",
+          "left": "MP4: adccc9c2…4ea76",
+          "right": "DB: adccc9c2…4ea76",
           "status": "MATCH",
           "note": "MP4 matches camera_events record",
           "factRefs": [
-            "System verification: end-to-end event"
+            "System verification: enclosure replay (12 Dec)"
           ]
         }
       ],
-      "placeholders": [
-        {
-          "id": "clip-evidence",
-          "part": "clip",
-          "text": "SHOT NEEDED · Continuous hand-trigger take (tripod hand clip synced with 1080p console screen capture: trigger -> timeline marker -> clip with pre-roll), landscape, 15 s"
-        }
-      ]
+      "placeholders": []
     },
     {
       "id": "open-issues",
@@ -1540,7 +1491,7 @@
         {
           "id": "no-real-gecko",
           "part": null,
-          "text": "No real gecko\nin the enclosure yet.",
+          "text": "No night recording\nof the real gecko yet.",
           "minSeconds": 2.5,
           "factRefs": [
             "Still open: real gecko"
@@ -1575,8 +1526,8 @@
           "part": null,
           "kind": "step",
           "number": "03",
-          "label": "No real gecko in the enclosure yet",
-          "note": "Only a 12 Nov desk test",
+          "label": "No night recording of the real gecko yet",
+          "note": "12 Dec daylight only",
           "factRefs": [
             "Still open: real gecko"
           ]

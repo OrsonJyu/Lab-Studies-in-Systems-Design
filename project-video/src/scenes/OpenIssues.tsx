@@ -24,7 +24,7 @@ export const OpenIssues: React.FC = () => {
             }}
           >
             <div style={{...type.mono, fontSize: 28, color: C.dim, width: 56}}>{issue.number}</div>
-            <div style={{...type.body, fontWeight: 700, fontSize: 48, width: 880}}>{issue.label}</div>
+            <div style={{...type.body, fontWeight: 700, fontSize: 44, width: 860}}>{issue.label}</div>
             <div style={{...type.body, fontSize: 36, color: C.dim}}>{issue.note}</div>
           </div>
         ))}

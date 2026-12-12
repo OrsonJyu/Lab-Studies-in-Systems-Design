@@ -6,13 +6,12 @@ import {Captions} from '../components/Captions';
 import {Metric, Tag} from '../components/Cards';
 import {ChapterIntro} from '../components/ChapterIntro';
 import {Crop} from '../components/Crop';
-import {Photo, Test} from '../components/Test';
 import {captionAt} from '../captions';
 import {ThermalHand} from '../components/ThermalHand';
 import {card} from '../copy';
 import {FACTS} from '../facts';
 import {EVIDENCE, THERMAL_PATH, THERMAL_READ} from '../labels';
-import {IMAGES, SHOTS, THERMAL_LIVE_HEATMAP, THERMAL_PLAYBACK_HEATMAP} from '../media';
+import {SHOTS, THERMAL_LIVE_HEATMAP} from '../media';
 import {C, M, display, enter, mono, ramp, type} from '../theme';
 import {HEIGHT, WIDTH} from '../timing';
 
@@ -32,7 +31,7 @@ const Hand: React.FC = () => {
     <AbsoluteFill>
       <ThermalHand shot={SHOTS.thermalHand} />
       <Tag label={standIn.note ?? standIn.label} at={6} />
-      <Crop shot={SHOTS.thermalLive} rect={THERMAL_LIVE_HEATMAP} width={400} fallback={THERMAL_PATH.pip} style={{position: 'absolute', left: M, top: 136}} />
+      <Crop shot={SHOTS.thermalLivePage} rect={THERMAL_LIVE_HEATMAP} width={400} fallback={THERMAL_PATH.pip} style={{position: 'absolute', left: M, top: 136}} />
       <Tag label={THERMAL_PATH.pip} at={10} style={{top: 136 + 298 - 62, left: M + 16}} />
     </AbsoluteFill>
   );
@@ -143,26 +142,18 @@ export const Thermal: React.FC = () => (
         path: <DataPath />,
         readTime: <ReadTime />,
         hand: <Hand />,
+        // 3 Dec first, as numbers only; then the 12 Dec recording of the playback page, so the picture and the caption
+        // name the same query.
         history: (
-          <Test
-            scene="thermal"
-            part="history-query"
-            // 3 Dec first, as numbers only; then the 10 Dec playback, so the picture and the caption name the same day.
-            // Only the heatmap of the playback page: its labels are Chinese.
-            evidence={
-              <>
-                <Sequence durationInFrames={playback}>
-                  <Metric card={card('thermal', 'history-query-result')} at={6} size={96} style={{position: 'absolute', left: 0, top: 0, width: 720}} />
-                </Sequence>
-                <Sequence from={playback}>
-                  <Photo src={IMAGES.thermalPlayback} crop={THERMAL_PLAYBACK_HEATMAP} />
-                  <Tag label={EVIDENCE.playback} at={4} style={{left: 108, top: 20}} />
-                </Sequence>
-              </>
-            }
-            results={[]}
-            resultAt={0}
-          />
+          <AbsoluteFill style={{backgroundColor: C.bg}}>
+            <Sequence durationInFrames={playback}>
+              <Metric card={card('thermal', 'history-query-result')} at={6} size={96} style={{position: 'absolute', left: M, top: 150, width: 720}} />
+            </Sequence>
+            <Sequence from={playback}>
+              <Crop shot={SHOTS.thermalHistoryPage} rect={[0, 0, 1920, 1080]} width={1408} fallback={EVIDENCE.playback} style={{position: 'absolute', left: 256, top: 136}} />
+              <Tag label={EVIDENCE.playback} at={4} style={{left: 'auto', right: 276, top: 150}} />
+            </Sequence>
+          </AbsoluteFill>
         ),
       }}
     />

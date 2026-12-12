@@ -43,7 +43,7 @@ export const BEATS = {
   },
   thermal: {intro: INTRO, agenda: AGENDA, path: 147, readTime: 336, hand: 297, history: 423},
   server: {intro: INTRO, agenda: AGENDA, services: 147, liveWrites: 252, backup: 306, heat: 267},
-  'end-to-end': {intro: INTRO, agenda: AGENDA, clip: 132, timeline: 132, database: 87, sha: 132},
+  'end-to-end': {intro: INTRO, agenda: AGENDA, live: 132, clip: 132, database: 87, sha: 132},
   'open-issues': {lines: 243},
   ending: {credits: 207},
 } as const;
@@ -106,7 +106,7 @@ export const PARTS: {[K in SceneId]?: {[B in BeatOf<K>]?: string}} = {
   },
   thermal: {path: 'pipeline', readTime: 'read-time', hand: 'hand-test', history: 'history-query'},
   server: {services: 'services', liveWrites: 'live-writes', backup: 'backup-restore', heat: 'overheating'},
-  'end-to-end': {clip: 'clip', timeline: 'timeline', database: 'database', sha: 'sha256'},
+  'end-to-end': {live: 'live', clip: 'clip', database: 'database', sha: 'sha256'},
 };
 
 export const partOf = (id: SceneId, beat: string): string | undefined => (PARTS[id] as Record<string, string> | undefined)?.[beat];

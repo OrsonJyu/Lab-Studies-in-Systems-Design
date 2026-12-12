@@ -11,12 +11,9 @@ export const FACTS = {
   segmentSeconds: 2,
   ringSeconds: 60,
 
-  // End-to-end: the one event traced through the system
-  eventId: '20261209-202929-28e833',
-  eventLane: '01',
-  eventPreRoll: 4.962,
-  shaHead: '4980b030',
-  shaTail: 'bf74a',
+  // System verification: pre-roll of the 9 Dec night hand clip, and of the 12 Dec real-gecko event in the enclosure
+  nightPreRoll: 4.962,
+  geckoPreRoll: 4.151,
 
   // 03 Thermal camera
   /** Array read time in ms: before and after raising the I²C clock, and the cycle it has to fit in. */

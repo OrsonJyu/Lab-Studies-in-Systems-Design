@@ -16,7 +16,7 @@ npm run stills                     # 每个场景出一张静帧到 tmp/stills/�
 npm run render                     # 渲染成片，响度定到 −16 LUFS
 ```
 
-成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 到 v3.2 就是这样写到同一文件夹的，比如 `gecko-demo-v3.2.mp4`。
+成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 到 v3.3 就是这样写到同一文件夹的，比如 `gecko-demo-v3.3.mp4`。
 
 ## 改什么去哪里
 
@@ -34,11 +34,11 @@ npm run render                     # 渲染成片，响度定到 −16 LUFS
 ## 约定
 
 - 画面里的数字只来自 `FACTS.md`，标了 PENDING 的不上片。
-- 真守宫只有 11 月 12 日白天的桌面测试（`public/media/gecko-real/`），不在饲养箱里：每次出现都标 “Real gecko · desk test · 12 Nov”，不能让人以为是在箱子里拍的。其余还是替身：手测标 “Hand standing in for the gecko”，玩具守宫标 “Toy gecko, desk test”。
+- 真守宫用的是 12 月 12 日白天在饲养箱里的素材（手机实拍 `ev-gecko-enclosure-20261212.mp4` 和录像事件 `gecko-real/gecko-enclosure-event-20261212.mp4`），每次出现都标 “Real gecko · enclosure · 12 Dec”。这条事件被录像程序标成不完整（`partial`）：弹窗或录像出现时标 “Marked incomplete: recorder stopped 13:07:30”，任何地方都不能说它是完整的。其余还是替身：手测标 “Hand standing in for the gecko”，玩具守宫标 “Toy gecko, desk test”。
 - 不出现密码、令牌、RTSP 地址和 Wi-Fi 密钥。路由器上贴着写有网络名和密钥的便签，拍到它的三条原始片段只用打了码的代理（文件名以 `-masked` 结尾）。`npm run check` 拦住没打码的。
 - 别的小组的页面和数据不上片（比如 Hiding）。系统图上只留一个灰色的 “Other teams' flows”；Node-RED 只露出开头几个标签页，左侧列表和后面带组名、人名的标签页不露。`npm run check` 拦住源码和文案里提到 Hiding 的地方。
 - 文件库 `Video clips raw/` 里的每条原始片段都至少用一次。`npm run check` 拦住漏用的。
-- 不出现中文界面，两种情况除外并且都做了处理：热成像页面的控件是中文，只裁出热力图本身，手测镜头里笔记本屏幕上的两个中文小标签做了跟随的柔化；11 月 5 日和 12 月 4 日手机拍的早期版本画面是测试证据，缩小放在带日期（比如 “5 Nov, early build”）的框里，小到界面上的字看不清。
+- 不出现中文界面，只有三种情况例外：12 月 12 日录的两页热成像页面（`ev-thermal-live-page.mp4`、`ev-thermal-history-4x.mp4`）整页上片，负责人 12 月 12 日同意，只限这两条；手测镜头里笔记本屏幕上的两个中文小标签做了跟随的柔化；11 月 5 日和 12 月 4 日手机拍的早期版本画面是测试证据，缩小放在带日期（比如 “5 Nov, early build”）的框里，小到界面上的字看不清。背景里带中文的东西（比如墙上的告示）靠放大裁掉。
 - 照片和 A5 讲稿导出的图放在 `public/media/images/`，文件名不改（讲稿的图以页码开头），用到哪张写进 `src/media.ts` 的 `IMAGES`。讲稿里这些图不能用：第 1、4、45 页的 AI 渲染图；第 12、14、16、22、27、28 页（有别的小组的数据）；第 21 页（露出 Wi-Fi 名）；第 44 页没打码的视频；`42-rock-cooling-2/3`（中文标签）。`npm run check` 按文件名拦住。带中文标签的截图只裁出要看的那一块（`Photo` 的 `crop`），比如历史回放只留热力图。
 - 每项测试都按同一个顺序讲：测什么 → 证据画面 → 结果卡片。证据还没有的，证据位放一张 “SHOT NEEDED” 占位卡（`Needed`），结果卡片照留；不拿不相干的旧素材顶替。现在片里一张占位卡都没有；要故意留一张，得把它的编号写进文件库的补拍清单 `outcomes/final-demo-video/RESHOOT.md`，否则 `npm run check` 报错。
 - 画面和字幕说的是同一天：一项测试里有两天的证据时，先放前一天的字幕和它的画面（没有画面就只放结果卡片），再放后一天的。
