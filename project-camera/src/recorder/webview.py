@@ -44,6 +44,7 @@ EVENT_NAME = re.compile(r'^\d{8}-\d{6}-[0-9a-f]{6}\.mp4$')
 PAGE = Path(__file__).resolve().parent / 'webview.html'
 RECORDER = PAGE.with_name('recorder.py')
 STOP_TIMEOUT = 30
+BIND_RETRY_S = 10
 
 
 def find_process(config_path, script=RECORDER, subcommand=('run',), proc_dir=Path('/proc')):
@@ -120,10 +121,34 @@ def launch_service(command, service, config_path):
         raise RuntimeError(f'{service} failed to start (see {log_path})')
 
 
+def managed_instance(config_path):
+    if (config_path is None or config_path.parent != RECORDER.parent
+            or not re.fullmatch(r'[a-zA-Z0-9_-]+\.json', config_path.name)):
+        return False
+    wants = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'systemd/user/default.target.wants'
+    return (wants / f'sd5531-webview@{config_path.name}.service').is_symlink()
+
+
+def user_service(config_path, service, *action):
+    unit = f'sd5531-{service}@{config_path.name}.service'
+    try:
+        result = subprocess.run(['/usr/bin/systemctl', '--user', *action, unit],
+                                capture_output=True, text=True, timeout=55)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f'{unit}: systemd transition timed out') from error
+    if result.returncode:
+        raise RuntimeError(f'{unit}: {result.stderr.strip()}')
+
+
 def control_recorder(config_path, action):
     # Serialize requests from the web service and the shell scripts.
     with control_lock(config_path, 'recorder'):
         proc = find_process(config_path)
+        if managed_instance(config_path):
+            user_service(config_path, 'recorder', 'enable' if action == 'start' else 'disable', '--now')
+            running = action == 'start' and bool(find_process(config_path))
+            return {'running': running, 'changed': bool(proc) != running,
+                    'message': f'recorder {action} requested via systemd'}
         if action == 'start':
             if proc:
                 return {'running': True, 'changed': False, 'message': 'recorder already running'}
@@ -146,6 +171,9 @@ def control_webview(config_path, start):
 
     with control_lock(config_path, 'webview'):
         proc = find_webview()
+        if managed_instance(config_path):
+            user_service(config_path, 'webview', 'start' if start else 'stop')
+            return 'web page started' if start else None
         if not start:
             if proc:
                 stop_process(find_webview, proc, signal.SIGTERM)
@@ -461,24 +489,43 @@ class Server(ThreadingHTTPServer):
 
 def serve(cfg, config_path=None):
     """One server per address in web.bind (a string or a list), all sharing one live feed.
-    An address that cannot be bound (e.g. Tailscale not up yet) is skipped while another works."""
+    An address that cannot be bound yet (e.g. Tailscale comes up after boot) is retried in the
+    background and served once it binds, as long as another address works now."""
     feed = LiveFeed(cfg)
     threading.Thread(target=feed.reap_idle, daemon=True).start()
     handler = make_handler(cfg, feed, config_path)
     binds = cfg['web']['bind']
-    servers, errors = [], []
+    servers, missing, errors = [], [], []
     for bind in [binds] if isinstance(binds, str) else binds:
         try:
             servers.append(Server((bind, cfg['web']['port']), handler))
         except OSError as e:
+            missing.append(bind)
             errors.append(f'{bind}: {e}')
     if not servers:
         raise OSError('cannot listen on ' + '; '.join(errors))
     for server in servers:
         server.daemon_threads = True
     for error in errors:
-        print(f'not listening on {error}', file=sys.stderr, flush=True)
+        print(f'not listening on {error}; retrying every {BIND_RETRY_S} s', file=sys.stderr, flush=True)
+    if missing:
+        threading.Thread(target=bind_later, args=(missing, cfg['web']['port'], handler), daemon=True).start()
     return servers, feed
+
+
+def bind_later(binds, port, handler):
+    """Retry the addresses that were not up at start; serve each one as soon as it binds."""
+    while binds:
+        time.sleep(BIND_RETRY_S)
+        for bind in list(binds):
+            try:
+                server = Server((bind, port), handler)
+            except OSError:
+                continue
+            server.daemon_threads = True
+            print(f'now listening on http://{bind}:{server.server_address[1]}/', flush=True)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            binds.remove(bind)
 
 
 def main(argv=None):

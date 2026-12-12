@@ -82,6 +82,25 @@ class RecorderControlTests(unittest.TestCase):
             find.assert_called_with(config, script=script, subcommand=())
             self.assertEqual(stop.call_args.args[1:], (process, webview.signal.SIGTERM))
 
+    def test_recorder_controls_use_systemd_even_between_restart_attempts(self):
+        config = webview.RECORDER.parent / 'config-camera02.json'
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {'XDG_CONFIG_HOME': folder}):
+            wants = Path(folder) / 'systemd/user/default.target.wants'
+            wants.mkdir(parents=True)
+            (wants / 'sd5531-webview@config-camera02.json.service').symlink_to('../sd5531-webview@.service')
+            self.assertTrue(webview.managed_instance(config))
+            self.assertFalse(webview.managed_instance(config.with_name('config.json')))
+            with patch.object(webview, 'control_lock'), patch.object(webview, 'find_process', return_value=None), \
+                    patch.object(webview.subprocess, 'run') as systemctl, patch.object(webview, 'launch_service') as launch:
+                systemctl.return_value.returncode = 0
+                webview.control_recorder(config, 'stop')
+                webview.control_recorder(config, 'start')
+                prefix = ['/usr/bin/systemctl', '--user']
+                suffix = ['--now', 'sd5531-recorder@config-camera02.json.service']
+                self.assertEqual([call.args[0] for call in systemctl.call_args_list],
+                                 [prefix + ['disable'] + suffix, prefix + ['enable'] + suffix])
+                launch.assert_not_called()
+
     def test_process_logs_are_per_config(self):
         for service in ('recorder', 'webview'):
             with patch.object(webview, 'open', create=True) as log, patch.object(webview.subprocess, 'Popen'):
@@ -144,6 +163,38 @@ class BindTests(unittest.TestCase):
         with self.assertRaises(OSError):
             webview.serve(cfg)
 
+    def test_serves_an_address_that_comes_up_after_start(self):
+        # On 11 Dec the pages started before Tailscale had its address and never listened on it
+        cfg = webview.load_config(None)
+        cfg['web'].update(bind=['127.0.0.1', '192.0.2.1'], port=0)
+        real, late = webview.Server, []
+
+        def server(address, handler):
+            if address[0] != '192.0.2.1':
+                return real(address, handler)
+            late.append(None)
+            if len(late) < 3:
+                raise OSError(99, 'Cannot assign requested address')
+            late[-1] = real(('127.0.0.1', 0), handler)   # the address exists now
+            return late[-1]
+
+        with patch.object(webview, 'Server', server), patch.object(webview, 'BIND_RETRY_S', 0.05), \
+                patch('sys.stderr'), patch('sys.stdout') as out:
+            servers, feed = webview.serve(cfg)
+            deadline = time.time() + 5
+            while not late[-1] and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(late[-1], 'the late address was never bound')
+            try:
+                with urllib.request.urlopen(f'http://127.0.0.1:{late[-1].server_address[1]}/api/summary', timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                self.assertIn('now listening on http://192.0.2.1:', ''.join(str(c.args[0]) for c in out.write.call_args_list))
+            finally:
+                late[-1].shutdown()   # the 127.0.0.1 server was never started, so only close it
+                for s in servers + late[-1:]:
+                    s.server_close()
+        self.assertEqual(len(late), 3)   # stops retrying once bound
+
 
 class ServerTest(unittest.TestCase):
     def setUp(self):
@@ -182,7 +233,7 @@ class ServerTest(unittest.TestCase):
         return urllib.request.urlopen(urllib.request.Request(self.base + path, headers=headers or {}), timeout=5)
 
     def test_pages_and_api(self):
-        self.assertIn('时间轴', self.get('/').read().decode())
+        self.assertIn('Timeline', self.get('/').read().decode())
         status = json.load(self.get('/api/status'))
         self.assertIn('board_time', status)
         self.assertIsNone(status['recorder']['open_event'])

@@ -20,6 +20,7 @@
 | D014 | 2026-11-05 | 用户确认；更新 D011/D013 的日常网络策略 | home/school 共用独立交换机有线接法和一份私有配置，Mac Wi-Fi 只随地点提供外网；lab-wired 保留既有 UUID/地址，自动连接、优先级 100、有线无默认路由。旧无线配置手动保留，不为换地点重建网络；环境标签继续限定证据，新学校基线须现场复测。来源：本次用户明确要求“共用一套配置适配不同 wifi”，并确认交换机只接三个实验设备；见[统一指南](guides/SHARED_WIRED_NETWORK_GUIDE.md)与[home 验收](../project-camera/experiments/2026-11-05-home-wired-recovery/README.md)。 |
 | D015 | 2026-11-05 | 用户要求（本次对话）；限定 D002 的录像存放位置 | 当前测试阶段，录好的事件视频**存到 Mac 的 `Video_SD5531/recordings/`**，ROCK 只作暂存：Mac 核对 SHA-256 一致后删除 ROCK 上的 MP4，JSON 记录留在 ROCK 供网页时间轴使用。Mac 未连接时片段留在 ROCK 上，下次连接再移走。“开始录制”同时按 ROCK 时间校准摄像头画面时间。SATA 硬盘长期存储（D002）是否仍需要、何时启用，未定。 |
 | D016 | 2026-12-04 | 课堂公布的最终部署配置；用户要求按此更新（本次对话）；落实 D005 中 Node-RED / 数据库的部署位置 | Node-RED 和 MongoDB 都部署在 **ROCK 4C+**：Node-RED 端口 1880；MongoDB 4.4.18，地址 `mongodb://127.0.0.1:27017/?directConnection=true`，数据库 `sd5531`；设备发现用 mDNS。取代[接入方案](guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md)原先“MongoDB 不放 ROCK、先装 Mac”的建议。Wi-Fi 名称和密码不入库。未定：Node-RED 容器网络模式是否让 `127.0.0.1` 连得到 MongoDB、ESP32 上 mDNS、摄像头隔离网与该网络的连通、D015 录像移到 Mac 是否保留。来源：2026-12-04 课堂投影照片（用户提供，未入库）。 |
+| D017 | 2026-12-10 | 用户要求共享 ROCK 开机自动录制 | 为现有三路事件录制启用开机运行，进程意外退出后自动恢复；主动停止后不自动恢复，保留预览。不改同组和其他组的 Node-RED 流程、设备配置或系统 watchdog。运行机制与现场验证见[部署指南](../project-camera/deploy/README.md#开机自启与退出恢复)。 |
 
 主讨论全文见 [history/main-videoing.md](history/main-videoing.md)；早期 scope 见[原始迁移历史](../references/project-migration/历史对话.md)。
 
