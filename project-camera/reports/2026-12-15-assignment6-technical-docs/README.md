@@ -27,4 +27,11 @@ The source reference for both pages is [`code/console-v2` at `ca7a06e`](https://
 
 - **IP cam.** Add a wide photo showing all three camera positions and cable routes, sanitized encoding and day/night settings and the DVRIP/media port. Confirm live flicker-filter revision, real-gecko night tracking and a successful preflight with event/database proof. The overnight observation covered an empty enclosure and ended at a thermal shutdown.
 - **Server.** Haolin's page opens with the confirmation list for the as-built hardware and photos, cooling and reboot acceptance, MongoDB indexes and retention, container and image inventory, migration, mount guard, watchdogs and backups.
-- After the owner merges camera PRs into `main` following the 12 December demo, package the source from that merge commit and replace both source-attachment placeholders. The preflight contains a site-specific target, so use a placeholder in the publication copy and record that redaction. The module owners handle final publication to Confluence.
+
+## IP cam source attachment
+
+**Source attachment** · `IP-cam-source-875a715.zip` · 153,272 bytes
+
+The archive comes from [`875a715ba7a3b008c7e636f35149db47c188a865`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/commit/875a715ba7a3b008c7e636f35149db47c188a865) on `main`. Its SHA-256 is `4d82f1e15ed3c86faf44d631178a1228f5df33356802005f88336cb97e233a59`. The archive replaces the lab preflight host with `rock.example.invalid` and uses reserved documentation addresses in the deployment tests.
+
+The module owners handle final publication to Confluence.

@@ -13,6 +13,8 @@ Three PoE IP cameras supply video to separate recorder instances on the team's R
 
 At the reviewed commit, deployed defaults target 4 seconds of pre-roll and 5 seconds of stillness before event closure. The main stream uses nominal 2-second segments and a 60-second RAM window. Pending events retain the segments they need. Complete segments can extend the saved window past the requested boundaries. Actual pre-roll and media duration are recorded separately. [Code snapshot `ca7a06e`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/tree/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera)
 
-**Attach after the post-demo merge into `main` — `IP-cam-source.zip`** (proposed filename). Package the recorder and tests, deploy tools, flow export and Vue source from that exact commit. Record the commit SHA and exclude local configuration, keys, stream credentials, logs and deployed flow backups.
+**Source attachment** · `IP-cam-source-875a715.zip` · 153,272 bytes
+
+The archive comes from [`875a715ba7a3b008c7e636f35149db47c188a865`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/commit/875a715ba7a3b008c7e636f35149db47c188a865) on `main`. Its SHA-256 is `4d82f1e15ed3c86faf44d631178a1228f5df33356802005f88336cb97e233a59`. The archive replaces the lab preflight host with `rock.example.invalid` and uses reserved documentation addresses in the deployment tests.
 
 **Attach — A5 `images/screens/camera-console.png`.** Use a sanitized crop of the shared Dashboard with the camera cards, console and event timeline visible.
