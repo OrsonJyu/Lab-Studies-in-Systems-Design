@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+- 2026-12-10：摄像头控制台和录制网页的界面文字改为英文（日期写作 `10 Dec`，单位 `s` / `min` / `h`）；接口字段和数据库字段不变，布局不变（[验证](project-camera/flows/README.md#验证)）。未部署。
+- 2026-12-10：摄像头控制台只为看得见的画面保持实时连接：标签页隐藏、画面滚出屏幕或摄像头断开时断开，回来立即重连；页面打开时 ROCK 上的实时 `ffmpeg` 从 3 个降到 1 个，Safari 里隐藏后连接不再残留（[验证](project-camera/flows/README.md#验证)）。界面和操作不变，未部署。
+- 2026-12-10：共享 ROCK 三路录制接入 [systemd 用户服务](project-camera/deploy/README.md#开机自启与退出恢复)；等数据盘和 RTSP 就绪再启动，退出后重试，主动停止会取消开机自启但保留预览。
+- 摄像头控制台 v2：按用户草图重排为三摄像头布局（camera02/03 预留），控制台可启动、停止录制和查看录制状态，时间轴常驻底部（前端 Fable 5.2，Apple 风格；后端 Codex）。停止录制只停录像，实时画面继续。已部署到 ROCK，录制保持停止（摄像头待装回饲养箱）。
+- Node-RED `/dashboard/camera` 改为完整控制台，复刻录制网页：实时画面和守宫框、画检测区域、状态、时间轴、回放、片段列表（界面 [`camera-console.vue`](project-camera/flows/camera-console.vue)，由 Fable 5.2 编写）；新增同源转发接口 `/camera-api/*`（由 Codex 编写）。本机 Dashboard 渲染和操作测试通过，已部署到 ROCK。
+- 新增一键部署 [`project-camera/deploy/gecko_rock.py`](project-camera/deploy/README.md)：在团队网络上的电脑运行，把守宫移动触发录像部署到共享 ROCK。录像存机械硬盘 `/mnt/sd5531-data/camera/recordings`（未挂载时拒绝运行），复制 microSD 上的早期片段；校准 ROCK 与摄像头时间；安装或更新 Node-RED 标签。Node-RED 流程新增 `sd5531.camera_live`（每秒一条实时状态）和事件 `clip_url`。本机模拟测试通过，尚未在真 ROCK 上完整运行。
+- 新增可导入的摄像头 Node-RED 流程 [`project-camera/flows/camera-recorder.json`](project-camera/flows/README.md)：Dashboard 2.0 页面 `/dashboard/camera` 显示实时画面和录制状态，事件记录按 `event_id` upsert 进 `sd5531.camera_events`；摄像头离线时每 30 秒重试一次。本机用模拟接口和内存 MongoDB 测过，未接真摄像头、未在 ROCK 部署。
 - 文件库 `outcomes/` 新增双击启动脚本“启动守宫录像 gecko_rock.command”：在本机仓库运行 `project-camera/deploy/gecko_rock.py`（ROCK 重启后用它恢复录制）；当前分支没有这个文件时会提示，PR #14–#17 合并前要在 `code/console-v2` 上运行。
 - 新增[前端设计规范](docs/guides/FRONTEND_DESIGN_GUIDE.md)（Apple 风格），供各组 Dashboard 页面统一外观和交互；数值取自摄像头控制台。
 - 2026-12-04 19:37 用 PR #15 的 `gecko_rock.py` 在 ROCK 上启用守宫录像：录像改存机械硬盘，早期片段已复制，`camera_events` 217 条同步、`camera_live` 开始写入，摄像头时间已校准；部署后录到一段守宫移动片段。

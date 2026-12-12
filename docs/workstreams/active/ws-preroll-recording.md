@@ -3,7 +3,7 @@ id: ws-preroll-recording
 type: workstream
 status: active
 aliases: [预录制, 事件前录像, pre-roll, pre-event recording, 录制工作流, recording pipeline]
-related: [D002, D003, D004, D005, D011, D012, D013]
+related: [D002, D003, D004, D005, D011, D012, D013, D017]
 ---
 
 # 预录制工作流 / Pre-event recording
@@ -16,10 +16,13 @@ related: [D002, D003, D004, D005, D011, D012, D013]
 
 ## 已有证据
 
+- [2026-12-09 三台摄像头空箱过夜](../../../project-camera/experiments/2026-12-09-school-overnight-empty-enclosure/README.md)：现场无人值守 6 小时 46 分钟，经历夜视、天亮和开灯，三台零误录，环境变化后背景 3–4 秒重建。箱内没有守宫，夜里能否录到守宫仍待测。
+- [2026-12-09 LED 灯带横纹](../../../project-camera/experiments/2026-12-09-flicker-bands/README.md)：关灯后灯带 PWM 横纹曾被当成守宫移动而录像。检测滤镜加灰度竖直平滑后，离线回放中只有横纹的片段不再触发，手和守宫移动仍触发。待部署后在 camera01 关灯复验。
+- [2026-12-09 逐像素背景学习回放](../../../project-camera/experiments/2026-12-09-tracker-background-learning/README.md)：本地录像中缩短了背景就绪时间，模拟夜切后 3.0–3.2 秒完成重建。仍观察到出画后的残留框和夜间误锁，整段精度尚未验收。
 - [系统卡基础测试](../../../project-camera/experiments/2026-10-30-home-system-card/README.md)：60 秒合成画面保存与解码通过。
 - [真实摄像头短录像](../../../project-camera/experiments/2026-10-30-home-camera-recording/README.md)：ROCK 直接接收 RTSP/TCP，在系统卡保存约 60 秒，完整软件解码通过。
 - [实时预览](../../../project-camera/experiments/2026-10-30-home-live-preview/README.md)：Mac 的 FFplay 动态画面由用户确认。
-- 短录仍采用临时命令，未形成持久录制服务。SATA 仍为设备方向，按 D012 先测系统卡。
+- 以上早期短录采用临时命令（D012）。共享 ROCK 三路后续接入持久录制服务，见[部署记录](../../../project-camera/deploy/README.md#验证)；SATA 仍未验收。
 - [school 网络与预览](../../../project-camera/experiments/2026-10-30-school-network-preview/README.md)：有限 SSH/AP 与最终 Mac 直接有线 IINA 预览已确认；较早阶段管理待恢复；同日更晚的[板卡短录](../../../project-camera/experiments/2026-10-30-school-camera-recording/README.md)已通过。
 
 - [home 共用有线](../../../project-camera/experiments/2026-11-05-home-wired-recovery/README.md)：SD 恢复、自动连接及一次正常重启通过；三份旧无线 profile 手动。新的学校现场复测仍待完成。
@@ -38,7 +41,9 @@ related: [D002, D003, D004, D005, D011, D012, D013]
 - [x] 运动检测接入同一事件逻辑，并用手挥动做触发实验（recorder 0.2）。
 - [ ] 在实际饲养箱机位和守宫上标定检测阈值与遮罩；光线变化、夜视切换下的误触发。
 - [x] 局域网网页：实时画面、状态、时间轴标记与回放（recorder 0.3，已部署到 ROCK）。
-- [ ] 网页往回拖看缓存画面、登录保护；开机自启。
+- [ ] 网页往回拖看缓存画面、登录保护。
+- [x] 共享 ROCK 三路配置开机自启，单路进程退出恢复和主动暂停通过现场验证（D017）。
+- [ ] 共享 ROCK 整机重启后复测三路服务，无需 SSH 登录。
 - [ ] 断流、重启、磁盘满与长期连续运行的故障/恢复记录。
 - [ ] SATA 硬盘连接、供电、挂载与正式写入验证。
 - [ ] 摄像头商业品牌、运动事件的实际触发与延迟、供电兼容性。ONVIF 自报型号字符串、固件和事件主题已读取，尚未订阅或收到事件。

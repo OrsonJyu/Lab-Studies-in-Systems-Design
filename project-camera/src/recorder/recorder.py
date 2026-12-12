@@ -336,7 +336,12 @@ def motion_filter(m):
     chroma = (m.get('tracker') or {}).get('chroma_threshold', tracker.DEFAULTS['chroma_threshold'])
     # Thresholds use lut on plain grey planes: lutyuv after a full-range (yuvj, as the
     # camera sends) plane gave a constant 87 instead of 0/255.
-    return (f"fps={m['fps']},scale={m['width']}:{m['height']},format=yuv444p,split=3[a][c][b];"
+    # A vertical [1 2 1]/4 blur of the grey plane cancels the rolling bands of a
+    # PWM-driven LED strip (camera01, 2026-12-09): at 90 rows they repeat about every
+    # 2.25 rows, which this blur removes almost completely. An animal several rows tall
+    # and whole-picture light changes stay; colour is not blurred (the bands are grey).
+    return (f"fps={m['fps']},scale={m['width']}:{m['height']},format=yuv444p,"
+            f"convolution=0m='0 1 0 0 2 0 0 1 0':0rdiv=0.25,split=3[a][c][b];"
             f"[a]extractplanes=y,tblend=all_mode=difference,"
             f"lut=c0='if(gt(val,{m['pixel_threshold']}),255,0)'[d];"
             f"[c]extractplanes=u+v[u0][v0];[u0]tblend=all_mode=difference[du];"

@@ -1,21 +1,24 @@
 """Read or set the camera clock over ONVIF from the ROCK.
 
-Usage: python3 cam_time.py ONVIF_PORT check|set
+Usage: python3 cam_time.py ONVIF_PORT check|set [SOURCE_CONFIG]
   check  print the camera time and its offset from the ROCK clock (one JSON line)
   set    set the camera to Manual time = the ROCK clock at the next whole second,
          keeping its time zone and daylight-saving setting, then read it back
 
-Credentials come from ~/sd5531/private/camera_source.json (not in Git). The camera
+The default source is ~/sd5531/private/camera_source.json (not in Git). The camera
 forgets a manual time when it loses power, so the Mac start script runs `set` when
 the offset exceeds 1 s.
 """
 import base64, datetime, hashlib, json, os, sys, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
-SRC = json.load(open(os.path.expanduser('~/sd5531/private/camera_source.json')))
+source_path = sys.argv[3] if len(sys.argv) > 3 else '~/sd5531/private/camera_source.json'
+with open(os.path.expanduser(source_path)) as source:
+    SRC = json.load(source)
 u = urllib.parse.urlsplit(SRC['uri'])
 HOST, USER, PASS = u.hostname, urllib.parse.unquote(u.username or ''), urllib.parse.unquote(u.password or '')
 NS = {'s': 'http://www.w3.org/2003/05/soap-envelope', 'tt': 'http://www.onvif.org/ver10/schema'}
-DEV = f'http://{HOST}:{sys.argv[1]}/onvif/device_service'
+address = f'[{HOST}]' if ':' in HOST else HOST
+DEV = f'http://{address}:{sys.argv[1]}/onvif/device_service'
 def security_header():
     if not USER:
         return ''

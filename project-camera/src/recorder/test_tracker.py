@@ -1,5 +1,5 @@
 """Tests for tracker.py with synthetic frames (no ffmpeg needed)."""
-import shutil, sys, tempfile, time, unittest
+import random, shutil, statistics, sys, tempfile, time, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,6 +51,80 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(r.feed(scene([GECKO]))['state'], 'learning')
         self.assertEqual(r.feed(scene([GECKO]), 40)['state'], 'searching')   # gecko is in the background
         return r
+
+    def test_still_background_keeps_sample_times_and_lower_median(self):
+        for samples in (14, 15):
+            with self.subTest(samples=samples):
+                r = Run(learn_frames=samples)
+                frames = samples * r.tr.c['learn_every']
+                for i in range(frames - 1):
+                    self.assertEqual(r.feed(scene([], base=150 + i))['state'], 'learning')
+                self.assertEqual(r.feed(scene([], base=150 + frames - 1))['state'], 'searching')
+                median = statistics.median_low(range(151, 150 + frames, 2))
+                self.assertEqual(r.tr.bg, [[float(median)] * (W * H)])
+
+    def test_learning_finishes_with_blob_moving_throughout(self):
+        r = Run()
+        for i in range(30):
+            s = r.feed(scene([at(i)]))
+        self.assertEqual(s['state'], 'searching')
+        self.assertEqual(r.tr.bg, [[200.0] * (W * H)])
+
+    def test_slow_blob_is_excluded_even_where_it_covers_most_samples(self):
+        r = Run()
+        cap = r.tr.c['learn_max_samples'] * r.tr.c['learn_every']
+        pixel = 12 * W + 15
+        sampled = []
+        for i in range(cap):
+            x = i - 12
+            # A broad patch crawls one pixel per frame. Its surface texture changes
+            # at an occupied pixel even if that pixel is far from the moving edges.
+            img = scene([(p, 12, 1, 3, 60 if (p - x) % 2 else 110)
+                         for p in range(max(0, x), min(W, x + 22))])
+            if (i + 1) % r.tr.c['learn_every'] == 0:
+                sampled.append(img[pixel])
+            if r.feed(img)['state'] == 'searching':
+                break
+        self.assertGreater(sum(value != 200 for value in sampled), len(sampled) / 2)
+        self.assertIsNotNone(r.tr.bg)
+        self.assertEqual(r.tr.bg[0][pixel], 200.0)
+
+    def test_random_single_pixel_flicker_does_not_stall_learning(self):
+        r = Run()
+        rng = random.Random(19)
+        for _ in range(30):
+            s = r.feed(scene([(rng.randrange(W), rng.randrange(H), 1, 1, 100)]))
+        self.assertEqual(s['state'], 'searching')
+        self.assertEqual(r.tr.bg, [[200.0] * (W * H)])
+
+    def test_cap_uses_all_samples_for_short_pixels_only(self):
+        r = Run(learn_frames=4, learn_every=1, learn_min_still=3, learn_max_samples=6)
+        for i in range(6):
+            flicker = (0, 0, 1, 1, 160 if i % 2 else 70)
+            transient = [(1, 0, 1, 1, 80 if i % 2 else 130)] if i >= 3 else []
+            s = r.feed(scene([flicker] + transient))
+            if i < 5:
+                self.assertEqual(s['state'], 'learning')
+                self.assertLess(s['progress'], 1)
+        self.assertEqual(s['state'], 'searching')
+        self.assertEqual(r.tr.bg[0][:2], [70.0, 200.0])
+
+    def test_rebuild_confirms_target_that_stays_in_background(self):
+        r = self.start_with_gecko_in_background()
+        for x in range(6, 26):
+            r.feed(scene([at(x)]))
+        s = r.feed(scene([at(25)]), 20)
+        confirmed, locked = s['last_confirmed'], s['locked_since']
+        relit = scene([(25, 12, 6, 3, 130)], base=240)
+        self.assertTrue(r.feed(relit, 30, scene_change=True)['learning'])
+        s = r.feed(relit)
+        self.assertFalse(s['learning'])
+        self.assertEqual(s['state'], 'still')
+        self.assertEqual(s['locked_since'], locked)
+        self.assertGreater(s['last_confirmed'], confirmed)
+        self.assertEqual(s['last_confirmed'], round(r.t - 0.1, 3))
+        self.assertEqual(s['match'], 0.0)
+        self.assertEqual(r.tr.bg, [list(relit)])
 
     def test_first_move_locks_target_and_absorbs_ghost(self):
         r = self.start_with_gecko_in_background()
@@ -176,6 +250,16 @@ def toy(x, w=10):
 
 
 class ColourTests(unittest.TestCase):
+    def test_plane_change_discards_partial_learning_window(self):
+        r = Run(learn_every=1, learn_frames=4)
+        no_change = bytes(W * H)
+        r.feed(scene([]), 3)
+        img = planes([])
+        for i in range(4):
+            s = r.tr.frame(r.t + i / 10, img[0], no_change, u=img[1], v=img[2])
+            self.assertEqual(s['state'], 'learning' if i < 3 else 'searching')
+        self.assertEqual(r.tr.bg, [list(pl) for pl in img])
+
     def test_colour_only_object_is_tracked_whole(self):
         r = ColourRun()
         r.feed(planes([toy(5)]), 40)
@@ -279,6 +363,40 @@ class DetectorPipelineTest(unittest.TestCase):
         self.assertTrue(events, 'the moving square should trigger')
         self.assertTrue(all(3.5 < t < 7.5 for t in events), events)          # only while it moves
         self.assertTrue(any(7.5 < t < 10 for t in shadow), shadow)          # the hand: logged only
+
+    # Rolling LED bands as camera01 showed them on 2026-12-09: horizontal, about 2.25
+    # rows apart at 90 rows, brightness +-30 %, shifting each frame, on the part of a
+    # textured floor the strip lights.
+    FLOOR = "color=c=0xc8c8c8:s=640x360:r=10,format=yuv420p,geq=lum='130+70*sin(X/13)*sin(Y/17)':cb=128:cr=128"
+    BANDS = ("geq=lum='lum(X,Y)*(1+0.3*sin(2*PI*(Y/9-3.7*T))*between(X,200,440)*between(Y,180,340))'"
+             ":cb='cb(X,Y)':cr='cr(X,Y)'")
+
+    def gecko_events(self, graph, seconds):
+        import recorder
+        tmp = Path(tempfile.mkdtemp())
+        cfg = recorder.load_config(None)
+        cfg['output_dir'] = str(tmp)
+        cfg['motion'].update(enabled=True, mask=[], roi_file=str(tmp / 'roi.json'), pixel_threshold=15,
+                             size_filter=False, input_args=['-re', '-f', 'lavfi', '-i', graph, '-t', str(seconds)])
+        t0 = time.time()
+        det = recorder.MotionDetector(cfg, lambda *a, **k: None)
+        det.proc.wait(seconds + 15)
+        det.thread.join(5)
+        det.proc.stdout.close()
+        shutil.rmtree(tmp)
+        return [t - t0 for t in det.drain()]
+
+    def test_rolling_bands_alone_do_not_trigger(self):
+        events = self.gecko_events(f"{self.FLOOR},{self.BANDS}", 8)
+        self.assertEqual(events, [])
+
+    def test_square_moving_under_rolling_bands_triggers(self):
+        graph = (f"{self.FLOOR}[bg];color=c=0x202020:s=48x24:r=10[fg];"
+                 "[bg][fg]overlay=x='if(lt(t,4),120,if(lt(t,6),120+120*(t-4),360))':y=200,"
+                 f"format=yuv420p,{self.BANDS}")
+        events = self.gecko_events(graph, 8)
+        self.assertTrue(events, 'the moving square should trigger')
+        self.assertTrue(all(3.5 < t < 7.5 for t in events), events)          # only while it moves
 
 
 if __name__ == '__main__':
