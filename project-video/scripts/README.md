@@ -130,3 +130,19 @@ python3 project-video/scripts/prepare_media.py --only \
 - 机架片 11.75–15.45 秒的同学及旁侧屏幕已遮盖并排除出推荐区间。路由器标签的遮盖范围为 0–4.3、9–11.65、14.5–18.5 秒。
 - `images/gecko-in-enclosure-20261212-photo.jpg` 是负责人拍摄的箱内守宫照片，玻璃反射可见人影，面部无法辨识。
 - 手机原片的 CAM01 弹窗和时间线均指向事件 `20261212-130652-8f679b`。弹窗显示 12 月 12 日 13:06:52 HKT 首次运动、13:06:48–13:07:30 片窗、4.2 秒预录和 42 秒播放器时长，状态为 `Incomplete`。
+
+### CAM01 箱内活体事件
+
+12 月 12 日 13:04–13:09 HKT 的只读查询返回 22 个事件。CAM01 手机弹窗的时间线和画面与原片一致，事件编号为 `20261212-130652-8f679b`。摄像头事件 JSON 与 `sd5531.camera_events` 的字段一致，原 MP4 的 SHA-256 校验通过。
+
+| 字段 | 核对结果 |
+| --- | --- |
+| 首次运动（ROCK 接收时钟，HKT） | 13:06:52.333 |
+| 片窗（同一时钟，HKT） | 13:06:48.183–13:07:30.647 |
+| 预录 / MP4 时长 | 4.151 秒 / 42.400 秒 |
+| 文件 SHA-256 | `adccc9c207979034c4e42b779bf45acb827c11ad3261d502021bc24c22f4ea76` |
+| 录制状态 | `partial`，关闭原因 `shutdown`，对应控制台的 `Incomplete` |
+
+源 MP4、JSON 和本次查询投影位于忽略的 `public/media/gecko-real/`。用 `python3 project-video/scripts/prepare_media.py --only gecko-real-event` 重建 `gecko-real/gecko-enclosure-event-20261212.mp4`、逐秒选帧和 6 秒 MongoDB 查询卡 `ev-mongodb-gecko-event.mp4`。静态卡在 `images/ev-mongodb-gecko-event.png`。
+
+代理 0–1.8 秒可见守宫伏在右轨，随后在系统记下首次运动之前已开始转身。4.15–8.5 秒有手从右缘靠近，16.8–23.2 秒守宫沿白色平台爬行，27–34.3 秒在风管旁抬头转向。剪辑可从 0 秒起保留预录画面。

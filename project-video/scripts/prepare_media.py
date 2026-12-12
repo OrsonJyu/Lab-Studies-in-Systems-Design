@@ -37,6 +37,16 @@ OWNER_PHOTOS = (
 FLICKER_PHOTO = "flicker-before-fix-20261209-console-photo.jpg"
 THERMAL_TAKES = ("ev-thermal-live-page", "ev-thermal-history-4x")
 RESHOOT_PHOTO = "gecko-in-enclosure-20261212-photo.jpg"
+ENCLOSURE_EVENT = "20261212-130652-8f679b"
+ENCLOSURE_EVENT_STEM = "gecko-enclosure-event-20261212"
+ENCLOSURE_CARD_STEM = "ev-mongodb-gecko-event"
+ENCLOSURE_RANGES = (
+    (0.0, 1.8, "Pre-roll shows the gecko resting along the right rail."),
+    (1.8, 4.15, "The gecko starts turning along the rail before the first logged motion."),
+    (4.15, 8.5, "The gecko moves on the rail; a hand is briefly visible at the right edge."),
+    (16.8, 23.2, "The gecko turns and crawls along the white enclosure ledge."),
+    (27.0, 34.3, "The gecko raises its head and turns beside the white duct."),
+)
 RESHOOT_RANGES = {
     "ev-gecko-enclosure-20261212": (
         (0.6, 3.0, "The gecko turns and steps down from the white enclosure edge."),
@@ -588,7 +598,7 @@ def thermal_take(stem, stage):
 
 def prepare_local_geckos(recordings, stage):
     output = stage / "gecko-real"
-    output.mkdir()
+    output.mkdir(exist_ok=True)
     tile_w, tile_h, label_h = 384, 216, 40
     sheet = Image.new("RGB", (tile_w * 5, (tile_h + label_h) * len(LOCAL_GECKOS)), "#161b23")
     draw = ImageDraw.Draw(sheet)
@@ -629,6 +639,79 @@ def prepare_local_geckos(recordings, stage):
                 draw.text((x + 8, y + tile_h + 22), stem, font=font, fill="#bdc7d6")
     sheet.save(stage / "sheets/gecko-real-picks.jpg", quality=93)
     return entries
+
+
+def render_enclosure_event_card(database_row, stage):
+    width, height, duration = 1920, 1080, 6
+    still = stage / "images" / f"{ENCLOSURE_CARD_STEM}.png"
+    title = "MongoDB · Read-only event lookup"
+    command = (
+        'db.getSiblingDB("sd5531").camera_events.find(\n'
+        f'  {{event_id: "{database_row["event_id"]}"}},\n'
+        '  {_id: 0, event_id: 1, actual_pre_roll_s: 1, sha256: 1}\n'
+        ')'
+    )
+    result = {
+        "event_id": database_row["event_id"],
+        "actual_pre_roll_s": database_row["actual_pre_roll_s"],
+        "sha256": f'{database_row["sha256"][:12]}…',
+    }
+    terminal = Image.new("RGB", (width, height), "#0d131b")
+    draw = ImageDraw.Draw(terminal)
+    font = ImageFont.truetype("Menlo.ttc", 35)
+    small = ImageFont.truetype("Menlo.ttc", 25)
+    draw.text((105, 86), title, font=small, fill="#bdc7d6")
+    draw.text((105, 150), "> ", font=font, fill="#caff7a")
+    draw.multiline_text((148, 150), command, font=font, fill="#e7edfa", spacing=16)
+    draw.multiline_text((148, 435), json.dumps(result, indent=2, ensure_ascii=False),
+                        font=font, fill="#e7edfa", spacing=16)
+    draw.text((148, 741), "SHA-256 prefix  ·  Original MP4 hash verified", font=small, fill="#bdc7d6")
+    terminal.save(still)
+    video = stage / f"{ENCLOSURE_CARD_STEM}.mp4"
+    ffmpeg("-v", "error", "-loop", "1", "-framerate", "30", "-i", still, "-t", duration,
+           "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "18",
+           "-movflags", "+faststart", "-an", video)
+    return {"name": video.name, "source": "sd5531.camera_events, read-only find",
+            "description": "Read-only MongoDB query and verified event ID, pre-roll and SHA-256 prefix.",
+            "still": f"images/{still.name}", "event_id": database_row["event_id"],
+            "width": width, "height": height, "orientation": "landscape",
+            "duration_s": duration, "stable_ranges": [[0, duration]]}
+
+
+def prepare_enclosure_event(source, stage):
+    sidecar = source.with_suffix(".json")
+    meta = json.loads(sidecar.read_text())
+    database = json.loads(source.with_suffix(".mongo.json").read_text())
+    comparable = ("event_id", "camera_id", "first_motion", "clip_window", "actual_pre_roll_s",
+                  "sha256", "duration_s", "status", "partial", "close_reason")
+    if (meta["event_id"] != ENCLOSURE_EVENT or meta["camera_id"] != "camera01"
+            or any(meta[key] != database[key] for key in comparable)
+            or hashlib.sha256(source.read_bytes()).hexdigest() != meta["sha256"]):
+        raise ValueError("Enclosure clip, event sidecar and MongoDB result must agree")
+    entry = proxy(Shot(ENCLOSURE_EVENT_STEM, source, "CAM01 leopard gecko event in the enclosure.",
+                       tuple((start, end) for start, end, _ in ENCLOSURE_RANGES)), stage)
+    output = stage / "gecko-real"
+    output.mkdir(exist_ok=True)
+    filename = entry["name"]
+    (stage / filename).replace(output / filename)
+    zone = ZoneInfo("Asia/Hong_Kong")
+    entry.update(
+        name=f"gecko-real/{filename}",
+        event_id=meta["event_id"],
+        camera_id=meta["camera_id"],
+        first_motion_hkt=datetime.fromtimestamp(meta["first_motion"], zone).isoformat(timespec="milliseconds"),
+        clip_window_hkt=[datetime.fromtimestamp(t, zone).isoformat(timespec="milliseconds")
+                         for t in meta["clip_window"]],
+        recorded_pre_roll_s=meta["actual_pre_roll_s"],
+        sha256=meta["sha256"],
+        status=meta["status"],
+        close_reason=meta["close_reason"],
+        event_json=f"gecko-real/{sidecar.name}",
+        contact_sheet=f"sheets/{ENCLOSURE_EVENT_STEM}.jpg",
+        range_descriptions=[{"range_s": [start, end], "description": description}
+                            for start, end, description in ENCLOSURE_RANGES],
+    )
+    return [entry, render_enclosure_event_card(database, stage)]
 
 
 def reshoot_picks(photo, stage):
@@ -689,6 +772,10 @@ def main():
     build_owner_photos = not args.only or "owner-photos" in args.only
     build_flicker = "flicker-photo" in (args.only or ()) or (not args.only and (owner_dir / FLICKER_PHOTO).is_file())
     build_geckos = "gecko-real" in (args.only or ()) or (not args.only and all(p.is_file() for p in gecko_sources))
+    enclosure_sources = [MEDIA / "gecko-real" / f"{ENCLOSURE_EVENT}{suffix}"
+                         for suffix in (".mp4", ".json", ".mongo.json")]
+    build_enclosure_event = ("gecko-real-event" in (args.only or ())
+                             or (not args.only and all(p.is_file() for p in enclosure_sources)))
     reshoot_photo = owner_dir / RESHOOT_PHOTO
     build_reshoot = "reshoot-picks" in (args.only or ()) or (not args.only and reshoot_photo.is_file())
     if args.gecko_source:
@@ -702,7 +789,7 @@ def main():
     if args.only:
         unknown = (set(args.only) - {shot.name for shot in shots}
                    - {"ev-firstrun-grid", "ev-unittests", "owner-photos", "flicker-photo", "gecko-real", "thermal-pages",
-                      "reshoot-picks"})
+                      "reshoot-picks", "gecko-real-event"})
         if unknown:
             parser.error("unknown proxy stems: " + ", ".join(sorted(unknown)))
         if "ev-unittests" in args.only and not (MEDIA / "ev-unittests.mp4").is_file():
@@ -722,6 +809,8 @@ def main():
         required.append(owner_dir / FLICKER_PHOTO)
     if build_geckos:
         required.extend(gecko_sources)
+    if build_enclosure_event:
+        required.extend(enclosure_sources)
     if build_reshoot:
         required.append(reshoot_photo)
     if not args.only:
@@ -749,6 +838,8 @@ def main():
             index.append(prepare_flicker_photo(owner_dir / FLICKER_PHOTO, stage))
         if build_geckos:
             index.extend(prepare_local_geckos(local_recordings, stage))
+        if build_enclosure_event:
+            index.extend(prepare_enclosure_event(enclosure_sources[0], stage))
         if build_reshoot:
             index.append(reshoot_picks(reshoot_photo, stage))
         if build_grid:
