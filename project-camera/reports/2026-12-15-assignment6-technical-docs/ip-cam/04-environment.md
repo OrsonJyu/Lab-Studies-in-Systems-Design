@@ -43,4 +43,6 @@ In an approved deployment window, run `python3 project-camera/deploy/gecko_rock.
 
 For manual import on a test instance, install the two palette packages above, import [`camera-recorder.json`](../../../flows/camera-recorder.json) as a new tab and select the target Dashboard base and theme on the Camera page node. On the shared instance use the existing tab and original node IDs. Set tab variable `CAMERAS` (type JSON) to entries of shape `{"id":"camera01","name":"IP camera 01","base":"http://<ROCK_IP>:8080"}` and corresponding entries for the other instances. An empty base means unconfigured. Verify the MongoDB client can reach host loopback, then deploy the camera tab and open `http://<ROCK_IP>:1880/dashboard/camera`. Browser media also needs access to ports 8080–8082.
 
-**Attach — A5 `images/screens/nodered-editor.png`.** Crop to the camera tab and remove private endpoint and device details.
+![Camera tab in the shared Node-RED editor](assets/nodered-editor.png)
+
+*The camera tab in the shared Node-RED editor.*

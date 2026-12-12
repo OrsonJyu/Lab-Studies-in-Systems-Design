@@ -68,4 +68,6 @@ Append-only status samples. The Inject node ticks every second. Its per-camera 1
 
 The reviewed camera flow defines no custom indexes or TTL policy. Verify production index inventory with `getIndexes()`. For owner review, consider a unique `{event_id:1}` only after checking for existing duplicate or missing values, `{camera_id:1,first_motion_at:-1}` for event queries and `{camera_id:1,received_at:-1}` for live status. Each collection has MongoDB's normal `_id` index. Production retention and non-default indexes require confirmation.
 
-**Attach — A5 `video/V3-mongodb-poster.png` or a sanitized frame from `video/V3-mongodb.mp4`.** Show a camera event and live samples with timestamps and omit LAN addresses.
+![Two camera_events documents with pre-roll, duration, file and SHA-256](assets/V3-mongodb-poster.png)
+
+*Two saved `camera_events` documents in MongoDB.*

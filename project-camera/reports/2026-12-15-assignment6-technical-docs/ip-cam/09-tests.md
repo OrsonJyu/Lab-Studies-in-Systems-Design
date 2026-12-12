@@ -56,4 +56,10 @@ On the team LAN, the owner runs `python3 project-camera/deploy/preflight.py` bef
 
 For an overnight repeat, keep the enclosure empty, record light transitions and camera IDs, collect scene and shadow logs, count saved MP4s per camera and log any missing minutes and reason for the stop. Solve the thermal issue before attempting the next unattended run.
 
-**Attach — A5 `video/V2-motion-trigger.mp4` or `camera01-20261209-202929-28e833-night-hand-19khz.mp4` and its sanitized sidecar.** Use A3 `21_Video_ring_buffer_timeline.mp4` as earlier context. Add a sanitized screenshot of the successful preflight after the owner runs the demo sequence. [A3 attachment manifest](../../2026-11-06-assignment3-individual/README.md)
+**Video** · [V2-motion-trigger.mp4](assets/V2-motion-trigger.mp4)
+
+*Motion trigger test: a hand simulates the gecko; the clip keeps about 4 s before the motion.*
+
+**Video** · [24_Video_raw_clip_gecko_pulled.mp4](../../2026-11-06-assignment3-individual/attachments/24_Video_raw_clip_gecko_pulled.mp4)
+
+*Raw clip saved by the recorder (5 November 18:45:26).*

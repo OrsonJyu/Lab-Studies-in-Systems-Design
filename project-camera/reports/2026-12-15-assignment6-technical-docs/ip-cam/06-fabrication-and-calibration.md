@@ -15,10 +15,12 @@ Assemble the three camera positions, PoE connections and recorder inputs. Confir
 4. At a steady light level, use a fresh snapshot to draw a per-camera ROI around the usable floor. Exclude strong reflections and moving areas outside the enclosure. Confirm the polygon is visible in live status and admits target entry and exit.
 5. Allow the background to settle. Run an empty stationary baseline and a hand-as-gecko trial in each ROI. Confirm an event in the expected lane, visible pre-motion footage and closure after the still interval. Repeat across day/night transitions. Check `/api/scenes` for lighting markers and review any false clip against its footage and log.
 
-**Attach — A3 `27_Photo_camera_closeup.jpg` and `25_Photo_setup_top_view.jpg` from the Assignment 3 Confluence attachments.** Caption these as the original camera and bench setup. [A3 attachment manifest](../../2026-11-06-assignment3-individual/README.md)
+Photos of the original camera and bench setup (30 October and 5 November) are on the [Assignment 3 individual page](https://www.designandmake.org/pages/viewpage.action?pageId=318019639).
 
 ![A real leopard gecko inside the enclosure in daylight](assets/gecko-in-enclosure-20261212.jpg)
 
 *The enclosure with a real leopard gecko during the 12 December daylight test.*
 
-**Attach — A5 `images/screens/camera-console-playback-202929.png`.** Crop to the timeline and clip details for the calibration example.
+![Console timeline with the 20:29:29 clip open and its event details](assets/camera-console-playback-202929.png)
+
+*Calibration example: the 20:29:29 clip in the console timeline, with 5.0 s kept before the trigger.*

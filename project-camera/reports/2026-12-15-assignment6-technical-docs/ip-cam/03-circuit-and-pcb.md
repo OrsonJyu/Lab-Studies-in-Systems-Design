@@ -20,7 +20,19 @@ Camera 03 ─┘                                                        │
                                                              SATA HDD via dock
 ```
 
-**Attach — A3 `02_EasyEDA_Schematic.png` and `04_EasyEDA_Schematic_Source.zip`.** Caption both “5 November one-camera prototype”. Include `01_EasyEDA_Schematic_Editor_Screenshot.jpg` if the editor view is needed. Open the archived JSON from **File → Open → EasyEDA Source**.
+![EasyEDA schematic of the 5 November one-camera prototype](../../2026-11-06-assignment3-individual/attachments/02_EasyEDA_Schematic.png)
+
+*EasyEDA schematic, 5 November one-camera prototype.*
+
+![EasyEDA editor view of the 5 November one-camera prototype](../../2026-11-06-assignment3-individual/attachments/01_EasyEDA_Schematic_Editor_Screenshot.jpg)
+
+*EasyEDA editor view, 5 November one-camera prototype.*
+
+EasyEDA source: [04_EasyEDA_Schematic_Source.zip](../../2026-11-06-assignment3-individual/attachments/04_EasyEDA_Schematic_Source.zip) (open with File → Open → EasyEDA Source).
+
+![Hardware wiring and power of the 5 November one-camera prototype](../../2026-11-06-assignment3-individual/attachments/03_Hardware_Wiring_and_Power.png)
+
+*Hardware wiring and power, 5 November one-camera prototype.*
 
 ![Team rack with the router, Ethernet runs, power adapters, PoE injectors and the ROCK 4C+](assets/rack-wiring-20261212-masked.jpg)
 

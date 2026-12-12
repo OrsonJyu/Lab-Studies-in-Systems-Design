@@ -257,7 +257,9 @@ At the reviewed commit, deployed defaults target 4 seconds of pre-roll and 5 sec
 
 The archive comes from [`875a715ba7a3b008c7e636f35149db47c188a865`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/commit/875a715ba7a3b008c7e636f35149db47c188a865) on `main`. Its SHA-256 is `4d82f1e15ed3c86faf44d631178a1228f5df33356802005f88336cb97e233a59`. The archive replaces the lab preflight host with `rock.example.invalid` and uses reserved documentation addresses in the deployment tests.
 
-**Attach — A5 `images/screens/camera-console.png`.** Use a sanitized crop of the shared Dashboard with the camera cards, console and event timeline visible.
+![Camera console with live view, recorder controls and the event timeline](assets/camera-console.png)
+
+*Camera console on the shared Node-RED Dashboard (9 December).*
 
 ## 3. Circuit diagram and PCB layout
 
@@ -281,7 +283,19 @@ Camera 03 ─┘                                                        │
                                                              SATA HDD via dock
 ```
 
-**Attach — A3 `02_EasyEDA_Schematic.png` and `04_EasyEDA_Schematic_Source.zip`.** Caption both “5 November one-camera prototype”. Include `01_EasyEDA_Schematic_Editor_Screenshot.jpg` if the editor view is needed. Open the archived JSON from **File → Open → EasyEDA Source**.
+![EasyEDA schematic of the 5 November one-camera prototype](../../2026-11-06-assignment3-individual/attachments/02_EasyEDA_Schematic.png)
+
+*EasyEDA schematic, 5 November one-camera prototype.*
+
+![EasyEDA editor view of the 5 November one-camera prototype](../../2026-11-06-assignment3-individual/attachments/01_EasyEDA_Schematic_Editor_Screenshot.jpg)
+
+*EasyEDA editor view, 5 November one-camera prototype.*
+
+EasyEDA source: [04_EasyEDA_Schematic_Source.zip](../../2026-11-06-assignment3-individual/attachments/04_EasyEDA_Schematic_Source.zip) (open with File → Open → EasyEDA Source).
+
+![Hardware wiring and power of the 5 November one-camera prototype](../../2026-11-06-assignment3-individual/attachments/03_Hardware_Wiring_and_Power.png)
+
+*Hardware wiring and power, 5 November one-camera prototype.*
 
 ![Team rack with the router, Ethernet runs, power adapters, PoE injectors and the ROCK 4C+](assets/rack-wiring-20261212-masked.jpg)
 
@@ -332,7 +346,9 @@ In an approved deployment window, run `python3 project-camera/deploy/gecko_rock.
 
 For manual import on a test instance, install the two palette packages above, import [`camera-recorder.json`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/flows/camera-recorder.json) as a new tab and select the target Dashboard base and theme on the Camera page node. On the shared instance use the existing tab and original node IDs. Set tab variable `CAMERAS` (type JSON) to entries of shape `{"id":"camera01","name":"IP camera 01","base":"http://<ROCK_IP>:8080"}` and corresponding entries for the other instances. An empty base means unconfigured. Verify the MongoDB client can reach host loopback, then deploy the camera tab and open `http://<ROCK_IP>:1880/dashboard/camera`. Browser media also needs access to ports 8080–8082.
 
-**Attach — A5 `images/screens/nodered-editor.png`.** Crop to the camera tab and remove private endpoint and device details.
+![Camera tab in the shared Node-RED editor](assets/nodered-editor.png)
+
+*The camera tab in the shared Node-RED editor.*
 
 ## 5. 3D models
 
@@ -355,13 +371,15 @@ Assemble the three camera positions, PoE connections and recorder inputs. Confir
 4. At a steady light level, use a fresh snapshot to draw a per-camera ROI around the usable floor. Exclude strong reflections and moving areas outside the enclosure. Confirm the polygon is visible in live status and admits target entry and exit.
 5. Allow the background to settle. Run an empty stationary baseline and a hand-as-gecko trial in each ROI. Confirm an event in the expected lane, visible pre-motion footage and closure after the still interval. Repeat across day/night transitions. Check `/api/scenes` for lighting markers and review any false clip against its footage and log.
 
-**Attach — A3 `27_Photo_camera_closeup.jpg` and `25_Photo_setup_top_view.jpg` from the Assignment 3 Confluence attachments.** Caption these as the original camera and bench setup. [A3 attachment manifest](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/reports/2026-11-06-assignment3-individual/README.md)
+Photos of the original camera and bench setup (30 October and 5 November) are on the [Assignment 3 individual page](https://www.designandmake.org/pages/viewpage.action?pageId=318019639).
 
 ![A real leopard gecko inside the enclosure in daylight](assets/gecko-in-enclosure-20261212.jpg)
 
 *The enclosure with a real leopard gecko during the 12 December daylight test.*
 
-**Attach — A5 `images/screens/camera-console-playback-202929.png`.** Crop to the timeline and clip details for the calibration example.
+![Console timeline with the 20:29:29 clip open and its event details](assets/camera-console-playback-202929.png)
+
+*Calibration example: the 20:29:29 clip in the console timeline, with 5.0 s kept before the trigger.*
 
 ## 7. Communication protocols
 
@@ -488,7 +506,9 @@ Append-only status samples. The Inject node ticks every second. Its per-camera 1
 
 The reviewed camera flow defines no custom indexes or TTL policy. Verify production index inventory with `getIndexes()`. For owner review, consider a unique `{event_id:1}` only after checking for existing duplicate or missing values, `{camera_id:1,first_motion_at:-1}` for event queries and `{camera_id:1,received_at:-1}` for live status. Each collection has MongoDB's normal `_id` index. Production retention and non-default indexes require confirmation.
 
-**Attach — A5 `video/V3-mongodb-poster.png` or a sanitized frame from `video/V3-mongodb.mp4`.** Show a camera event and live samples with timestamps and omit LAN addresses.
+![Two camera_events documents with pre-roll, duration, file and SHA-256](assets/V3-mongodb-poster.png)
+
+*Two saved `camera_events` documents in MongoDB.*
 
 ## 9. Unit and integration tests
 
@@ -548,4 +568,10 @@ On the team LAN, the owner runs `python3 project-camera/deploy/preflight.py` bef
 
 For an overnight repeat, keep the enclosure empty, record light transitions and camera IDs, collect scene and shadow logs, count saved MP4s per camera and log any missing minutes and reason for the stop. Solve the thermal issue before attempting the next unattended run.
 
-**Attach — A5 `video/V2-motion-trigger.mp4` or `camera01-20261209-202929-28e833-night-hand-19khz.mp4` and its sanitized sidecar.** Use A3 `21_Video_ring_buffer_timeline.mp4` as earlier context. Add a sanitized screenshot of the successful preflight after the owner runs the demo sequence. [A3 attachment manifest](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/reports/2026-11-06-assignment3-individual/README.md)
+**Video** · [V2-motion-trigger.mp4](assets/V2-motion-trigger.mp4)
+
+*Motion trigger test: a hand simulates the gecko; the clip keeps about 4 s before the motion.*
+
+**Video** · [24_Video_raw_clip_gecko_pulled.mp4](../../2026-11-06-assignment3-individual/attachments/24_Video_raw_clip_gecko_pulled.mp4)
+
+*Raw clip saved by the recorder (5 November 18:45:26).*
