@@ -1,33 +1,62 @@
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
 import {Tag} from '../components/Cards';
 import {Crop} from '../components/Crop';
 import {Sfx} from '../components/Sound';
-import {Spot, type Ring, type View} from '../components/Spot';
+import {Spot, type Rect, type Take} from '../components/Spot';
 import {card} from '../copy';
 import {EVIDENCE} from '../labels';
-import {PAGE, SHOTS, THERMAL_LIVE_PAGE, type Shot} from '../media';
-import {C} from '../theme';
+import {PAGE, SHOTS, THERMAL_LIVE_PAGE} from '../media';
+import {C, ramp} from '../theme';
+import {BEATS, CONSOLE_STEPS} from '../timing';
 
-// Areas of the camera console, in recording pixels (screens/camera-console.mp4).
-const TIMELINE = [36, 816, 1848, 222] as const;
-const CLIP_DIALOG = [480, 364, 960, 416] as const;
-const WIDE: View = {x: 0, y: 0, z: 1};
-/** Slides the page up so the timeline clears the captions. */
-const LOWER: View = {x: 0, y: 280, z: 1};
-const DIALOG: View = {x: 300, y: 190, z: 1.3};
+/**
+ * The console walk-through, one shot of the 11 Dec recording (screens/README.md lists what happens when). Each step
+ * has its card, the area the highlight glides to, when the highlight leaves for it (frames into the step: a dialog
+ * has to open first), and the seconds of the recording it plays. Time skips where the recording waits or loads.
+ */
+const STEPS: {id: string; rect: Rect; after: number; takes: [from: number, to: number][]}[] = [
+  {id: 'step-console', rect: [42, 96, 1074, 702], after: 8, takes: [[1.6, 5.4]]},
+  // Camera 02 comes up at 11.2 s, camera 03 at 15.5 s; the step starts just before the first.
+  {id: 'step-live', rect: [1136, 252, 740, 42], after: 0, takes: [[10.95, 13.0], [14.65, 16.6]]},
+  // No zoom on the strip: the usage figures were high while this was recorded.
+  {id: 'step-board-strip', rect: [1136, 146, 740, 92], after: 0, takes: [[16.6, 20.6]]},
+  {id: 'step-timeline', rect: [36, 816, 1848, 222], after: 0, takes: [[20.6, 23.7]]},
+  // The clip opens at 24.1 s; the list of saved clips at 37.0 s.
+  {id: 'step-clip', rect: [480, 364, 960, 416], after: 12, takes: [[23.7, 27.3]]},
+  {id: 'step-all-clips', rect: [480, 108, 960, 926], after: 6, takes: [[36.9, 41.1]]},
+];
+const stepEnd = (i: number) => CONSOLE_STEPS[i + 1] ?? BEATS['how-to-use'].console;
+/** A step's takes share its frames in proportion to their length. */
+const TAKES: Take[] = STEPS.flatMap((step, i) => {
+  const seconds = step.takes.reduce((sum, [from, to]) => sum + to - from, 0);
+  return step.takes.map(([from, to]) => ({from, to, frames: ((stepEnd(i) - CONSOLE_STEPS[i]) * (to - from)) / seconds}));
+});
+const MARKS = STEPS.map((step, i) => ({at: CONSOLE_STEPS[i] + step.after, rect: step.rect}));
+/** The page slides up once, as the walk-through reaches the timeline, so the timeline clears the captions. */
+const VIEWS = [
+  {at: 0, x: 0, y: 0, z: 1},
+  {at: CONSOLE_STEPS[3] - 30, x: 0, y: 200, z: 1},
+];
 
-/** One step of the walk-through: one take of the console, one slow push at most, one ring on what the step is about. */
-const Step: React.FC<{id: string; shot: Shot; from: View; to?: View; ring?: Ring}> = ({id, shot, from, to, ring}) => {
-  const step = card('how-to-use', id);
+const stepLabel = (id: string) => `${card('how-to-use', id).number} · ${card('how-to-use', id).label}`;
+
+const Console: React.FC = () => {
+  const frame = useCurrentFrame();
   return (
     <AbsoluteFill>
-      <Spot shot={shot} from={from} to={to} rings={ring ? [ring] : []} page={PAGE.console} />
-      {/* A quiet click as the ring lands. */}
-      {ring ? <Sfx name="click" at={ring.from + 6} /> : null}
-      <Tag label={step.number ?? ''} note={step.label} />
+      <Spot src={SHOTS.console.src} takes={TAKES} views={VIEWS} marks={MARKS} page={PAGE.console} />
+      {/* A quiet click as the highlight lands on each new area. */}
+      {MARKS.slice(1).map((mark) => (
+        <Sfx key={mark.at} name="click" at={mark.at + 6} />
+      ))}
+      {STEPS.map((step, i) => (
+        <div key={step.id} style={{opacity: ramp(frame, CONSOLE_STEPS[i], 8) - (i + 1 < STEPS.length ? ramp(frame, stepEnd(i) - 6, 6) : 0)}}>
+          <Tag label={stepLabel(step.id)} />
+        </div>
+      ))}
     </AbsoluteFill>
   );
 };
@@ -37,14 +66,12 @@ export const HowToUse: React.FC = () => (
     <Beats
       scene="how-to-use"
       parts={{
-        console: <Step id="step-console" shot={SHOTS.consoleOpen} from={WIDE} to={{x: 54, y: 10, z: 1.06}} />,
-        timeline: <Step id="step-timeline" shot={SHOTS.consoleTimeline} from={LOWER} ring={{from: 2, rect: TIMELINE}} />,
-        clip: <Step id="step-clip" shot={SHOTS.consoleClip} from={{x: 203, y: 135, z: 1.15}} to={DIALOG} ring={{from: 12, rect: CLIP_DIALOG}} />,
+        console: <Console />,
         // The thermal page as it is, Chinese labels and all (the owner accepted that for this page).
         thermal: (
           <AbsoluteFill style={{backgroundColor: C.bg, alignItems: 'center'}}>
             <Crop shot={SHOTS.thermalLivePage} rect={THERMAL_LIVE_PAGE} width={1728} fallback={card('how-to-use', 'step-thermal').label} style={{marginTop: 136}} />
-            <Tag label={card('how-to-use', 'step-thermal').number ?? ''} note={EVIDENCE.thermalLive} />
+            <Tag label={stepLabel('step-thermal')} note={EVIDENCE.thermalLive} />
           </AbsoluteFill>
         ),
       }}

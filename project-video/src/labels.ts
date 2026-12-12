@@ -38,10 +38,30 @@ export const THERMAL_PATH = {
   browser: 'Live heatmap in the browser',
 } as const;
 
+/** The Wi-Fi link test, drawn: what failed, what is suspected, and where the disk went (FACTS.md, interference test). */
+export const WIFI = {
+  wifi: ['2.4 GHz Wi-Fi', 'kept dropping'],
+  wired: ['Wired links', 'kept working'],
+  disk: ['USB 3.0 disk', 'noise near 2.4 GHz'],
+  suspected: 'Suspected · not yet confirmed',
+  devices: {router: 'Router', rock: 'ROCK', disk: 'Disk'},
+  shelves: ['Shelf above', 'Lowest shelf'],
+  stages: ['Before', 'After'],
+} as const;
+
+/** The side-by-side shot of the 12 Dec event: who filmed what, the shared clock, and its two callouts. */
+export const SPLIT = {
+  phone: {device: 'Phone', enclosure: 'enclosure', laptop: 'filming the laptop'},
+  laptop: 'Laptop · console',
+  clock: 'ROCK time',
+  motion: 'Motion detected',
+  saved: 'Clip saved',
+} as const;
+
 /** Small tags on evidence clips: what stage of a before-and-after the viewer is looking at. */
 export const THERMAL_READ = {before: '100 kHz I²C', after: '400 kHz I²C', cycle: `${FACTS.thermalRead.cycle} ms cycle`, unit: 'ms'} as const;
 
-export const EVIDENCE = {setup: '10 Dec', fixed: '11 Dec', thermalLive: 'Thermal Monitor · live · 12 Dec', playback: '11 Dec 17:20–17:25 · 205 frames · 4×', flickerBefore: '9 Dec · before the 19 kHz fix · photo of screen', after: 'After the fix · 19 kHz', realGecko: 'Real gecko · enclosure · 12 Dec', geckoPhoto: '12 Dec · real gecko in the enclosure', incomplete: 'Marked incomplete: recorder stopped 13:07:30', backupDaily: '12 Dec · daily 04:00 backup', cooling: 'Heatsink and fan'} as const;
+export const EVIDENCE = {setup: '10 Dec', fixed: '11 Dec', thermalLive: 'live · 12 Dec', playback: '11 Dec 17:20–17:25 · 205 frames · 4×', flickerBefore: '9 Dec · before the 19 kHz fix · photo of screen', after: 'After the fix · 19 kHz', realGecko: 'Real gecko · enclosure · 12 Dec', geckoPhoto: '12 Dec · real gecko in the enclosure', incomplete: 'Marked incomplete: recorder stopped 13:07:30', backupDaily: '12 Dec · daily 04:00 backup', cooling: 'Heatsink and fan'} as const;
 
 /** Read-only output from the ROCK, 12 Dec, about 10:50 HKT (FACTS.md, System verification). Shown exactly as captured. */
 export const BACKUP_TIMER = [

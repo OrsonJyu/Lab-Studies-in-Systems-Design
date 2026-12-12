@@ -5,11 +5,12 @@ import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
 import {Tag} from '../components/Cards';
 import {Footage} from '../components/Footage';
-import {Photo, Test} from '../components/Test';
+import {Photo, Stage} from '../components/Test';
+import {captionAt} from '../captions';
 import {card, type Card} from '../copy';
-import {EVIDENCE} from '../labels';
+import {EVIDENCE, WIFI} from '../labels';
 import {IMAGES, SHOTS} from '../media';
-import {C, enter, ramp, type} from '../theme';
+import {C, M, display, enter, lerp, ramp, type} from '../theme';
 
 /** Thin vector leader line from a device in the shot to its name. */
 const Leader: React.FC<{at: number; from: [number, number]; to: [number, number]; label: Card}> = ({at, from, to, label}) => {
@@ -48,6 +49,114 @@ const Leader: React.FC<{at: number; from: [number, number]; to: [number, number]
   );
 };
 
+const WifiIcon: React.FC<{color: string; on?: number}> = ({color, on = 1}) => (
+  <g fill="none" stroke={color} strokeWidth={9} strokeLinecap="round">
+    {['M17.6 55.6 A60 60 0 0 1 102.4 55.6', 'M33.1 71.1 A38 38 0 0 1 86.9 71.1', 'M47.3 85.3 A18 18 0 0 1 72.7 85.3'].map((d) => (
+      <path key={d} d={d} opacity={0.18 + 0.82 * on} />
+    ))}
+    <circle cx={60} cy={98} r={6} fill={color} stroke="none" />
+  </g>
+);
+/** A link that comes and goes: up for most of each 1.4 s, then gone. */
+const dropping = (frame: number) => Math.min(ramp(frame % 42, 0, 5), 1 - ramp(frame % 42, 26, 5));
+
+const Tile: React.FC<{left: number; words: readonly [string, string]; color: string; opacity?: number; children: React.ReactNode}> = ({left, words, color, opacity = 1, children}) => (
+  <div style={{position: 'absolute', left, top: 170, width: 560, height: 430, boxSizing: 'border-box', borderRadius: 24, border: `1px solid ${C.hairline}`, backgroundColor: C.panel, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, opacity}}>
+    <svg width={200} height={200} viewBox="0 0 120 120">
+      {children}
+    </svg>
+    <div style={{...type.title, fontSize: 52}}>{words[0]}</div>
+    <div style={{...type.body, fontSize: 34, color}}>{words[1]}</div>
+  </div>
+);
+
+/** What went wrong, then what is suspected: the Wi-Fi comes and goes while the cable holds; then the disk beside it, sending noise. */
+const WifiProblem: React.FC = () => {
+  const frame = useCurrentFrame();
+  const cause = ramp(frame, captionAt('hardware', 'wifi-test-3', 'wifiProblem'), 12);
+  return (
+    <AbsoluteFill style={{backgroundColor: C.bg}}>
+      <Tile left={300} words={WIFI.wifi} color={C.orange}>
+        <WifiIcon color={C.text} on={dropping(frame)} />
+      </Tile>
+      <Tile left={1060} words={WIFI.wired} color={C.green} opacity={1 - cause}>
+        <g fill="none" stroke={C.text} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round">
+          <path d="M24 30 H96 V78 H78 V94 H42 V78 H24 Z" />
+          <path d="M42 30 V48 M54 30 V48 M66 30 V48 M78 30 V48" />
+        </g>
+      </Tile>
+      <Tile left={1060} words={WIFI.disk} color={C.orange} opacity={cause}>
+        <g fill="none" stroke={C.text} strokeWidth={7}>
+          <rect x={22} y={26} width={76} height={68} rx={10} />
+          <circle cx={54} cy={60} r={20} />
+        </g>
+        <circle cx={54} cy={60} r={4} fill={C.text} />
+        <circle cx={86} cy={82} r={4} fill={C.orange} />
+      </Tile>
+      {/* Noise, drawn as ripples drifting from the disk to the Wi-Fi. */}
+      <svg width={200} height={430} style={{position: 'absolute', left: 860, top: 170, opacity: cause}}>
+        {[0, 1, 2].map((k) => {
+          const p = ((frame + k * 20) % 60) / 60;
+          return <path key={k} d="M0 -34 q14 17 0 34 q-14 17 0 34" transform={`translate(${170 - 140 * p} 180)`} fill="none" stroke={C.orange} strokeWidth={5} strokeLinecap="round" opacity={Math.sin(Math.PI * p)} />;
+        })}
+      </svg>
+      <div style={{position: 'absolute', left: 0, right: 0, top: 640, display: 'flex', justifyContent: 'center', opacity: cause}}>
+        <Tag label={WIFI.suspected} style={{position: 'relative', left: 0, top: 0, fontSize: 28}} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** The rack from the side: the disk leaves the shelf it shared with the router and the ROCK; then the 11 Dec photo of it. */
+const WifiFix: React.FC = () => {
+  const frame = useCurrentFrame();
+  const moved = ramp(frame, 40, 40);
+  const fixed = ramp(frame, 78, 12);
+  const [upper, lowest] = [290, 530];
+  const device = (x: number, y: number, w: number, h: number, name: string, dashed = false) => (
+    <g opacity={dashed ? 0.5 * moved : 1}>
+      <rect x={x} y={y} width={w} height={h} rx={10} fill={dashed ? 'none' : C.bg} stroke={dashed ? C.dim : C.text} strokeWidth={3} strokeDasharray={dashed ? '8 8' : undefined} />
+      {dashed ? null : (
+        <text x={x + w / 2} y={y + h / 2 + 11} textAnchor="middle" fontFamily={display} fontWeight={700} fontSize={32} fill={C.text}>
+          {name}
+        </text>
+      )}
+    </g>
+  );
+  return (
+    <AbsoluteFill style={{backgroundColor: C.bg}}>
+      <svg width={860} height={594} viewBox="0 0 860 594" style={{position: 'absolute', left: M, top: 150, borderRadius: 24, border: `1px solid ${C.hairline}`, backgroundColor: C.panel}}>
+        {WIFI.stages.map((stage, i) => (
+          <text key={stage} x={40} y={72} fontFamily={display} fontWeight={700} fontSize={44} fill={C.text} opacity={i ? fixed : 1 - fixed}>
+            {stage}
+          </text>
+        ))}
+        <path d={`M210 120 V${lowest + 40} M830 120 V${lowest + 40}`} stroke={C.dim} strokeWidth={4} />
+        {[upper, lowest].map((y, i) => (
+          <g key={y}>
+            <line x1={210} x2={830} y1={y} y2={y} stroke={C.dim} strokeWidth={6} />
+            <text x={190} y={y + 9} textAnchor="end" fontFamily={display} fontWeight={500} fontSize={26} fill={C.dim}>
+              {WIFI.shelves[i]}
+            </text>
+          </g>
+        ))}
+        {/* The router's link: dropping while the disk sits beside it, steady once the disk is below. */}
+        <g transform="translate(280 78) scale(0.9)">
+          <WifiIcon color={fixed > 0.5 ? C.green : C.orange} on={Math.max(fixed, dropping(frame))} />
+        </g>
+        {device(240, 197, 180, 90, WIFI.devices.router)}
+        {device(440, 212, 170, 75, WIFI.devices.rock)}
+        {device(630, 207, 180, 80, '', true)}
+        {device(630, lerp(207, lowest - 83, moved), 180, 80, WIFI.devices.disk)}
+      </svg>
+      <div style={{position: 'absolute', left: M + 908, top: 150, width: 1920 - 2 * M - 908, height: 594, ...enter(frame, 84)}}>
+        <Photo fill src={IMAGES.wifiFixed} />
+        <Tag label={EVIDENCE.fixed} at={88} style={{left: 20, top: 20}} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 export const Hardware: React.FC = () => (
   <AbsoluteFill style={{backgroundColor: C.bg}}>
     <Beats
@@ -66,29 +175,15 @@ export const Hardware: React.FC = () => (
             <Leader at={10} from={[945, 450]} to={[1290, 250]} label={card('hardware', 'rack-disk')} />
           </AbsoluteFill>
         ),
-        // The two photos one after the other, each with its date; the result card comes with the second.
+        // The Wi-Fi test as a story: how it was set up (photo), what went wrong and why (drawn), and the fix (drawn, then photo).
         wifiSetup: (
-          <Test
-            evidence={
-              <>
-                <Photo src={IMAGES.wifiSetup} />
-                <Tag label={EVIDENCE.setup} at={4} style={{left: 20, top: 20}} />
-              </>
-            }
-          />
+          <Stage>
+            <Photo src={IMAGES.wifiSetup} />
+            <Tag label={EVIDENCE.setup} at={4} style={{left: 20, top: 20}} />
+          </Stage>
         ),
-        wifiFixed: (
-          <Test
-            evidence={
-              <>
-                <Photo src={IMAGES.wifiFixed} />
-                <Tag label={EVIDENCE.fixed} at={4} style={{left: 20, top: 20}} />
-              </>
-            }
-            result={card('hardware', 'wifi-test-compare')}
-            resultAt={12}
-          />
-        ),
+        wifiProblem: <WifiProblem />,
+        wifiFix: <WifiFix />,
       }}
     />
     <Captions scene="hardware" />

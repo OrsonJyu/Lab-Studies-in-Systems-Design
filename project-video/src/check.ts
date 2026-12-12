@@ -2,7 +2,7 @@
 import {spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {MUSIC, SFX, TARGET_LUFS, beatTime, musicEnd, musicPasses, passGain} from './audio.ts';
-import {BEATS, CUT_WINDOW, DISPLAYED, FPS, HARD_CUT, MAX_CUTS, MIN_BEAT, PARTS, PINS, SCENE_ORDER, TOTAL_FRAMES, beatStart, captionFrames, captionWindows, sceneStart, type CaptionCopy} from './timing.ts';
+import {BEATS, CONSOLE_STEPS, CUT_WINDOW, DISPLAYED, FPS, HARD_CUT, MAX_CUTS, MIN_BEAT, PARTS, PINS, SCENE_ORDER, TOTAL_FRAMES, beatStart, captionFrames, captionWindows, sceneStart, type CaptionCopy} from './timing.ts';
 
 const problems: string[] = [];
 const must = (ok: boolean, message: string): void => {
@@ -154,6 +154,20 @@ const shotKeys = [...media.slice(media.indexOf('export const SHOTS')).matchAll(/
 for (const {file, text} of sources.filter((s) => s.file.startsWith('src/scenes/') && s.file !== 'src/scenes/ColdOpen.tsx')) {
   const line = text.split('\n').findIndex((l) => /<(Series|Sequence)\b/.test(l));
   must(line < 0, `${file}:${line + 1} changes its picture inside a beat. Make each shot its own beat in BEATS (timing.ts), so the pacing check counts the cut.`);
+}
+
+// The console walk-through keeps every operation (owner, v5): six steps in one shot, each with a caption pinned to its start.
+const stepPins = Object.values(PINS['how-to-use'] ?? {}).filter(([beat]) => beat === 'console').map(([, at]) => Math.round(at * FPS));
+must(
+  CONSOLE_STEPS.length === 6 && stepPins.join(' ') === CONSOLE_STEPS.slice(1).join(' '),
+  `how-to-use: the console walk-through must keep its six steps, each with a caption pinned to its start. CONSOLE_STEPS (timing.ts) is [${CONSOLE_STEPS.join(', ')}], but the console captions are pinned at [0, ${stepPins.join(', ')}]. Restore the missing step or pin in timing.ts; do not drop a step to save time.`,
+);
+// Nobody has confirmed why the Wi-Fi dropped (FACTS.md). Where the copy names a cause, the picture must tag it as suspected.
+if (/can add noise/i.test(copyText)) {
+  must(
+    /WIFI\.suspected/.test(sources.find((s) => s.file === 'src/scenes/Hardware.tsx')!.text) && /suspected: '[^']*not yet confirmed/i.test(sources.find((s) => s.file === 'src/labels.ts')!.text),
+    'copy.json names a cause for the Wi-Fi drop-outs, but Hardware.tsx does not show the "Suspected · not yet confirmed" tag (WIFI.suspected in labels.ts). Show the tag with that caption, or remove the cause from the copy.',
+  );
 }
 
 for (const key of shotKeys) must(new RegExp(`SHOTS\\.${key}\\b`).test(scenesText), `media.ts: SHOTS.${key} is not used by any scene. Use it or delete it.`);

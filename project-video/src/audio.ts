@@ -111,7 +111,7 @@ export const passGain = (passes: Pass[], i: number, t: number, filmSeconds: numb
 export const SFX = {
   /** Chapter card, as it comes on. */
   whoosh: {file: 'media/sfx/mixkit-air-woosh-1489.wav', filePeak: -1.5, peak: -18},
-  /** How-to-use, as the spotlight lands. */
+  /** How-to-use, as the highlight lands on each area; end-to-end, at "Motion detected". */
   click: {file: 'media/sfx/kenney-click_001.ogg', filePeak: -4.4, peak: -21},
   /** Verification, while the hashes type on. */
   tick: {file: 'media/sfx/kenney-tick_001.ogg', filePeak: -3.0, peak: -25},

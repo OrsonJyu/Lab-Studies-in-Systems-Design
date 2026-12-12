@@ -87,3 +87,14 @@ The owner found v3.3 too busy and too fast. Shots are fewer and longer, so some 
 - `camera` `day-night-1`: "simulated 9 Dec" (one word shorter, so the light-switch clip plays at its own speed).
 - `end-to-end`: agenda has three entries (Live tracking, Recorded clip, MongoDB and SHA-256); the record and the hash check share one frame. Card `clip-preroll` is gone; the pre-roll is in the caption.
 
+## W1 edits for v5 (12 Dec)
+
+The owner found v4 had cut too much. The content is back, shown inside longer shots instead of more cuts.
+
+- `overview`: `docker-storage` is back.
+- `how-to-use`: six console steps in one shot, each with its caption and step card: `open-console`, `pick-camera` and `board-strip` (both back), `read-timeline`, `open-clip`, and the new `all-clips` ("All clips lists every saved clip from all three cameras."). The step cards are numbered 1 to 7; the thermal page is step 7.
+- `hardware`, Wi-Fi: four captions tell it as a story. `wifi-test-1` setup (10 Dec photo), `wifi-test-2` symptom, `wifi-test-3` suspected cause, `wifi-test-4` fix (11 Dec). FACTS.md gives the symptom and the fix and no cause, so the cause is worded as a general fact about USB 3.0 disks and the picture tags it "Suspected · not yet confirmed". Card `wifi-test-compare` is gone; the drawn labels are in `src/labels.ts` (`WIFI`).
+- `thermal`: `pipeline-2` carries v3.3's second hand-test sentence ("Frames reach Node-RED on ROCK; the browser shows the live heatmap."). It sits on the data-path diagram, which draws exactly that, because the hand clip has only 4.6 s of usable footage and plays at its own speed. `hand-test-1` is "Live test under MLX90642: hand standing in for the gecko." (one word shorter than v3.3, to fit that shot). `history-query-1` and `history-query-2` are back as two sentences.
+- `end-to-end`: agenda is "Phone and console, side by side" and "MongoDB and SHA-256". `live-1` and `clip-2` run over the side-by-side shot; its panel labels, clock label and callouts are in `src/labels.ts` (`SPLIT`).
+- Every caption of eight words or more now asks for exactly the time reading takes at 2.5 words a second, no more: that is what paid for the restored sentences.
+

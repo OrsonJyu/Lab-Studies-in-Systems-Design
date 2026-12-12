@@ -21,30 +21,37 @@ const [cut1, cut2, cut3] = MUSIC.coldOpenCuts.map((beat) => Math.round(beatTime(
  */
 export const BEATS = {
   'cold-open': {gecko: cut1, thermal: cut2 - cut1, rock: cut3 - cut2},
-  title: {title: 144},
-  overview: {map: 282, agenda: 105},
-  'how-to-use': {console: 192, timeline: 189, clip: 186, thermal: 180},
-  hardware: {intro: CHAPTER, rock: 186, rack: 180, wifiSetup: 324, wifiFixed: 168},
+  title: {title: 132},
+  overview: {map: 396, agenda: 105},
+  'how-to-use': {console: 708, thermal: 180},
+  hardware: {intro: CHAPTER, rock: 186, rack: 180, wifiSetup: 180, wifiProblem: 264, wifiFix: 168},
   camera: {
     intro: CHAPTER,
-    pipeline: 297,
-    detects: 252,
+    pipeline: 198,
+    buffer: 168,
+    detects: 240,
     latency: 252,
-    preRoll: 162,
-    preRollReal: 192,
-    firstRun: 237,
-    thirdRound: 276,
-    flickerBefore: 162,
-    flickerAfter: 150,
-    dayNight: 300,
+    preRoll: 156,
+    preRollReal: 156,
+    firstRun: 219,
+    thirdRound: 252,
+    flickerBefore: 132,
+    flickerAfter: 132,
+    dayNight: 288,
     unitTests: 162,
   },
-  thermal: {intro: CHAPTER, path: 204, readTime: 336, hand: 136, historyQuery: 174, historyPlay: 234},
-  server: {intro: CHAPTER, services: 156, liveBefore: 210, liveAfter: 162, backupResult: 162, backupTimer: 174, heatPeak: 162, heatFix: 198},
-  'end-to-end': {intro: 168, live: 133, popup: 185, record: 239},
-  'open-issues': {lines: 243},
-  ending: {credits: 204},
+  thermal: {intro: CHAPTER, path: 264, readTime: 336, hand: 136, historyQuery: 252, historyPlay: 168},
+  server: {intro: CHAPTER, services: 198, liveWrites: 252, backupResult: 132, backupTimer: 156, heat: 264},
+  'end-to-end': {intro: CHAPTER, split: 330, record: 183},
+  'open-issues': {lines: 204},
+  ending: {credits: 173},
 } as const;
+
+/**
+ * The console walk-through is one shot. These are the frames, counted from its start, at which each of its steps
+ * begins: HowToUse.tsx plays its takes to them and the captions below are pinned to them.
+ */
+export const CONSOLE_STEPS = [0, 114, 234, 354, 474, 582] as const;
 
 /** Pacing (owner, v4): no shot shorter than 3.5 s, and no more than three cuts in any 15 s. The cold open's beat cuts are exempt. */
 export const MIN_BEAT = 105;
@@ -92,9 +99,10 @@ type BeatOf<K extends SceneId> = keyof (typeof BEATS)[K] & string;
  * Which agenda entry (copy.json) each beat shows. A part's captions run across its beats. Beats left out (the chapter card) belong to no part.
  */
 export const PARTS: {[K in SceneId]?: {[B in BeatOf<K>]?: string}} = {
-  hardware: {rock: 'rack', rack: 'rack', wifiSetup: 'wifi-test', wifiFixed: 'wifi-test'},
+  hardware: {rock: 'rack', rack: 'rack', wifiSetup: 'wifi-test', wifiProblem: 'wifi-test', wifiFix: 'wifi-test'},
   camera: {
     pipeline: 'records',
+    buffer: 'records',
     detects: 'detects',
     latency: 'latency',
     preRoll: 'pre-roll',
@@ -109,14 +117,12 @@ export const PARTS: {[K in SceneId]?: {[B in BeatOf<K>]?: string}} = {
   thermal: {path: 'pipeline', readTime: 'read-time', hand: 'hand-test', historyQuery: 'history-query', historyPlay: 'history-query'},
   server: {
     services: 'services',
-    liveBefore: 'live-writes',
-    liveAfter: 'live-writes',
+    liveWrites: 'live-writes',
     backupResult: 'backup-restore',
     backupTimer: 'backup-restore',
-    heatPeak: 'overheating',
-    heatFix: 'overheating',
+    heat: 'overheating',
   },
-  'end-to-end': {live: 'live', popup: 'clip', record: 'database'},
+  'end-to-end': {split: 'live', record: 'database'},
 };
 
 export const partOf = (id: SceneId, beat: string): string | undefined => (PARTS[id] as Record<string, string> | undefined)?.[beat];
@@ -129,13 +135,23 @@ export const PINS: {[K in SceneId]?: Record<string, readonly [BeatOf<K>, number]
   // With the first cut and the music.
   'cold-open': {hook: ['gecko', 3.1]},
   // After the title has finished arriving.
-  title: {tagline: ['title', 2]},
+  title: {tagline: ['title', 1.6]},
   // Where a part has one caption per shot, each caption comes on with its shot.
-  'how-to-use': {'read-timeline': ['timeline', 0.2], 'open-clip': ['clip', 0.2], 'open-thermal': ['thermal', 0.2]},
-  hardware: {'rack-2': ['rack', 0.2], 'wifi-test-3': ['wifiFixed', 0.2]},
-  camera: {'pre-roll-3': ['preRollReal', 0.2], 'false-triggers-3': ['thirdRound', 0.2], 'flicker-2': ['flickerAfter', 0.2]},
+  'how-to-use': {
+    'pick-camera': ['console', CONSOLE_STEPS[1] / FPS],
+    'board-strip': ['console', CONSOLE_STEPS[2] / FPS],
+    'read-timeline': ['console', CONSOLE_STEPS[3] / FPS],
+    'open-clip': ['console', CONSOLE_STEPS[4] / FPS],
+    'all-clips': ['console', CONSOLE_STEPS[5] / FPS],
+    'open-thermal': ['thermal', 0.2],
+  },
+  // The Wi-Fi story: the symptom, then the suspected cause in the same shot, then the fix.
+  hardware: {'rack-2': ['rack', 0.2], 'wifi-test-2': ['wifiProblem', 0.2], 'wifi-test-3': ['wifiProblem', 4.2], 'wifi-test-4': ['wifiFix', 0.2]},
+  camera: {'records-2': ['buffer', 0.2], 'pre-roll-3': ['preRollReal', 0.2], 'false-triggers-3': ['thirdRound', 0.2], 'flicker-2': ['flickerAfter', 0.2]},
   thermal: {'history-query-3': ['historyPlay', 0.2]},
-  server: {'live-writes-2': ['liveAfter', 0.2], 'backup-restore-3': ['backupTimer', 0.2], 'overheating-2': ['heatFix', 0.2]},
+  server: {'backup-restore-3': ['backupTimer', 0.2]},
+  // With the third stretch of the side-by-side shot, where the clip opens.
+  'end-to-end': {'clip-2': ['split', 7]},
 };
 
 /** Captions a scene sets itself (as a title, a tag or a list), so they never show as captions: their ids, or all of them. */

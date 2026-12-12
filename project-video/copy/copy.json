@@ -141,7 +141,7 @@
           "id": "backbone-scope",
           "part": null,
           "text": "Team 02 runs the data backbone:\nserver, cameras, thermal sensor, wiring.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.4,
           "factRefs": [
             "Team and project: scope"
           ]
@@ -150,10 +150,20 @@
           "id": "sensors-to-rock",
           "part": null,
           "text": "Three IP cameras and one thermal sensor\nfeed the ROCK 4C+.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.4,
           "factRefs": [
             "02 IP cameras: streams",
             "03 Thermal camera: architecture",
+            "01 Hardware integration: rack"
+          ]
+        },
+        {
+          "id": "docker-storage",
+          "part": null,
+          "text": "Docker runs Node-RED and MongoDB.\nClips save to 2 TB.",
+          "minSeconds": 4.0,
+          "factRefs": [
+            "04 Shared server: docker",
             "01 Hardware integration: rack"
           ]
         }
@@ -231,6 +241,25 @@
           "id": "open-console",
           "part": null,
           "text": "Open /dashboard/camera in the browser.\nThree live views appear.",
+          "minSeconds": 3.6,
+          "factRefs": [
+            "02 IP cameras: console"
+          ]
+        },
+        {
+          "id": "pick-camera",
+          "part": null,
+          "text": "Pick any camera to focus\nits live view and controls.",
+          "minSeconds": 4.0,
+          "factRefs": [
+            "02 IP cameras: streams",
+            "02 IP cameras: console"
+          ]
+        },
+        {
+          "id": "board-strip",
+          "part": null,
+          "text": "Check the board strip, top right:\nCPU, temperature, load, memory.",
           "minSeconds": 4.0,
           "factRefs": [
             "02 IP cameras: console"
@@ -250,10 +279,19 @@
           "id": "open-clip",
           "part": null,
           "text": "Click a marker to play its clip,\npre-roll included.",
-          "minSeconds": 5.0,
+          "minSeconds": 3.6,
           "factRefs": [
             "02 IP cameras: console",
             "02 IP cameras: pipeline"
+          ]
+        },
+        {
+          "id": "all-clips",
+          "part": null,
+          "text": "All clips lists every saved clip\nfrom all three cameras.",
+          "minSeconds": 4.0,
+          "factRefs": [
+            "02 IP cameras: console"
           ]
         },
         {
@@ -271,9 +309,31 @@
           "id": "step-console",
           "part": null,
           "kind": "step",
-          "number": "01",
-          "label": "Camera console",
+          "number": "1",
+          "label": "Live views",
           "note": "Open /dashboard/camera in browser",
+          "factRefs": [
+            "02 IP cameras: console"
+          ]
+        },
+        {
+          "id": "step-live",
+          "part": null,
+          "kind": "step",
+          "number": "2",
+          "label": "Switch camera",
+          "note": "3 cameras plus Start/Stop control",
+          "factRefs": [
+            "02 IP cameras: console"
+          ]
+        },
+        {
+          "id": "step-board-strip",
+          "part": null,
+          "kind": "step",
+          "number": "3",
+          "label": "Board status",
+          "note": "CPU, temperature, load, memory",
           "factRefs": [
             "02 IP cameras: console"
           ]
@@ -282,7 +342,7 @@
           "id": "step-timeline",
           "part": null,
           "kind": "step",
-          "number": "02",
+          "number": "4",
           "label": "Timeline",
           "note": "Each marker is a motion clip",
           "factRefs": [
@@ -293,9 +353,20 @@
           "id": "step-clip",
           "part": null,
           "kind": "step",
-          "number": "03",
+          "number": "5",
           "label": "Clip playback",
           "note": "Video with pre-roll",
+          "factRefs": [
+            "02 IP cameras: console"
+          ]
+        },
+        {
+          "id": "step-all-clips",
+          "part": null,
+          "kind": "step",
+          "number": "6",
+          "label": "All clips",
+          "note": "Every saved clip",
           "factRefs": [
             "02 IP cameras: console"
           ]
@@ -304,8 +375,8 @@
           "id": "step-thermal",
           "part": null,
           "kind": "step",
-          "number": "04",
-          "label": "Thermal heatmap",
+          "number": "7",
+          "label": "Thermal page",
           "note": "32×24 live field in browser",
           "factRefs": [
             "03 Thermal camera: architecture"
@@ -346,7 +417,7 @@
           "id": "rack-1",
           "part": "rack",
           "text": "The rack holds the ROCK 4C+,\nits fan, and a 2 TB disk.",
-          "minSeconds": 5.0,
+          "minSeconds": 5.2,
           "factRefs": [
             "01 Hardware integration: rack"
           ]
@@ -355,7 +426,7 @@
           "id": "rack-2",
           "part": "rack",
           "text": "The disk connects over USB 3.0.\nAll IP cameras wire into the router.",
-          "minSeconds": 5.0,
+          "minSeconds": 5.2,
           "factRefs": [
             "01 Hardware integration: rack"
           ]
@@ -363,8 +434,8 @@
         {
           "id": "wifi-test-1",
           "part": "wifi-test",
-          "text": "10 Dec setup: ROCK and 2 TB disk\non one plate, near the router.",
-          "minSeconds": 5.0,
+          "text": "10 Dec: ROCK and USB 3.0 disk on one board,\nnext to the router.",
+          "minSeconds": 5.6,
           "factRefs": [
             "01 Hardware integration: interference test (slide 43)"
           ]
@@ -372,8 +443,8 @@
         {
           "id": "wifi-test-2",
           "part": "wifi-test",
-          "text": "Result: the ROCK lost its Wi-Fi link;\na laptop nearby still connected.",
-          "minSeconds": 4.5,
+          "text": "The 2.4 GHz Wi-Fi kept dropping;\nwired links kept working.",
+          "minSeconds": 4.0,
           "factRefs": [
             "01 Hardware integration: interference test (slide 43)"
           ]
@@ -381,8 +452,17 @@
         {
           "id": "wifi-test-3",
           "part": "wifi-test",
+          "text": "USB 3.0 disks can add noise\nin the 2.4 GHz band.",
+          "minSeconds": 4.4,
+          "factRefs": [
+            "01 Hardware integration: interference test (slide 43)"
+          ]
+        },
+        {
+          "id": "wifi-test-4",
+          "part": "wifi-test",
           "text": "Fix, 11 Dec: disk on the lowest shelf.\nThe Wi-Fi link works again.",
-          "minSeconds": 5.0,
+          "minSeconds": 5.2,
           "factRefs": [
             "01 Hardware integration: interference test (slide 43)"
           ]
@@ -417,18 +497,6 @@
           "note": "IP cameras wired directly",
           "factRefs": [
             "01 Hardware integration: rack"
-          ]
-        },
-        {
-          "id": "wifi-test-compare",
-          "part": "wifi-test",
-          "kind": "compare",
-          "label": "Wi-Fi link test",
-          "before": "Disk beside ROCK: fails",
-          "after": "Disk on lowest shelf: works",
-          "note": "Cause not yet confirmed",
-          "factRefs": [
-            "01 Hardware integration: interference test (slide 43)"
           ]
         }
       ],
@@ -496,7 +564,7 @@
           "id": "records-1",
           "part": "records",
           "text": "Each camera sends 2560×1440 and 800×448.\nSub stream uses ~3.6% of 6 cores.",
-          "minSeconds": 5.5,
+          "minSeconds": 5.2,
           "factRefs": [
             "02 IP cameras: streams",
             "02 IP cameras: cpu"
@@ -525,7 +593,7 @@
           "id": "detects-2",
           "part": "detects",
           "text": "Changes ≥30% count as light.\nWhole-box motion starts recording.",
-          "minSeconds": 4.0,
+          "minSeconds": 3.6,
           "factRefs": [
             "02 IP cameras: detection steps"
           ]
@@ -552,7 +620,7 @@
           "id": "pre-roll-2",
           "part": "pre-roll",
           "text": "Clips kept 3.70–4.65 s on 5 Nov,\nand 4.962 s at night.",
-          "minSeconds": 5.0,
+          "minSeconds": 4.8,
           "factRefs": [
             "02 IP cameras: hand test (5 Nov)",
             "02 IP cameras: night hand clip"
@@ -562,7 +630,7 @@
           "id": "pre-roll-3",
           "part": "pre-roll",
           "text": "Real gecko, enclosure, 12 Dec:\nthe clip keeps 4.151 s of pre-roll.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.8,
           "factRefs": [
             "System verification: enclosure replay (12 Dec)"
           ]
@@ -571,7 +639,7 @@
           "id": "false-triggers-1",
           "part": "false-triggers",
           "text": "First run, 5 Nov, early build:\nfull-frame rule, empty, ~2.5 h.",
-          "minSeconds": 5.0,
+          "minSeconds": 4.4,
           "factRefs": [
             "System verification: false-trigger history"
           ]
@@ -589,7 +657,7 @@
           "id": "false-triggers-3",
           "part": "false-triggers",
           "text": "Third on-site round, 5 Nov:\nhand 8 s; toy gecko, on site.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.8,
           "factRefs": [
             "System verification: false-trigger history",
             "Team and project: stand-ins"
@@ -599,7 +667,7 @@
           "id": "false-triggers-4",
           "part": "false-triggers",
           "text": "Result: hand ignored;\nall 3 toy-gecko moves recorded.",
-          "minSeconds": 4.0,
+          "minSeconds": 3.2,
           "factRefs": [
             "System verification: false-trigger history",
             "Team and project: stand-ins"
@@ -627,7 +695,7 @@
           "id": "day-night-1",
           "part": "day-night",
           "text": "Day and night, simulated 9 Dec:\nthe room light switches on mid-event.",
-          "minSeconds": 5.0,
+          "minSeconds": 4.8,
           "factRefs": [
             "System verification: day/night test, simulated"
           ]
@@ -636,7 +704,7 @@
           "id": "day-night-2",
           "part": "day-night",
           "text": "Result: logged as an environment change,\nnot a new motion clip.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.4,
           "factRefs": [
             "System verification: day/night test, simulated"
           ]
@@ -981,7 +1049,16 @@
           "id": "pipeline-1",
           "part": "pipeline",
           "text": "MLX90642 reads 32×24 (768 values).\nESP32-C3 sends frames via WebSocket.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.0,
+          "factRefs": [
+            "03 Thermal camera: architecture"
+          ]
+        },
+        {
+          "id": "pipeline-2",
+          "part": "pipeline",
+          "text": "Frames reach Node-RED on ROCK;\nthe browser shows the live heatmap.",
+          "minSeconds": 4.4,
           "factRefs": [
             "03 Thermal camera: architecture"
           ]
@@ -990,7 +1067,7 @@
           "id": "read-time-1",
           "part": "read-time",
           "text": "Read-time test, 5 Nov to tuning:\nI²C raised from 100 to 400 kHz.",
-          "minSeconds": 5.0,
+          "minSeconds": 5.2,
           "factRefs": [
             "03 Thermal camera: read time (slide 20)"
           ]
@@ -999,7 +1076,7 @@
           "id": "read-time-2",
           "part": "read-time",
           "text": "Array reads fell from 489 ms\nto 157–162 ms, inside a 250 ms cycle.",
-          "minSeconds": 5.5,
+          "minSeconds": 5.6,
           "factRefs": [
             "03 Thermal camera: read time (slide 20)"
           ]
@@ -1007,7 +1084,7 @@
         {
           "id": "hand-test-1",
           "part": "hand-test",
-          "text": "Hand test: the browser shows\nthe live heatmap from ROCK.",
+          "text": "Live test under MLX90642:\nhand standing in for the gecko.",
           "minSeconds": 4.0,
           "factRefs": [
             "Team and project: stand-ins",
@@ -1017,8 +1094,18 @@
         {
           "id": "history-query-1",
           "part": "history-query",
-          "text": "History query, 3 Dec: 61 frames returned,\neach with 768 temperature values.",
-          "minSeconds": 4.5,
+          "text": "History query test on 3 Dec,\nreading selected frames from MongoDB.",
+          "minSeconds": 4.4,
+          "factRefs": [
+            "03 Thermal camera: architecture",
+            "03 Thermal camera: history query (3 Dec)"
+          ]
+        },
+        {
+          "id": "history-query-2",
+          "part": "history-query",
+          "text": "Result: 61 frames returned,\neach with 768 temperature values.",
+          "minSeconds": 3.6,
           "factRefs": [
             "03 Thermal camera: history query (3 Dec)"
           ]
@@ -1027,7 +1114,7 @@
           "id": "history-query-3",
           "part": "history-query",
           "text": "Playback test: 205 frames from 11 Dec\nreplayed at 4× in the browser.",
-          "minSeconds": 5.0,
+          "minSeconds": 5.2,
           "factRefs": [
             "03 Thermal camera: history capture (12 Dec)"
           ]
@@ -1155,7 +1242,7 @@
           "id": "services-1",
           "part": "services",
           "text": "Docker runs MongoDB 4.4.18 (sd5531)\nand 19 shared Node-RED tabs.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.0,
           "factRefs": [
             "04 Shared server: docker",
             "04 Shared server: flows"
@@ -1165,7 +1252,7 @@
           "id": "live-writes-1",
           "part": "live-writes",
           "text": "Live write check, 9 Dec:\nread-only shell watching MongoDB.",
-          "minSeconds": 4.0,
+          "minSeconds": 3.6,
           "factRefs": [
             "04 Shared server: live data"
           ]
@@ -1183,7 +1270,7 @@
           "id": "backup-restore-2",
           "part": "backup-restore",
           "text": "Backup: 46 s, SHA-256 checked.\nRestore: 15/15 collections, 112,022 docs.",
-          "minSeconds": 5.0,
+          "minSeconds": 4.0,
           "factRefs": [
             "04 Shared server: backup",
             "04 Shared server: restore"
@@ -1193,7 +1280,7 @@
           "id": "backup-restore-3",
           "part": "backup-restore",
           "text": "The 04:00 backup still runs daily:\nlast run 12 Dec, result success.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.8,
           "factRefs": [
             "System verification: backup still runs daily (12 Dec)"
           ]
@@ -1202,7 +1289,7 @@
           "id": "overheating-1",
           "part": "overheating",
           "text": "9 Dec 09:33 overheating:\nCPU hit 105 °C, board shut down.",
-          "minSeconds": 4.5,
+          "minSeconds": 4.4,
           "factRefs": [
             "04 Shared server: overheating"
           ]
@@ -1311,12 +1398,7 @@
       "agenda": [
         {
           "id": "live",
-          "label": "Live tracking",
-          "kind": "function"
-        },
-        {
-          "id": "clip",
-          "label": "Recorded clip",
+          "label": "Phone and console, side by side",
           "kind": "function"
         },
         {
@@ -1337,9 +1419,9 @@
         },
         {
           "id": "clip-2",
-          "part": "clip",
+          "part": "live",
           "text": "Clip 20261212-130652-8f679b keeps\n4.151 s of pre-roll.",
-          "minSeconds": 4.0,
+          "minSeconds": 3.0,
           "factRefs": [
             "System verification: enclosure replay (12 Dec)"
           ]
@@ -1357,7 +1439,7 @@
           "id": "sha256-1",
           "part": "database",
           "text": "MP4 and MongoDB share the exact\nSHA-256: adccc9c2…4ea76.",
-          "minSeconds": 4.0,
+          "minSeconds": 3.2,
           "factRefs": [
             "System verification: enclosure replay (12 Dec)"
           ]
@@ -1391,7 +1473,7 @@
           "id": "rock-hangs",
           "part": null,
           "text": "ROCK hang cause is unknown;\nreboot test remains.",
-          "minSeconds": 3.5,
+          "minSeconds": 3.2,
           "factRefs": [
             "Still open: rock hangs"
           ]
@@ -1409,7 +1491,7 @@
           "id": "no-real-gecko",
           "part": null,
           "text": "No night recording\nof the real gecko yet.",
-          "minSeconds": 2.5,
+          "minSeconds": 3.2,
           "factRefs": [
             "Still open: real gecko"
           ]

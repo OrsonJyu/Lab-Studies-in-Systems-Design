@@ -24,8 +24,8 @@ export const SHOTS = {
   nightHandRuler: shot('night-hand-19khz.mp4', 1.6, 7.1),
   nightHandAfter: shot('night-hand-19khz.mp4', 4.5, 9.6),
   // The room light comes on at 23.5 s (index.json, day_night_transition); the picture settles again by 24.9 s.
-  // The take starts just after the light went off (the picture is black from 15.0 to 16.2 s), so the switch falls 7.5 s in.
-  nightLightSwitch: shot('night-hand-19khz.mp4', 16.0, 26.1),
+  // The take starts just after the light went off (the picture is black from 15.0 to 16.2 s), so the switch falls 7.1 s in.
+  nightLightSwitch: shot('night-hand-19khz.mp4', 16.4, 26.1),
   thermalHandOpen: shot('raw-thermal-hand.mp4', 5.9, 8.5),
   thermalHand: shot('raw-thermal-hand.mp4', 5.4, 10.0),
   rockOpen: shot('raw-rock-router-hdd-masked.mp4', 0.4, 4.2),
@@ -33,16 +33,16 @@ export const SHOTS = {
   // One frame of the owner's 12 Dec pan over the rack: the disk dock on the lowest shelf. The pan is steady for only
   // 1.5 s here and no mask box is in frame (the router's label is boxed out before 4.3 s and from 9 s).
   rackStill: still('ev-rack-pan-20261212.mp4', 5.9),
+  // The desk replay names each phase in its own status strip: pre-roll already in RAM (to 5.1 s), then motion.
+  ringBuffer: shot('a3-ring-buffer-timeline.mp4', 2.0, 7.7),
   toyGecko: shot('a3-toy-gecko-box.mp4', 3.4, 13.6),
   handVsToy: shot('a3-hand-vs-toy-gecko.mp4', 4, 13.3),
-  // The count appears 4.7 s into this take.
-  mongoBefore: shot('a5-mongodb.mp4', 46.8, 54.4, 1.1),
-  mongoAfter: shot('a5-mongodb.mp4', 57.8, 61.5),
+  // The read-only mongosh take: the count appears at 51.5 s, and again, higher, in the output from 57.8 s.
+  mongo: shot('a5-mongodb.mp4', 46.8, 61.5),
   nodeRedTabs: shot('a5-server.mp4', 26.6, 29.2),
   // The English console, recorded 11 Dec (screens/README.md lists what happens when).
-  consoleOpen: shot('screens/camera-console.mp4', 1.0, 7.4),
-  consoleTimeline: shot('screens/camera-console.mp4', 17.4, 23.9),
-  consoleClip: shot('screens/camera-console.mp4', 24.8, 31.2),
+  // HowToUse.tsx walks through it in one shot and says which seconds each step plays.
+  console: shot('screens/camera-console.mp4', 0, 50.6),
   // The thermal pages as recorded on 12 Dec. Their labels are Chinese; the owner accepted that for these two clips only.
   thermalLivePage: shot('ev-thermal-live-page.mp4', 0.5, 14.5),
   thermalHistoryPage: shot('ev-thermal-history-4x.mp4', 1, 15),
@@ -53,14 +53,20 @@ export const SHOTS = {
   // The real gecko in the enclosure, 12 Dec: the owner's phone take. A range with no mask box in frame; enlarged so the
   // wall sign behind the enclosure (it has Chinese on it) stays out.
   geckoRail: {...shot('ev-gecko-enclosure-20261212.mp4', 21.1, 24.2), zoom: 1.5, origin: '60% 85%'},
-  // The same take, pointed at the laptop: enlarged to the console under the box that covers the browser's top bar.
-  geckoConsole: {...shot('ev-gecko-enclosure-20261212.mp4', 43.5, 48), zoom: 2.4, origin: '40% 48%'},
-  // The popup's clip starts playing at 70.95 s, as the crossfade into this shot ends.
-  geckoPopup: {...shot('ev-gecko-enclosure-20261212.mp4', 70.55, 76.8), zoom: 2, origin: '65% 61%'},
+  // The same take and the laptop's own screen recording of those seconds, side by side in EndToEnd.tsx (see SYNC).
+  geckoPhone: shot('ev-gecko-enclosure-20261212.mp4', 12.3, 74.3),
+  geckoScreen: shot('ev-screen-console-20261212-130638.mp4', 13.6, 75.6),
   // The recorder's own clip of that event, 20261212-130652-8f679b. First motion is logged 4.151 s in.
   geckoEvent: shot('gecko-real/gecko-enclosure-event-20261212.mp4', 0, 8.4),
   mongoEvent: shot('ev-mongodb-gecko-event.mp4', 0, 6),
 } as const;
+
+/**
+ * How the phone take and the screen recording of 12 Dec line up (public/media/sync-20261212.json): the same moment is
+ * `offset` seconds later in the screen recording. The console draws its first tracking box, and its recording badge,
+ * 15.2 s into the screen recording; the recorder logged that first motion at 13:06:52.333 HKT on the ROCK.
+ */
+export const SYNC = {offset: 1.3, motionAt: 15.2, motionClock: 13 * 3600 + 6 * 60 + 52.333} as const;
 
 /** The part of the live thermal page that has anything on it, in recording pixels. */
 export const THERMAL_LIVE_PAGE = [0, 0, 1920, 880] as const;
@@ -102,7 +108,6 @@ export const DROPPED = {
   'raw-undershelf-wiring.mp4': 'portrait phone clip; was one of four small cards',
   'raw-router-conduit-masked.mp4': 'portrait phone clip with a mask box over the router label',
   'raw-ip-camera-mount-masked.mp4': 'portrait phone clip; was one of four small cards',
-  'a3-ring-buffer-timeline.mp4': 'repeats what the pipeline diagram already shows',
   'a3-toy-gecko-raw.mp4': 'same scene as the tracking replay, without the boxes',
   'ev-handtest-1.mp4': '5 Nov phone filming a screen: blurry, Chinese early build',
   'ev-handtest-2.mp4': '5 Nov phone filming a screen: blurry, Chinese early build',
@@ -112,6 +117,7 @@ export const DROPPED = {
   'gecko-real/gecko-20261112-hand-supported.mp4': '12 Nov desk test, replaced by the 12 Dec enclosure material',
   'gecko-real/gecko-20261112-edge-entry.mp4': '12 Nov desk test, replaced by the 12 Dec enclosure material',
   'gecko-real/gecko-20261112-table-crawl.mp4': '12 Nov desk test, replaced by the 12 Dec enclosure material',
+  'ev-screen-console-20261212-130501.mp4': 'an earlier hand test; the 13:06:38 recording is the one that runs with the phone take',
   'images/photo-router-disk-apart.jpg': 'an earlier bench setup, not part of the Wi-Fi test',
   'images/photo-rack-router-masked.jpg': 'mask box over the router label',
   'images/photo-console-20261204.png': 'the old Chinese console',

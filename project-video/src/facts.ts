@@ -19,4 +19,6 @@ export const FACTS = {
   /** Array read time in ms: before and after raising the I²C clock, and the cycle it has to fit in. */
   thermalRead: {before: 489, after: [157, 162], cycle: 250},
   thermalGrid: {cols: 32, rows: 24, values: 768},
+  /** Frames the 3 Dec history query returned. */
+  historyFrames: 61,
 } as const;

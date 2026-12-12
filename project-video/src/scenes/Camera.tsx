@@ -65,6 +65,13 @@ export const Camera: React.FC = () => {
         parts={{
           intro: <Agenda scene="camera" />,
           pipeline: <Pipeline />,
+          // How pre-roll works: the desk replay names each phase in its own status strip, pre-roll already in RAM, then motion.
+          buffer: (
+            <Stage>
+              <Clip shot={SHOTS.ringBuffer} push={0} />
+              <SlotTag label={c('detects-toy-label').label} />
+            </Stage>
+          ),
           // The toy gecko with the tracker's boxes. The replay's own status strip is cut off at the foot of the proxy;
           // the taller inner box crops just above it.
           detects: (
@@ -142,7 +149,7 @@ export const Camera: React.FC = () => {
               }
               result={c('day-night-result')}
               // As the light comes on (see SHOTS.nightLightSwitch).
-              resultAt={240}
+              resultAt={228}
             />
           ),
           unitTests: (

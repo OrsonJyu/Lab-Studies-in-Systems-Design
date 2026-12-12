@@ -66,6 +66,8 @@ const DataPath: React.FC = () => {
   const cell = 18;
   const [gx, gy] = [M, 190];
   const mid = gy + (rows * cell) / 2;
+  // Node-RED's two outputs arrive with the sentence about them.
+  const out = captionAt('thermal', 'pipeline-2', 'path');
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
@@ -85,13 +87,34 @@ const DataPath: React.FC = () => {
         </g>
         <Flow from={[gx + cols * cell + 8, mid]} to={[772, mid]} on={ramp(frame, 24)} />
         <Flow from={[1022, mid]} to={[1172, mid]} on={ramp(frame, 44)} label={THERMAL_PATH.edges[0]} />
-        <Flow from={[1297, mid + 48]} to={[1297, 572]} on={ramp(frame, 64)} />
-        <Flow from={[1422, mid]} to={[1574, mid]} on={ramp(frame, 84)} label={THERMAL_PATH.edges[1]} />
+        <Flow from={[1297, mid + 48]} to={[1297, 572]} on={ramp(frame, out)} />
+        <Flow from={[1422, mid]} to={[1574, mid]} on={ramp(frame, out + 30)} label={THERMAL_PATH.edges[1]} />
         <Box x={772} y={mid - 48} w={250} title={THERMAL_PATH.nodes[0]} on={ramp(frame, 24)} />
         <Box x={1172} y={mid - 48} w={250} title={THERMAL_PATH.nodes[1]} on={ramp(frame, 44)} />
-        <Box x={1082} y={572} w={430} title={THERMAL_PATH.browser} on={ramp(frame, 64)} />
-        <Box x={1574} y={mid - 48} w={250} title={THERMAL_PATH.nodes[2]} on={ramp(frame, 84)} />
+        <Box x={1082} y={572} w={430} title={THERMAL_PATH.browser} on={ramp(frame, out)} />
+        <Box x={1574} y={mid - 48} w={250} title={THERMAL_PATH.nodes[2]} on={ramp(frame, out + 30)} />
       </svg>
+    </AbsoluteFill>
+  );
+};
+
+/** The 3 Dec query has no recording: its frames fill in one by one while the caption says what was read, then the count. */
+const HistoryQuery: React.FC = () => {
+  const frame = useCurrentFrame();
+  const result = card('thermal', 'history-query-result');
+  const done = captionAt('thermal', 'history-query-2', 'historyQuery');
+  const read = Math.floor(FACTS.historyFrames * Math.min(1, Math.max(0, (frame - 12) / (done - 24))));
+  return (
+    <AbsoluteFill style={{backgroundColor: C.bg}}>
+      <div style={{position: 'absolute', left: M, top: 150, width: 1040}}>
+        <div style={{...type.eyebrow, opacity: ramp(frame, 0)}}>{result.label}</div>
+        <div style={{display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 24}}>
+          {Array.from({length: FACTS.historyFrames}, (_, i) => (
+            <div key={i} style={{width: 54, height: 40, borderRadius: 6, backgroundColor: i < read ? C.orange : C.panel, opacity: i < read ? 0.85 : 1, border: `1px solid ${C.hairline}`}} />
+          ))}
+        </div>
+      </div>
+      <Metric card={result} at={done} size={120} style={{position: 'absolute', left: M, top: 470, width: 860}} />
     </AbsoluteFill>
   );
 };
@@ -136,13 +159,9 @@ export const Thermal: React.FC = () => (
         path: <DataPath />,
         readTime: <ReadTime />,
         hand: <Hand />,
-        // 3 Dec as its number only; then the 12 Dec recording of the playback page. Each shot's picture and caption
+        // 3 Dec as its count only; then the 12 Dec recording of the playback page. Each shot's picture and caption
         // name the same query.
-        historyQuery: (
-          <AbsoluteFill style={{backgroundColor: C.bg}}>
-            <Metric card={card('thermal', 'history-query-result')} at={6} size={120} style={{position: 'absolute', left: M, top: 150, width: 860}} />
-          </AbsoluteFill>
-        ),
+        historyQuery: <HistoryQuery />,
         historyPlay: (
           <AbsoluteFill style={{backgroundColor: C.bg}}>
             <Crop shot={SHOTS.thermalHistoryPage} rect={[0, 0, 1920, 1080]} width={1408} fallback={EVIDENCE.playback} style={{position: 'absolute', left: 256, top: 136}} />

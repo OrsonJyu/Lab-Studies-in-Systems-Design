@@ -11,7 +11,8 @@ export const Captions: React.FC<{scene: SceneId}> = ({scene}) => {
     ...caption,
     opacity: Math.min(ramp(frame, caption.from, 8), 1 - ramp(frame, caption.to - 8, 8)),
   }));
-  const veil = Math.max(0, ...shown.map((c) => c.opacity));
+  // The veil outlasts each caption by a moment, so it holds steady while one caption hands over to the next.
+  const veil = Math.max(0, ...shown.map((c) => Math.min(ramp(frame, c.from, 8), 1 - ramp(frame, c.to + 8, 8))));
   return (
     <AbsoluteFill>
       <div
