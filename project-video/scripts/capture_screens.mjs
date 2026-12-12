@@ -7,13 +7,15 @@ import { setTimeout as delay } from "node:timers/promises";
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const { chromium } = await import("playwright");
 
-const [address, only] = process.argv.slice(2);
+const [address, only, historyStart = "2026-12-10T21:03:38", historyEnd = "2026-12-10T21:08:38",
+  historySeek = "0", historyPoster = "6"] = process.argv.slice(2);
 if (!address) {
   console.error("Usage: node capture_screens.mjs <Node-RED origin> [take name]");
   process.exit(2);
 }
 const origin = new URL(address).origin;
-const directory = fileURLToPath(new URL("../public/media/screens/", import.meta.url));
+const ownerThermal = only === "thermal-pages";
+const directory = fileURLToPath(new URL(ownerThermal ? "../public/media/" : "../public/media/screens/", import.meta.url));
 const size = { width: 1920, height: 1080 };
 const thermalTitles = { "thermal-live": "Thermal Monitor", "thermal-history": "Thermal History" };
 
@@ -210,6 +212,74 @@ async function thermal(page, begin, hold, name, path) {
     reason: chinese ? `${status}，现网界面为中文，英文版需补拍` : status };
 }
 
+function hongKongNow() {
+  return new Date().toLocaleString("sv-SE", { timeZone: "Asia/Hong_Kong" });
+}
+
+async function thermalLiveTake(page, begin, hold) {
+  const path = "/dashboard/page1";
+  await open(page, path);
+  await page.getByRole("heading", { name: "实时热图", exact: true }).waitFor({ timeout: 15000 });
+  await page.getByText("正在接收热帧", { exact: true }).waitFor({ timeout: 16000 });
+  const frameLabel = page.getByText("帧号", { exact: true }).first();
+  const frameNumber = () => frameLabel.evaluate(el => {
+    const match = el.parentElement.innerText.match(/帧号\s*(\d+)/);
+    return match ? Number(match[1]) : null;
+  });
+  const started = hongKongNow();
+  const frames = new Set();
+  begin();
+  const until = performance.now() + 15000;
+  while (performance.now() < until) {
+    const frame = await frameNumber();
+    if (frame !== null) frames.add(frame);
+    await hold(0.25);
+  }
+  if (frames.size < 2) throw new Error("页面实时帧号未推进，未保留为实时录屏");
+  const finished = hongKongNow();
+  return { usable: true, path, captured_at_hkt: started, capture_end_hkt: finished,
+    observed_frames: frames.size, stillAt: 7,
+    description: `Live thermal heatmap updating on ${path}, captured ${started}–${finished} HKT; at least ${frames.size} distinct displayed frame IDs.` };
+}
+
+async function thermalHistoryTake(page, begin, hold) {
+  const path = "/dashboard/page2";
+  await open(page, path);
+  await page.getByRole("heading", { name: "历史热图", exact: true }).waitFor({ timeout: 15000 });
+  const fields = page.locator("input[type=datetime-local]");
+  await fields.nth(0).fill(historyStart);
+  await fields.nth(1).fill(historyEnd);
+  await page.getByRole("button", { name: "查询时段", exact: true }).click({ timeout: 15000 });
+  const slider = page.getByRole("slider", { name: "选择历史帧" });
+  const maximum = await slider.evaluate(async el => {
+    const deadline = performance.now() + 12000;
+    while (Number(el.max) < 1 && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    return Number(el.max);
+  });
+  if (maximum < 1 || maximum >= 500) throw new Error("页面历史查询未返回可剪辑的帧序列");
+  await page.getByRole("combobox", { name: "播放速度" }).selectOption("4");
+  const seek = Number(historySeek);
+  if (!Number.isInteger(seek) || seek < 0 || seek > maximum) throw new Error("页面回放入点超出查询结果");
+  await slider.evaluate((el, value) => {
+    el.value = String(value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, seek);
+  const before = Number(await slider.inputValue());
+  const started = hongKongNow();
+  begin();
+  await hold(0.4, "已加载历史热图和查询时段");
+  await page.getByRole("button", { name: "播放", exact: true }).click();
+  await hold(15, "按 4× 实时回放历史热图");
+  const after = Number(await slider.inputValue());
+  if (after <= before) throw new Error("页面回放未向前推进");
+  return { usable: true, path, captured_at_hkt: started, query_start_hkt: historyStart,
+    query_end_hkt: historyEnd, frame_count: maximum + 1, speed: 4,
+    playback_positions: [before + 1, after + 1], stillAt: Number(historyPoster),
+    description: `Thermal history and moving heatmap at 4× on ${path}, captured ${started} HKT; query ${historyStart} to ${historyEnd} HKT returned ${maximum + 1} frames.` };
+}
+
 async function habitat(page, begin, hold) {
   await open(page, "/dashboard/habitat");
   const dashboard = page.locator("#habitat-tab-dashboard");
@@ -300,6 +370,18 @@ async function record(name, take) {
     const duration = Number(execFileSync("ffprobe", [
       "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", stage,
     ]));
+    if (ownerThermal) {
+      const still = `images/${name}.png`;
+      const image = join(temporary, `${name}.png`);
+      execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", String(result.stillAt), "-i", stage,
+        "-frames:v", "1", image], { stdio: "pipe" });
+      await rename(image, join(directory, still));
+      const { stillAt, ...details } = result;
+      await writeFile(join(directory, `${name}.json`), JSON.stringify({ ...details, still,
+        duration_s: Number(duration.toFixed(3)), stable_ranges: [[0, Number(duration.toFixed(3))]],
+        editorial_use: "UI in Chinese, accepted by owner 12 Dec",
+      }, null, 2) + "\n");
+    }
     await rename(stage, join(directory, file));
     return { ...result, file, duration, cues };
   } catch (error) {
@@ -315,21 +397,26 @@ async function record(name, take) {
 
 try {
   await mkdir(directory, { recursive: true });
+  if (ownerThermal) await mkdir(join(directory, "images"), { recursive: true });
   const paths = (!only || only in thermalTitles) ? await thermalPaths().catch(() => ({})) : {};
-  const takes = {
+  const takes = ownerThermal ? {
+    "ev-thermal-live-page": thermalLiveTake,
+    "ev-thermal-history-4x": thermalHistoryTake,
+  } : {
     "camera-console": camera,
     "thermal-live": (page, begin, hold) => thermal(page, begin, hold, "thermal-live", paths["thermal-live"]),
     "thermal-history": (page, begin, hold) => thermal(page, begin, hold, "thermal-history", paths["thermal-history"]),
     "hiding-habitat": habitat,
     "nodered-tab-bar": editor,
   };
-  if (only && !(only in takes)) throw new Error("Unknown take");
+  if (only && !ownerThermal && !(only in takes)) throw new Error("Unknown take");
   const results = {};
   for (const [name, take] of Object.entries(takes)) {
-    if (only && name !== only) continue;
+    if (only && !ownerThermal && name !== only) continue;
     results[name] = await record(name, take);
     console.log(name, JSON.stringify(results[name]));
   }
+  if (ownerThermal && Object.values(results).some(take => !take.usable)) process.exitCode = 1;
   const report = [ "# Team 02 现场录屏", "" ];
   for (const [name, take] of Object.entries(results)) {
     const label = take.file ? `${take.file} · ${take.duration.toFixed(2)} s` : `${name} · 未保留`;

@@ -94,3 +94,20 @@ python3 project-video/scripts/prepare_media.py --only gecko-real
 | `gecko-20261112-table-crawl.mp4` | 14:23:05.581 | 守宫在桌上转向，沿桌面爬到笔记本旁。 | 0–7.0 |
 
 现场录屏的时长、时间点和可用性见 [录屏清单](../public/media/screens/README.md)。
+
+## 12 月 12 日热成像录屏
+
+两条录屏保留原界面。UI in Chinese, accepted by owner 12 Dec。
+
+```sh
+node project-video/scripts/capture_screens.mjs "$NODE_RED_ORIGIN" thermal-pages \
+  2026-12-11T17:20:00 2026-12-11T17:25:00 88 2
+python3 project-video/scripts/prepare_media.py --only thermal-pages
+```
+
+| 素材 | 录制时间（HKT） | 画面与帧数 |
+| --- | --- | --- |
+| `ev-thermal-live-page.mp4` | 2026-12-12 13:03:50–13:04:05 | `/dashboard/page1` 实时热力图，至少观察到 53 个不同帧号。 |
+| `ev-thermal-history-4x.mp4` | 2026-12-12 13:04:19 | `/dashboard/page2` 查询 12 月 11 日 17:20:00–17:25:00 HKT，载入 205 帧，4× 回放游标从第 89 帧推进到第 124 帧。 |
+
+12 月 10 日 21:03:38–21:08:38 的原区间复查返回 215 帧。为拍到清楚的手部热区，录制采用上表的 12 月 11 日时间窗。两张 PNG 见本地 `public/media/images/`，逐秒接触表和稳定区间已写入素材索引。两条 MP4 另存于文件库的 `outcomes/final-demo-video/thermal-pages/`。

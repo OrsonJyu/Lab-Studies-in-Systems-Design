@@ -35,6 +35,7 @@ OWNER_PHOTOS = (
      "Early Chinese console showing the evening timeline on 4 December."),
 )
 FLICKER_PHOTO = "flicker-before-fix-20261209-console-photo.jpg"
+THERMAL_TAKES = ("ev-thermal-live-page", "ev-thermal-history-4x")
 LOCAL_GECKOS = (
     ("20261112-062114-5ee7a7", "gecko-20261112-hand-supported",
      "Daytime CAM01 desk test. A hand brings the live gecko in; it lowers its head over the palm.",
@@ -511,6 +512,22 @@ def retained_take(name, stage):
     return result
 
 
+def thermal_take(stem, stage):
+    details = json.loads((MEDIA / f"{stem}.json").read_text())
+    name = f"{stem}.mp4"
+    path = MEDIA / name
+    stream = probe(path)["streams"][0]
+    width, height = stream["width"], stream["height"]
+    duration = details["duration_s"]
+    if not (MEDIA / details["still"]).is_file():
+        raise ValueError(f"Missing thermal still for {stem}")
+    make_sheet(path, stage / "sheets" / f"{stem}.jpg", duration, width, height)
+    return {key: value for key, value in details.items() if key != "usable"} | {
+        "name": name, "source": f"Node-RED {details['path']}",
+        "width": width, "height": height, "orientation": "landscape",
+    }
+
+
 def prepare_local_geckos(recordings, stage):
     output = stage / "gecko-real"
     output.mkdir()
@@ -578,13 +595,17 @@ def main():
     metadata = shots[6].source.with_name("camera01-20261209-202929-28e833.json")
     build_grid = not args.only or "ev-firstrun-grid" in args.only
     index_takes = ["ev-unittests.mp4", "screens/hiding-habitat.mp4"]
+    thermal_takes = [stem for stem in THERMAL_TAKES
+                     if (MEDIA / f"{stem}.mp4").is_file() and (MEDIA / f"{stem}.json").is_file()]
     if args.only:
         unknown = (set(args.only) - {shot.name for shot in shots}
-                   - {"ev-firstrun-grid", "ev-unittests", "owner-photos", "flicker-photo", "gecko-real"})
+                   - {"ev-firstrun-grid", "ev-unittests", "owner-photos", "flicker-photo", "gecko-real", "thermal-pages"})
         if unknown:
             parser.error("unknown proxy stems: " + ", ".join(sorted(unknown)))
         if "ev-unittests" in args.only and not (MEDIA / "ev-unittests.mp4").is_file():
             parser.error("run capture_unittests.mjs before indexing ev-unittests")
+        if "thermal-pages" in args.only and not thermal_takes:
+            parser.error("record thermal-pages with capture_screens.mjs before indexing")
         shots = [shot for shot in shots if shot.name in args.only]
     images = args.library / "outcomes/assignment5-presentation-assets/images"
     stills = [images / name for name in (
@@ -629,6 +650,8 @@ def main():
         for name in index_takes:
             if (MEDIA / name).is_file():
                 index.append(retained_take(name, stage))
+        if not args.only or "thermal-pages" in args.only:
+            index.extend(thermal_take(stem, stage) for stem in thermal_takes)
         if not args.only:
             for path in stills:
                 shutil.copyfile(path, stage / "images" / path.name)
