@@ -1,0 +1,36 @@
+{
+  "phone": "IMG_2525.MOV",
+  "phone_proxy": "ev-gecko-enclosure-20261212.mp4",
+  "screen": "ev-screen-console-20261212-130638.mp4",
+  "screen_source": "录屏2026-12-12 13.06.38.mov",
+  "offset_s": 1.3,
+  "offset_definition": "screen time = phone time + offset_s",
+  "events": [
+    {
+      "event": "Stop recording confirmation appears",
+      "phone_s": 48.08,
+      "screen_s": 49.40
+    },
+    {
+      "event": "Replay popup for 20261212-130652-8f679b opens for playback",
+      "phone_s": 68.94,
+      "screen_s": 70.27
+    },
+    {
+      "event": "The first recorded CAM01 picture appears in the player",
+      "phone_s": 70.99,
+      "screen_s": 72.33
+    }
+  ],
+  "stable_ranges": [
+    {"phone_s": [0.6, 3.0], "screen_s": [1.9, 4.3], "phone_view": "enclosure", "description": "The gecko steps down from the white edge."},
+    {"phone_s": [7.7, 8.9], "screen_s": [9.0, 10.2], "phone_view": "enclosure", "description": "The gecko walks onto the front rail."},
+    {"phone_s": [13.9, 15.1], "screen_s": [15.2, 16.4], "phone_view": "enclosure", "description": "Close rail view and live tracking."},
+    {"phone_s": [22.0, 25.3], "screen_s": [23.3, 26.6], "phone_view": "enclosure", "description": "The gecko advances along the rail."},
+    {"phone_s": [25.4, 27.1], "screen_s": [26.7, 28.4], "phone_view": "enclosure", "description": "A hand approaches the gecko at the rail."},
+    {"phone_s": [29.5, 37.7], "screen_s": [30.8, 39.0], "phone_view": "enclosure", "description": "The gecko climbs onto the ledge beside the white duct."},
+    {"phone_s": [43.5, 48.0], "screen_s": [44.8, 49.3], "phone_view": "laptop", "description": "The dashboard shows CAM01, tracking and the recording state."},
+    {"phone_s": [62.6, 64.7], "screen_s": [63.9, 66.0], "phone_view": "enclosure", "description": "The gecko is by the duct before the phone pans to the laptop."},
+    {"phone_s": [68.6, 76.8], "screen_s": [69.9, 78.1], "phone_view": "laptop", "description": "The timeline popup opens and plays the CAM01 clip."}
+  ]
+}

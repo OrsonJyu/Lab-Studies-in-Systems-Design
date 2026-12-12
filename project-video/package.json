@@ -1,0 +1,30 @@
+{
+  "name": "gecko-demo-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Team 02 demo video (SD5531), built with Remotion",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "check": "tsc --noEmit && node src/check.ts",
+    "render": "node render.mjs",
+    "stills": "node stills.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/google-fonts": "4.0.549",
+    "@remotion/studio": "4.0.549",
+    "@remotion/transitions": "4.0.549",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

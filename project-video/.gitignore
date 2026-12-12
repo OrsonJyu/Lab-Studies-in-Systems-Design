@@ -1,0 +1,6 @@
+/public/media/*
+!/public/media/screens/
+/public/media/screens/*
+!/public/media/screens/README.md
+/scripts/node_modules/
+/scripts/__pycache__/
