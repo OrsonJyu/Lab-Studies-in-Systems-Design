@@ -17,6 +17,8 @@ Assemble the three camera positions, PoE connections and recorder inputs. Confir
 
 **Attach — A3 `27_Photo_camera_closeup.jpg` and `25_Photo_setup_top_view.jpg` from the Assignment 3 Confluence attachments.** Caption these as the original camera and bench setup. [A3 attachment manifest](../../2026-11-06-assignment3-individual/README.md)
 
-**Attach — current enclosure and three installed cameras, owner to capture.** Include one overview and mounting close-ups with camera IDs.
+![A real leopard gecko inside the enclosure in daylight](assets/gecko-in-enclosure-20261212.jpg)
+
+*The enclosure with a real leopard gecko during the 12 December daylight test.*
 
 **Attach — A5 `images/screens/camera-console-playback-202929.png`.** Crop to the timeline and clip details for the calibration example.

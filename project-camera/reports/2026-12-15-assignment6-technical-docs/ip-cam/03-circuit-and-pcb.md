@@ -22,4 +22,6 @@ Camera 03 ─┘                                                        │
 
 **Attach — A3 `02_EasyEDA_Schematic.png` and `04_EasyEDA_Schematic_Source.zip`.** Caption both “5 November one-camera prototype”. Include `01_EasyEDA_Schematic_Editor_Screenshot.jpg` if the editor view is needed. Open the archived JSON from **File → Open → EasyEDA Source**.
 
-**Attach — current three-camera and PoE wiring photo, owner to capture.** Show the three camera cables at the switch and the uplink to the router. Use the photograph to confirm the physical connections in the block diagram. [December Server handoff](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/13)
+![Team rack with the router, Ethernet runs, power adapters, PoE injectors and the ROCK 4C+](assets/rack-wiring-20261212-masked.jpg)
+
+*Team rack on 12 December: the router with its Ethernet runs, power adapters and PoE injectors on the lower shelf, and the ROCK 4C+ on the shelf above. A handwritten note on the router is covered.*

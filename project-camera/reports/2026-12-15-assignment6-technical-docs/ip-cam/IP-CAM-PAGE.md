@@ -231,7 +231,7 @@ We tested four candidate fixes:
 ### Open Issues
 
 1. **No automatic recorder restart after ROCK reboot**: Recorders must be restarted manually via `gecko_rock.py start` after a board reboot or hang (demonstrated again after the 9 December ~18:40 ROCK hang; `BRIEF.md`, [PR #22](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/22)).
-2. **Real-gecko night recording untested**: The 6 h 46 min overnight zero-false-clip run used an empty enclosure, and the 9 December 20:29:29 low-light clip used a hand stand-in ([`2026-12-09-school-overnight-empty-enclosure/`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/tree/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/experiments/2026-12-09-school-overnight-empty-enclosure), `BRIEF.md`).
+2. **Real-gecko night recording untested**: The 6 h 46 min overnight zero-false-clip run used an empty enclosure, and the 9 December 20:29:29 low-light clip used a hand stand-in ([`2026-12-09-school-overnight-empty-enclosure/`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/tree/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/experiments/2026-12-09-school-overnight-empty-enclosure), `BRIEF.md`). A daylight test with a real gecko in the enclosure on 12 December triggered a normal event (`20261212-130652-8f679b`, 4.151 s kept before the motion); a real gecko at night is still untested.
 3. **Night appearance template uses colour**: When infrared switches the picture to monochrome, daytime colour appearance templates score 27.8–61.8 against the threshold of 18 ([`2026-12-09-tracker-background-learning/`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/tree/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/experiments/2026-12-09-tracker-background-learning)); the night template needs a greyscale mode.
 4. **Tracking box lingers after exit**: Offline replay (`062305`) showed the tracking box remaining locked onto a background object after the gecko left the frame ([`2026-12-09-tracker-background-learning/`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/tree/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/experiments/2026-12-09-tracker-background-learning)).
 5. **Unauthenticated control endpoints**: `webview.py` ROI and start/stop APIs have no login and depend on restricting `web.bind` to the lab LAN and Tailscale interfaces ([`project-camera/src/recorder/README.md`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/src/recorder/README.md)).
@@ -283,7 +283,9 @@ Camera 03 ─┘                                                        │
 
 **Attach — A3 `02_EasyEDA_Schematic.png` and `04_EasyEDA_Schematic_Source.zip`.** Caption both “5 November one-camera prototype”. Include `01_EasyEDA_Schematic_Editor_Screenshot.jpg` if the editor view is needed. Open the archived JSON from **File → Open → EasyEDA Source**.
 
-**Attach — current three-camera and PoE wiring photo, owner to capture.** Show the three camera cables at the switch and the uplink to the router. Use the photograph to confirm the physical connections in the block diagram. [December Server handoff](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/13)
+![Team rack with the router, Ethernet runs, power adapters, PoE injectors and the ROCK 4C+](assets/rack-wiring-20261212-masked.jpg)
+
+*Team rack on 12 December: the router with its Ethernet runs, power adapters and PoE injectors on the lower shelf, and the ROCK 4C+ on the shelf above. A handwritten note on the router is covered.*
 
 ## 4. Software environment
 
@@ -355,7 +357,9 @@ Assemble the three camera positions, PoE connections and recorder inputs. Confir
 
 **Attach — A3 `27_Photo_camera_closeup.jpg` and `25_Photo_setup_top_view.jpg` from the Assignment 3 Confluence attachments.** Caption these as the original camera and bench setup. [A3 attachment manifest](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/reports/2026-11-06-assignment3-individual/README.md)
 
-**Attach — current enclosure and three installed cameras, owner to capture.** Include one overview and mounting close-ups with camera IDs.
+![A real leopard gecko inside the enclosure in daylight](assets/gecko-in-enclosure-20261212.jpg)
+
+*The enclosure with a real leopard gecko during the 12 December daylight test.*
 
 **Attach — A5 `images/screens/camera-console-playback-202929.png`.** Crop to the timeline and clip details for the calibration example.
 
@@ -374,7 +378,7 @@ Assemble the three camera positions, PoE connections and recorder inputs. Confir
 
 ![Main and substream encoding, day/night settings, and network ports for all three lab cameras](assets/camera-settings.png)
 
-*Three lab cameras' settings captured over read-only DVRIP on 12 December 2026 at 10:34:35 HKT. [Configuration values](assets/camera-settings.json) · [DVRIP field reference](https://pkg.go.dev/greendrake.nz/go/dvrip).*
+*Settings of the three cameras, read over DVRIP without changing anything (12 December, 10:34 HKT). [Configuration values](assets/camera-settings.json) · [DVRIP field reference](https://pkg.go.dev/greendrake.nz/go/dvrip).*
 
 ### Recorder HTTP/JSON
 
@@ -522,6 +526,20 @@ On the team LAN, the owner runs `python3 project-camera/deploy/preflight.py` bef
 
 ### Recorded hardware evidence
 
+**Real gecko in the enclosure (12 December, daylight).** CAM01 saved event `20261212-130652-8f679b`: first motion at 13:06:52 HKT, 4.151 s kept before the motion, a 42.4 s MP4 whose SHA-256 matches the record in MongoDB. The event is marked partial because the recorder was stopped while it was still open.
+
+**Video** · [gecko-enclosure-event-20261212.mp4](assets/gecko-enclosure-event-20261212.mp4)
+
+*The CAM01 clip of the real gecko, re-encoded to 1280 px wide for this page; the SHA-256 above is for the original 1080p file.*
+
+![Read-only MongoDB lookup of event 20261212-130652-8f679b with its actual pre-roll and SHA-256 prefix](assets/ev-mongodb-gecko-event.png)
+
+*Read-only lookup of the same event in `camera_events`.*
+
+![MongoDB camera event count and latest event with actual pre-roll and a SHA-256 prefix](assets/mongodb-query.png)
+
+*Read-only MongoDB check on 12 December: 3,904 camera events stored, with the newest one shown.*
+
 | Run | Recorded result |
 | --- | --- |
 | Early home hand test | Four triggered events kept 3.7–4.65 s before the hand was visible. Detection took 0.45–0.65 s in those trials. [Hand test](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/experiments/2026-11-05-home-motion-hand-test/README.md) |
@@ -531,7 +549,3 @@ On the team LAN, the owner runs `python3 project-camera/deploy/preflight.py` bef
 For an overnight repeat, keep the enclosure empty, record light transitions and camera IDs, collect scene and shadow logs, count saved MP4s per camera and log any missing minutes and reason for the stop. Solve the thermal issue before attempting the next unattended run.
 
 **Attach — A5 `video/V2-motion-trigger.mp4` or `camera01-20261209-202929-28e833-night-hand-19khz.mp4` and its sanitized sidecar.** Use A3 `21_Video_ring_buffer_timeline.mp4` as earlier context. Add a sanitized screenshot of the successful preflight after the owner runs the demo sequence. [A3 attachment manifest](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/reports/2026-11-06-assignment3-individual/README.md)
-
-![MongoDB camera event count and latest event with actual pre-roll and a SHA-256 prefix](assets/mongodb-query.png)
-
-*The `camera_events` count and latest event were captured read-only on 12 December 2026 at 10:39:12 HKT via PyMongo over SSH and are shown in mongo shell syntax.*

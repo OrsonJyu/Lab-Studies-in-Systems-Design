@@ -250,7 +250,7 @@ We tested four candidate fixes:
 ## Open Issues
 
 1. **No automatic recorder restart after ROCK reboot**: Recorders must be restarted manually via `gecko_rock.py start` after a board reboot or hang (demonstrated again after the 9 December ~18:40 ROCK hang; `BRIEF.md`, `PR #22`).
-2. **Real-gecko night recording untested**: The 6 h 46 min overnight zero-false-clip run used an empty enclosure, and the 9 December 20:29:29 low-light clip used a hand stand-in (`2026-12-09-school-overnight-empty-enclosure/`, `BRIEF.md`).
+2. **Real-gecko night recording untested**: The 6 h 46 min overnight zero-false-clip run used an empty enclosure, and the 9 December 20:29:29 low-light clip used a hand stand-in (`2026-12-09-school-overnight-empty-enclosure/`, `BRIEF.md`). A daylight test with a real gecko in the enclosure on 12 December triggered a normal event (`20261212-130652-8f679b`, 4.151 s kept before the motion); a real gecko at night is still untested.
 3. **Night appearance template uses colour**: When infrared switches the picture to monochrome, daytime colour appearance templates score 27.8–61.8 against the threshold of 18 (`2026-12-09-tracker-background-learning/`); the night template needs a greyscale mode.
 4. **Tracking box lingers after exit**: Offline replay (`062305`) showed the tracking box remaining locked onto a background object after the gecko left the frame (`2026-12-09-tracker-background-learning/`).
 5. **Unauthenticated control endpoints**: `webview.py` ROI and start/stop APIs have no login and depend on restricting `web.bind` to the lab LAN and Tailscale interfaces (`project-camera/src/recorder/README.md`).
