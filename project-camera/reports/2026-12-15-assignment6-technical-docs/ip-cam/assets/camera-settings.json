@@ -1,0 +1,169 @@
+{
+  "captured_at_hkt": "2026-12-12T10:34:35+08:00",
+  "cameras": [
+    {
+      "camera_id": "camera01",
+      "settings": {
+        "Simplify.Encode": {
+          "MainFormat": {
+            "Compression": "H.264",
+            "Resolution": "4M",
+            "FPS": 20,
+            "BitRateControl": "VBR",
+            "BitRate": 5102,
+            "GOP": 2
+          },
+          "ExtraFormat": {
+            "Compression": "H.264",
+            "Resolution": "HD1",
+            "FPS": 10,
+            "BitRateControl": "VBR",
+            "BitRate": 850,
+            "GOP": 4
+          }
+        },
+        "Camera.Param.[0]": {
+          "DayNightColor": "0x00000005",
+          "RejectFlicker": "0x00000000",
+          "ExposureParam": {
+            "LeastTime": "0x0000000A",
+            "MostTime": "0x00010000",
+            "Level": 0
+          }
+        },
+        "Camera.ParamEx.[0]": {
+          "DayNightSwitch": {
+            "SwitchMode": 0,
+            "KeepDayPeriod": "0 07:00:00-18:00:00"
+          },
+          "LowLuxMode": 1,
+          "ExposureTime": "0x00000100"
+        },
+        "General.Location": {
+          "VideoFormat": "PAL"
+        },
+        "NetWork.NetCommon": {
+          "TCPPort": 34567,
+          "HttpPort": 80
+        },
+        "NetWork.RTSP": {}
+      },
+      "errors": {},
+      "recorder_rtsp_port": 554,
+      "captured_at_hkt": "2026-12-12T10:34:35+08:00"
+    },
+    {
+      "camera_id": "camera02",
+      "settings": {
+        "Simplify.Encode": {
+          "MainFormat": {
+            "Compression": "H.264",
+            "Resolution": "4M",
+            "FPS": 20,
+            "BitRateControl": "VBR",
+            "BitRate": 5102,
+            "GOP": 2
+          },
+          "ExtraFormat": {
+            "Compression": "H.264",
+            "Resolution": "HD1",
+            "FPS": 10,
+            "BitRateControl": "VBR",
+            "BitRate": 850,
+            "GOP": 4
+          }
+        },
+        "Camera.Param.[0]": {
+          "DayNightColor": "0x00000005",
+          "RejectFlicker": "0x00000000",
+          "ExposureParam": {
+            "LeastTime": "0x0000000A",
+            "MostTime": "0x00010000",
+            "Level": 0
+          }
+        },
+        "Camera.ParamEx.[0]": {
+          "DayNightSwitch": {
+            "SwitchMode": 0,
+            "KeepDayPeriod": "0 07:00:00-18:00:00"
+          },
+          "LowLuxMode": 1,
+          "ExposureTime": "0x00000100"
+        },
+        "General.Location": {
+          "VideoFormat": "PAL"
+        },
+        "NetWork.NetCommon": {
+          "TCPPort": 34567,
+          "HttpPort": 80
+        },
+        "NetWork.RTSP": {}
+      },
+      "errors": {},
+      "recorder_rtsp_port": 554,
+      "captured_at_hkt": "2026-12-12T10:34:35+08:00"
+    },
+    {
+      "camera_id": "camera03",
+      "settings": {
+        "Simplify.Encode": {
+          "MainFormat": {
+            "Compression": "H.264",
+            "Resolution": "4M",
+            "FPS": 20,
+            "BitRateControl": "VBR",
+            "BitRate": 5102,
+            "GOP": 2
+          },
+          "ExtraFormat": {
+            "Compression": "H.264",
+            "Resolution": "HD1",
+            "FPS": 10,
+            "BitRateControl": "VBR",
+            "BitRate": 850,
+            "GOP": 4
+          }
+        },
+        "Camera.Param.[0]": {
+          "DayNightColor": "0x00000005",
+          "RejectFlicker": "0x00000000",
+          "ExposureParam": {
+            "LeastTime": "0x0000000A",
+            "MostTime": "0x00010000",
+            "Level": 0
+          }
+        },
+        "Camera.ParamEx.[0]": {
+          "DayNightSwitch": {
+            "SwitchMode": 0,
+            "KeepDayPeriod": "0 07:00:00-18:00:00"
+          },
+          "LowLuxMode": 1,
+          "ExposureTime": "0x00000100"
+        },
+        "General.Location": {
+          "VideoFormat": "PAL"
+        },
+        "NetWork.NetCommon": {
+          "TCPPort": 34567,
+          "HttpPort": 80
+        },
+        "NetWork.RTSP": {}
+      },
+      "errors": {},
+      "recorder_rtsp_port": 554,
+      "captured_at_hkt": "2026-12-12T10:34:35+08:00"
+    }
+  ],
+  "field_notes": {
+    "Resolution": "4M and HD1 are the camera-reported labels.",
+    "BitRate": "Configured kbit/s. VBR means variable bitrate.",
+    "GOP": "Configured seconds between keyframes.",
+    "DayNightColor": "5 means intelligent infrared.",
+    "RejectFlicker": "0 means anti-flicker off.",
+    "ExposureParam": "Level 0 means automatic exposure. LeastTime and MostTime are in microseconds.",
+    "DayNightSwitch, LowLuxMode, ExposureTime": "Raw values.",
+    "recorder_rtsp_port": "Port in the saved recorder configuration. DVRIP replies omitted an RTSP port."
+  },
+  "code_reference": "https://pkg.go.dev/greendrake.nz/go/dvrip"
+}
