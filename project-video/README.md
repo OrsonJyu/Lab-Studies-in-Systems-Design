@@ -17,7 +17,7 @@ npm run render                     # 渲染成片，响度定到 −16 LUFS
 node pacing.mjs <成片.mp4> [报告.txt] # 量成片的节奏：每 15 秒画面变了几次、最短的镜头
 ```
 
-成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 到 v5 就是这样写到同一文件夹的，比如 `gecko-demo-v5.mp4`。
+成片默认写到文件库的 `outcomes/final-demo-video/gecko-demo-v1.mp4`（仓库根目录的 `library/` 链接）。要换位置：`npm run render -- <路径>`；v1.1 到 v5.1 就是这样写到同一文件夹的，比如 `gecko-demo-v5.1.mp4`。
 
 ## 改什么去哪里
 

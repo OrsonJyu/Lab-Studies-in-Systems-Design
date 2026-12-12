@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';
 import {Agenda} from '../components/Agenda';
 import {Beats} from '../components/Beats';
 import {Captions} from '../components/Captions';
@@ -110,8 +110,12 @@ const WifiProblem: React.FC = () => {
 /** The rack from the side: the disk leaves the shelf it shared with the router and the ROCK; then the 11 Dec photo of it. */
 const WifiFix: React.FC = () => {
   const frame = useCurrentFrame();
-  const moved = ramp(frame, 40, 40);
-  const fixed = ramp(frame, 78, 12);
+  // The title says which layout is on screen: "Before" while the disk is on the shelf above, "After" as it comes
+  // down (it changes over while the disk is between the shelves). The link turns steady once the disk has arrived.
+  const [leaves, arrives] = [54, 90];
+  const moved = interpolate(frame, [leaves, arrives], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic)});
+  const after = interpolate(moved, [0.2, 0.7], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const fixed = ramp(frame, arrives, 12);
   const [upper, lowest] = [290, 530];
   const device = (x: number, y: number, w: number, h: number, name: string, dashed = false) => (
     <g opacity={dashed ? 0.5 * moved : 1}>
@@ -127,7 +131,7 @@ const WifiFix: React.FC = () => {
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <svg width={860} height={594} viewBox="0 0 860 594" style={{position: 'absolute', left: M, top: 150, borderRadius: 24, border: `1px solid ${C.hairline}`, backgroundColor: C.panel}}>
         {WIFI.stages.map((stage, i) => (
-          <text key={stage} x={40} y={72} fontFamily={display} fontWeight={700} fontSize={44} fill={C.text} opacity={i ? fixed : 1 - fixed}>
+          <text key={stage} x={40} y={72} fontFamily={display} fontWeight={700} fontSize={44} fill={C.text} opacity={i ? after : 1 - after}>
             {stage}
           </text>
         ))}
@@ -149,9 +153,9 @@ const WifiFix: React.FC = () => {
         {device(630, 207, 180, 80, '', true)}
         {device(630, lerp(207, lowest - 83, moved), 180, 80, WIFI.devices.disk)}
       </svg>
-      <div style={{position: 'absolute', left: M + 908, top: 150, width: 1920 - 2 * M - 908, height: 594, ...enter(frame, 84)}}>
+      <div style={{position: 'absolute', left: M + 908, top: 150, width: 1920 - 2 * M - 908, height: 594, ...enter(frame, arrives + 12)}}>
         <Photo fill src={IMAGES.wifiFixed} />
-        <Tag label={EVIDENCE.fixed} at={88} style={{left: 20, top: 20}} />
+        <Tag label={EVIDENCE.fixed} at={arrives + 16} style={{left: 20, top: 20}} />
       </div>
     </AbsoluteFill>
   );

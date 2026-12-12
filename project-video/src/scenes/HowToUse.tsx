@@ -24,9 +24,9 @@ const STEPS: {id: string; rect: Rect; after: number; takes: [from: number, to: n
   // No zoom on the strip: the usage figures were high while this was recorded.
   {id: 'step-board-strip', rect: [1136, 146, 740, 92], after: 0, takes: [[16.6, 20.6]]},
   {id: 'step-timeline', rect: [36, 816, 1848, 222], after: 0, takes: [[20.6, 23.7]]},
-  // The clip opens at 24.1 s; the list of saved clips at 37.0 s.
+  // The clip opens at 24.1 s. The list of saved clips opens from 37.0 s; its step starts with the list already coming up.
   {id: 'step-clip', rect: [480, 364, 960, 416], after: 12, takes: [[23.7, 27.3]]},
-  {id: 'step-all-clips', rect: [480, 108, 960, 926], after: 6, takes: [[36.9, 41.1]]},
+  {id: 'step-all-clips', rect: [480, 108, 960, 926], after: 4, takes: [[37.3, 41.5]]},
 ];
 const stepEnd = (i: number) => CONSOLE_STEPS[i + 1] ?? BEATS['how-to-use'].console;
 /** A step's takes share its frames in proportion to their length. */

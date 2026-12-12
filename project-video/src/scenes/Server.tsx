@@ -18,8 +18,8 @@ import {C, M, enter} from '../theme';
 const COUNT_BEFORE = [12, 427, 100, 34] as const;
 const COUNT_AFTER = [12, 479, 100, 34] as const;
 const onCount = (rect: readonly number[]): View => ({x: 0, y: rect[1] - 310, z: 1.35});
-/** Frame at which the take skips from the first count (it appears at 51.5 s) to the later output. */
-const LATER = 138;
+/** Frame at which the take skips from the first count to the later output. */
+const LATER = 150;
 
 /** One shot of the shell: a slow push onto the count as it is typed, then the same line a moment later. */
 const LiveWrites: React.FC = () => (
@@ -28,8 +28,8 @@ const LiveWrites: React.FC = () => (
       src={SHOTS.mongo.src}
       page={PAGE.terminal}
       takes={[
-        {from: 46.8, to: 53.0, frames: LATER},
-        {from: 57.8, to: 61.5, frames: 111},
+        {from: 46.8, to: 54.4, frames: LATER},
+        {from: 57.8, to: 61.2, frames: 102},
       ]}
       views={[
         {at: 0, x: 0, y: 0, z: 1},
@@ -37,7 +37,8 @@ const LiveWrites: React.FC = () => (
         {at: LATER, ...onCount(COUNT_AFTER), glide: 0},
       ]}
       marks={[
-        {at: 105, rect: COUNT_BEFORE},
+        // The count is typed at 51.5 s, but the output under it keeps scrolling the line up until 52.7 s.
+        {at: 120, rect: COUNT_BEFORE},
         {at: LATER, rect: COUNT_AFTER, glide: 0},
       ]}
     />
