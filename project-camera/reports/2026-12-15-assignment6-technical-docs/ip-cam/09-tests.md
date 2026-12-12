@@ -34,6 +34,20 @@ On the team LAN, the owner runs `python3 project-camera/deploy/preflight.py` bef
 
 ## Recorded hardware evidence
 
+**Real gecko in the enclosure (12 December, daylight).** CAM01 saved event `20261212-130652-8f679b`: first motion at 13:06:52 HKT, 4.151 s kept before the motion, a 42.4 s MP4 whose SHA-256 matches the record in MongoDB. The event is marked partial because the recorder was stopped while it was still open.
+
+**Video** · [gecko-enclosure-event-20261212.mp4](assets/gecko-enclosure-event-20261212.mp4)
+
+*The CAM01 clip of the real gecko, re-encoded to 1280 px wide for this page; the SHA-256 above is for the original 1080p file.*
+
+![Read-only MongoDB lookup of event 20261212-130652-8f679b with its actual pre-roll and SHA-256 prefix](assets/ev-mongodb-gecko-event.png)
+
+*Read-only lookup of the same event in `camera_events`.*
+
+![MongoDB camera event count and latest event with actual pre-roll and a SHA-256 prefix](assets/mongodb-query.png)
+
+*Read-only MongoDB check on 12 December: 3,904 camera events stored, with the newest one shown.*
+
 | Run | Recorded result |
 | --- | --- |
 | Early home hand test | Four triggered events kept 3.7–4.65 s before the hand was visible. Detection took 0.45–0.65 s in those trials. [Hand test](../../../experiments/2026-11-05-home-motion-hand-test/README.md) |
@@ -42,4 +56,10 @@ On the team LAN, the owner runs `python3 project-camera/deploy/preflight.py` bef
 
 For an overnight repeat, keep the enclosure empty, record light transitions and camera IDs, collect scene and shadow logs, count saved MP4s per camera and log any missing minutes and reason for the stop. Solve the thermal issue before attempting the next unattended run.
 
-**Attach — A5 `video/V2-motion-trigger.mp4` or `camera01-20261209-202929-28e833-night-hand-19khz.mp4` and its sanitized sidecar.** Use A3 `21_Video_ring_buffer_timeline.mp4` as earlier context. Add a sanitized screenshot of the successful preflight and matching MongoDB query after the owner runs the demo sequence. [A3 attachment manifest](../../2026-11-06-assignment3-individual/README.md)
+**Video** · [V2-motion-trigger.mp4](assets/V2-motion-trigger.mp4)
+
+*Motion trigger test: a hand simulates the gecko; the clip keeps about 4 s before the motion.*
+
+**Video** · [24_Video_raw_clip_gecko_pulled.mp4](../../2026-11-06-assignment3-individual/attachments/24_Video_raw_clip_gecko_pulled.mp4)
+
+*Raw clip saved by the recorder (5 November 18:45:26).*

@@ -19,13 +19,13 @@ Final Report and Technical Documents · due by the end of 15 December 2026 (Hong
 | b.vii · MongoDB data specifications | [IP cam](ip-cam/08-mongodb-data.md) | [Server](server/08-mongodb-data.md) |
 | b.viii · Unit and integration tests | [IP cam](ip-cam/09-tests.md) | [Server](server/09-tests.md) |
 
-Use the complete pages for Confluence review. Their repository evidence links point to GitHub. Attachment labels beginning **Attach** identify media to upload with the section. A3 refers to the [Assignment 3 individual page and attachment manifest](../2026-11-06-assignment3-individual/README.md). A5 paths are relative to `outcomes/assignment5-presentation-assets/` in the project file library. Check images and videos for visible addresses, camera identifiers, credentials and bystanders before attaching.
+Use the complete pages for Confluence review. Their repository evidence links point to GitHub. On the Server page, attachment labels beginning **Attach** identify media to upload with the section. A3 refers to the [Assignment 3 individual page and attachment manifest](../2026-11-06-assignment3-individual/README.md). A5 paths are relative to `outcomes/assignment5-presentation-assets/` in the project file library. Check images and videos for visible addresses, camera identifiers, credentials and bystanders before attaching.
 
 The source reference for both pages is [`code/console-v2` at `ca7a06e`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/tree/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8). The shared Server configuration comes from the dated [server handoff in PR #13](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/13). Hiding integration is documented independently in [PR #18](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/pull/18). Deployment and experiment claims name their corresponding records.
 
 ## Open items by module
 
-- **IP cam.** Add a wide photo showing all three camera positions and cable routes, sanitized encoding and day/night settings and the DVRIP/media port. Confirm live flicker-filter revision, real-gecko night tracking and a successful preflight with event/database proof. The overnight observation covered an empty enclosure and ended at a thermal shutdown.
+- **IP cam.** All page media are in place. Confirm the live flicker-filter revision, real-gecko night tracking and a successful preflight run. A real gecko was recorded in daylight on 12 December, with a matching MongoDB record. The overnight observation covered an empty enclosure and ended at a thermal shutdown. No photo yet shows all three camera positions together.
 - **Server.** Haolin's page opens with the confirmation list for the as-built hardware and photos, cooling and reboot acceptance, MongoDB indexes and retention, container and image inventory, migration, mount guard, watchdogs and backups.
 
 ## IP cam source attachment

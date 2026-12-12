@@ -17,4 +17,6 @@ At the reviewed commit, deployed defaults target 4 seconds of pre-roll and 5 sec
 
 The archive comes from [`875a715ba7a3b008c7e636f35149db47c188a865`](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/commit/875a715ba7a3b008c7e636f35149db47c188a865) on `main`. Its SHA-256 is `4d82f1e15ed3c86faf44d631178a1228f5df33356802005f88336cb97e233a59`. The archive replaces the lab preflight host with `rock.example.invalid` and uses reserved documentation addresses in the deployment tests.
 
-**Attach — A5 `images/screens/camera-console.png`.** Use a sanitized crop of the shared Dashboard with the camera cards, console and event timeline visible.
+![Camera console with live view, recorder controls and the event timeline](assets/camera-console.png)
+
+*Camera console on the shared Node-RED Dashboard (9 December).*
