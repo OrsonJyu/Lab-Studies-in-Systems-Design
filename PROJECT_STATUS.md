@@ -1,7 +1,7 @@
 ---
 phase: 事件录制原型（Project 2 / Video Recording Module）
 updated: 2026-12-12
-next: Capture the Assignment 6 MongoDB evidence from a ROCK session with Docker access.
+next: Add the owner’s remaining Assignment 6 photos and successful demo preflight evidence.
 ---
 
 # 项目现状
@@ -14,7 +14,7 @@ ROCK 4C+ 上的 recorder 0.3 已能在隔离有线实验网中按运动保存事
 
 ## 最近改动
 
-- 2026-12-12：在 [Assignment 6 IP cam 页面](project-camera/reports/2026-12-15-assignment6-technical-docs/ip-cam/IP-CAM-PAGE.md) 补入三台相机的只读 DVRIP 设置对照表。
+- 2026-12-12：在 [Assignment 6 IP cam 页面](project-camera/reports/2026-12-15-assignment6-technical-docs/ip-cam/IP-CAM-PAGE.md) 补入三台相机的只读 DVRIP 设置对照表与 MongoDB 事件查询结果。
 - 2026-12-09: Added a read-only [camera demo preflight](project-camera/deploy/preflight.py) with stubbed-response tests for the console, three recorders, MongoDB write acknowledgements, disk space and CPU temperature.
 - 2026-11-19：接入 [project-standards](https://github.com/OrsonJyu/project-standards) 1.3.0（模块 hardware、software），文件库连接到 `library/` 并按 5.1 节整理：敏感资料和录制 Demo 进 `localdata/`，系统镜像进 `localfiles/`，Assignment 3 展示素材进仓库 [outcomes/](outcomes/)；已在 GitHub 上的副本、旧仓库副本和停用的 `live-preview/` 脚本已删除。清单见 [docs/LIBRARY.md](docs/LIBRARY.md)。
 

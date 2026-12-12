@@ -528,4 +528,8 @@ On the team LAN, the owner runs `python3 project-camera/deploy/preflight.py` bef
 
 For an overnight repeat, keep the enclosure empty, record light transitions and camera IDs, collect scene and shadow logs, count saved MP4s per camera and log any missing minutes and reason for the stop. Solve the thermal issue before attempting the next unattended run.
 
-**Attach — A5 `video/V2-motion-trigger.mp4` or `camera01-20261209-202929-28e833-night-hand-19khz.mp4` and its sanitized sidecar.** Use A3 `21_Video_ring_buffer_timeline.mp4` as earlier context. Add a sanitized screenshot of the successful preflight and matching MongoDB query after the owner runs the demo sequence. [A3 attachment manifest](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/reports/2026-11-06-assignment3-individual/README.md)
+**Attach — A5 `video/V2-motion-trigger.mp4` or `camera01-20261209-202929-28e833-night-hand-19khz.mp4` and its sanitized sidecar.** Use A3 `21_Video_ring_buffer_timeline.mp4` as earlier context. Add a sanitized screenshot of the successful preflight after the owner runs the demo sequence. [A3 attachment manifest](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ca7a06ebc3bdedf8eb1715e63d5bdc49309db7a8/project-camera/reports/2026-11-06-assignment3-individual/README.md)
+
+![MongoDB camera event count and latest event with actual pre-roll and a SHA-256 prefix](assets/mongodb-query.png)
+
+*The `camera_events` count and latest event were captured read-only on 12 December 2026 at 10:39:12 HKT via PyMongo over SSH and are shown in mongo shell syntax.*
