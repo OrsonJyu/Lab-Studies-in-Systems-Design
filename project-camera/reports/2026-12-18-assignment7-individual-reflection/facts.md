@@ -39,6 +39,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 | 9 Dec | Tracker learns the background while things move: background built in about 3 s; rebuilt in about 3 s after a simulated night switch. | `d97a204`, `exp/2026-12-09-tracker-background-learning` |
 | 9 Dec | Overnight, empty enclosure, three cameras, 02:47–09:33 (6 h 46 min): 0 clips saved; background rebuilt in 3–4 s after dawn and lights-on; the old change rule would have fired 132 times. No gecko was in the enclosure, so night detection of a gecko is untested. | `d79e17d`, `exp/2026-12-09-school-overnight-empty-enclosure` |
 | 9 Dec | LED-strip flicker fix in detection (vertical 1:2:1 smoothing): two band-only clips no longer trigger, the hand clip still triggers, 8 earlier gecko/toy clips still trigger; about 3% of the bands remain. Tested only in offline replay on a Mac with main-stream clips, not yet on the ROCK or the sub stream; works for this band spacing (about 2.25 rows) and weakens if the bands get wider. 80 unit tests pass. | PR #20, `exp/2026-12-09-flicker-bands` |
+| 12 Dec | Real gecko, daylight: CAM01 event `20261212-130652-8f679b`, first motion 13:06:52 HKT, 4.151 s kept before the motion; a normal recording. Daylight only: a real gecko at night is still untested. | A6 page "IP Camera Module - Team02", section 9 "Recorded hardware evidence"; coordinator task `task_1d7fbd7782a3` (owner-approved, 12 Dec) |
 | 30 Oct–9 Dec | 21 camera experiment records, each in its own dated folder with method, result and limits. 20 of them list SHA-256 checksums for their evidence files (in the README or `manifest.json`); the overnight empty-enclosure record has none, because its logs stayed on the ROCK. | `project-camera/experiments/README.md`, each folder |
 
 ### 2.2 Deployment on the shared ROCK, Node-RED and MongoDB
@@ -104,7 +105,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 | Sept | Tutorial discussion: Node-RED as the hub; agree views and cabling with the enclosure group. AI minutes, not confirmed by the instructor. | `project-camera/references/Tutorial/MEETING_MINUTES_CN(1).md` |
 | A5 | Assignment 5 requirement 4: all teams' flows on one Node-RED; teams told to "work with Team02 on this". | TASK, A5 BRIEF |
 | 6–7 Dec | Classmates reported they could not reach Node-RED. | thermal: `docs/HISTORY.md` |
-| 9 Dec | Hiding team: heater master switch (off / maintain range / heat to a target) and history page (calibration, climate, heating, weigh-ins, CSV export) added to their Node-RED tab; deployed changing only the Hiding tab, with a read-back check that other teams' nodes were unchanged; no ESP32 firmware changed. Heater pad found switching about once a second near its threshold; passed on to the Hiding group. Bounds 20–35 °C confirmed by the owner. PR still open. | PR #18, hiding: `docs/workstreams/active/ws-hiding-history.md`, `project-hiding/README.md` |
+| 9 Dec | Not used in the draft (owner, 12 Dec). Hiding team: heater master switch (off / maintain range / heat to a target) and history page (calibration, climate, heating, weigh-ins, CSV export) added to their Node-RED tab; deployed changing only the Hiding tab, with a read-back check that other teams' nodes were unchanged; no ESP32 firmware changed. Heater pad found switching about once a second near its threshold; passed on to the Hiding group. Bounds 20–35 °C confirmed by the owner. PR still open. | PR #18, hiding: `docs/workstreams/active/ws-hiding-history.md`, `project-hiding/README.md` |
 | 9 Dec | LED-strip flicker: rolling bands on camera01 in low light were recorded as gecko motion (19:15:45 and 19:29:08). Bands only at mid brightness → Team 07's visled board, 12-bit PWM at 1 kHz. Camera anti-flicker removed the bands but over-exposed the night picture (rejected). Team 07 raised the PWM to 19 kHz with the same duty cycle; the 20:29:29 night clip, recorded after the change, shows no bands. | A5 NOTES, PR #20, `exp/2026-12-09-flicker-bands` |
 
 ## 5. Problems along the way
@@ -119,6 +120,7 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 | 9 Dec 09:33 | CPU reached 105 °C, hardware thermal shutdown, ending the overnight run. | `d79e17d` |
 | 9 Dec ~18:40 | ROCK hung again; recorders had to be restarted by hand. | A5 BRIEF |
 | 9 Dec | Open issues: recorders do not auto-start after reboot; hang root cause unknown; cooling needs a heatsink; tracking box lingers after the gecko leaves; night template should use grey; night recording of a real gecko untested. | A5 BRIEF, A5 SCRIPT |
+| before 12 Dec (date not recorded) | The ROCK and its 2 TB USB 3.0 disk were mounted together on one board right next to the team router. The router's 2.4 GHz `gecko` Wi-Fi kept coming and going while the wired connections kept working. Moving the disk to the rack's lower shelf, with the router and the ROCK on the shelf above, fixed it. Who found it is not recorded, so the draft says "we". | Owner's account, 12 Dec, via coordinator task `task_1d7fbd7782a3` (owner-approved, 12 Dec) |
 
 ## 6. Confluence pages known so far
 
@@ -127,7 +129,9 @@ Compiled 2026-12-09 (Hong Kong) from the repository at `ca7a06e` (branch `code/c
 | A3 individual page, ZHU Kecheng — pageId=318019639 | `project-camera/reports/2026-11-06-assignment3-individual/README.md` |
 | Team 02 thermal report, 19 Nov — pageId=318020838 | thermal: `docs/handoffs/2026-12-08-server-reliability-report.md` |
 | "Submission: Assignment 3 - SD5531_2026_S1_Team02" (no pageId recorded) | `docs/STATUS.md` |
-| A6 module pages (IP camera, server, etc.) | not created yet (TASK) |
+| A6 "IP Camera Module - Team02" — https://www.designandmake.org/display/SD55312026S1/IP+Camera+Module+-+Team02 (section 1 is the development process; section 9 is the recorded hardware evidence) | coordinator, 12 Dec |
+| A6 Thermal Camera Module page (Eric James Liu) | not published on 12 Dec |
+| A6 server and deployment page | not published on 12 Dec |
 
 ## 7. Owner's own statements
 
@@ -150,6 +154,7 @@ Source: owner's answers, written in Chinese and translated by the coordinator (O
 | Next time (batch 4) | Improve time management and project management habits. They often managed the parts they could finish themself very well, but did not communicate in time about whether teammates and the team could finish a given piece or demo. When the teacher pointed out changes to deliverables or goals, the team did not respond in time. |
 | Industrial Design (batch 4) | Industrial Design gave them a fairly engineering-minded way of thinking about how the camera should capture the gecko. With vibe coding, the coding itself was not very hard; the real challenges were the approach and how to think when testing and debugging, which they see as coming from their Industrial Design background. |
 | Future value (batch 4) | The gain is mostly about how people and AI work together now: in an engineering project the owner's role is more the decision-maker controlling the direction, and much hands-on work (coding, UI) can be handed to AI. What matters is managing the project, setting up a good, consistent GitHub repository, and writing rules so AI carries out their ideas well. A very useful experience and gain. |
+| Edits approved 12 Dec | Remove all Hiding content from the reflection; delete "Because I could rely on my own skills for it, the work moved fast." from the van paragraph; add the 12 Dec real-gecko recording and a Wi-Fi layout lesson (coordinator task `task_1d7fbd7782a3`). |
 
 ## 8. Still not in any source
 
