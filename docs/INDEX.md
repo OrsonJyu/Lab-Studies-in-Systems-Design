@@ -17,6 +17,7 @@
 | [测试环境](../project-camera/environments/README.md) | 共用网络策略；home 恢复及 school 后续短录，地点证据不混用 |
 | [home 硬件与实验复现指南](guides/HOME_HARDWARE_AND_EXPERIMENT_GUIDE.md) | 接线、参数、ONVIF、录像、解码、Mac 预览及 agent 验收步骤 |
 | [Node-RED / MongoDB 接入方案](guides/NODE_RED_MONGODB_INTEGRATION_GUIDE.md) | 建议方案（未实现）：实时画面上 dashboard、事件与轨迹入库、硬盘录像如何被读取 |
+| [前端设计规范](guides/FRONTEND_DESIGN_GUIDE.md) | 各组 Dashboard 页面统一的 Apple 风格规范：颜色、字号、组件、交互、无障碍、Node-RED Dashboard 技术约束和提交前检查清单 |
 | [school 网络与预览指南](guides/SCHOOL_NETWORK_AND_PREVIEW_GUIDE.md) | 有线拓扑、静态配置恢复、ROCK AP、Mac 直接 IINA 预览及证据边界 |
 | [HISTORY](HISTORY.md) | 从早期探索到当前方向的可检索时间线 |
 | [SYNC_REPORT](SYNC_REPORT.md) | 归档来源、同步状态、缺失材料与旧链接 |
