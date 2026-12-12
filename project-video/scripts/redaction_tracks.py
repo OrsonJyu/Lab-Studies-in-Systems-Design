@@ -3,6 +3,10 @@
 # Each track contains (seconds, left, top, right, bottom). Every box is expanded
 # during rendering. Wider keys cover the full movement envelope during fast pans.
 TRACKS = {
+    # Faces and reflections outside the enclosure at the upper-right of CAM01.
+    "ev-screen-console-20261212-130501": ((1820, 1080), (
+        ((0, 870, 232, 1025, 398), (67.1, 870, 232, 1025, 398)),
+    )),
     "raw-router-conduit-masked": ((144, 256), (
         (
             (0, 0, 83, 52, 117), (1.85, 0, 82, 53, 118),

@@ -36,6 +36,9 @@ OWNER_PHOTOS = (
 )
 FLICKER_PHOTO = "flicker-before-fix-20261209-console-photo.jpg"
 THERMAL_TAKES = ("ev-thermal-live-page", "ev-thermal-history-4x")
+CONSOLE_SCREEN_SYNC = Path(__file__).with_name("sync-20261212.json")
+CONSOLE_SCREEN_CROP = (3432, 2036, 120, 184)
+EARLY_CONSOLE_SCREEN = "ev-screen-console-20261212-130501"
 RESHOOT_PHOTO = "gecko-in-enclosure-20261212-photo.jpg"
 ENCLOSURE_EVENT = "20261212-130652-8f679b"
 ENCLOSURE_EVENT_STEM = "gecko-enclosure-event-20261212"
@@ -91,6 +94,7 @@ class Shot:
     limit: float | None = None
     blur: bool = False
     editorial_use: str | None = None
+    crop: tuple[int, int, int, int] | None = None
 
 
 def sources(library, archive):
@@ -370,7 +374,11 @@ def proxy(shot, stage):
     filters = []
     if shot.phone and not high_resolution_phone:
         filters += ["deshake=rx=16:ry=16:edge=mirror"]
-    if not shot.portrait:
+    if shot.crop:
+        crop_width, crop_height, *_ = shot.crop
+        width = 2 * round(crop_width * height / crop_height / 2)
+        filters += ["crop=" + ":".join(map(str, shot.crop))]
+    elif not shot.portrait:
         filters += ["crop=w='trunc(min(iw,ih*16/9)/2)*2':h='trunc(min(ih,iw*9/16)/2)*2'"]
     filters += [f"scale={width}:{height}:flags=lanczos:out_range=tv", "setsar=1", "fps=30"]
     if high_resolution_phone:
@@ -399,11 +407,12 @@ def proxy(shot, stage):
     trim = ["-t", str(limit)] if limit else []
     video_filter = (["-filter_complex", graph, "-map", "[out]"] if shot.blur else
                     ["-map", "0:v:0", "-vf", ",".join(filters)])
+    metadata_filter = ["-map_metadata", "-1"] if shot.crop else []
     ffmpeg("-v", "error", "-threads", "3", "-filter_threads", "2", "-filter_complex_threads", "2",
            "-i", shot.source, *trim, *video_filter, "-c:v", "libx264", "-preset", "fast", "-threads", "5",
            "-profile:v", "high", "-pix_fmt", "yuv420p", "-color_range", "tv",
            "-crf", "18", "-movflags", "+faststart",
-           "-an", output)
+           *metadata_filter, "-an", output)
     result = probe(output)
     stream = result["streams"][0]
     duration = float(stream.get("duration", result["format"]["duration"]))
@@ -756,6 +765,53 @@ def reshoot_picks(photo, stage):
             "description": "12 Dec owner photo of the leopard gecko beside the enclosure duct."}
 
 
+def prepare_console_screens(sources, sync, stage):
+    late, early = sources
+    shots = (
+        Shot(Path(sync["screen"]).stem, late,
+             "CAM01 live tracking, recording state and 13:06:52 event replay.",
+             tuple(tuple(item["screen_s"]) for item in sync["stable_ranges"]), crop=CONSOLE_SCREEN_CROP),
+        Shot(EARLY_CONSOLE_SCREEN, early,
+             "Earlier CAM01 hand test with the gecko at the edge of the camera view.",
+             ((0.3, 5.5), (8.5, 20.8), (26.0, 33.4), (35.5, 46.7), (47.6, 62.0)),
+             blur=True, crop=CONSOLE_SCREEN_CROP),
+    )
+    entries = []
+    for shot in shots:
+        stream = probe(shot.source)["streams"][0]
+        if (stream["width"], stream["height"]) != (3672, 2390):
+            raise ValueError("Confirm the console page crop against the source dimensions")
+        entry = proxy(shot, stage)
+        entry["crop_xywh"] = [*CONSOLE_SCREEN_CROP[2:], *CONSOLE_SCREEN_CROP[:2]]
+        entry["privacy_crop"] = "macOS menu and Safari chrome, including the URL, tabs and bookmarks"
+        entries.append(entry)
+    entries[0]["sync_file"] = CONSOLE_SCREEN_SYNC.name
+    shutil.copyfile(CONSOLE_SCREEN_SYNC, stage / CONSOLE_SCREEN_SYNC.name)
+    picks = (
+        ((2.9, "Gecko steps off the edge"), (15.7, "CAM01 records"), (33.2, "Live gecko tracking"),
+         (45.9, "Tracking and recording status"), (70.6, "Event popup"), (73.8, "Recorded CAM01 playback")),
+        ((0.7, "Hand enters the camera image"), (9.5, "Hand on the mat"), (14.2, "Hand test"),
+         (26.2, "Gecko at the right edge"), (39.4, "Hand passes over the mat"), (58.5, "CAM01 idle")),
+    )
+    tile_width, tile_height = 480, 285
+    row_height = tile_height + 29
+    sheet = Image.new("RGB", (tile_width * 3, row_height * 4), "#15191f")
+    draw = ImageDraw.Draw(sheet)
+    label_font = ImageFont.load_default(size=16)
+    for entry, take_picks, label, row_start in zip(entries, picks, ("13:06:38", "13:05:01"), (0, 2)):
+        for i, (second, caption) in enumerate(take_picks):
+            frame = ffmpeg("-v", "error", "-ss", second, "-i", stage / entry["name"], "-frames:v", "1",
+                           "-vf", f"scale={tile_width}:-2", "-f", "image2pipe", "-c:v", "png", "-",
+                           stdout=subprocess.PIPE).stdout
+            x, y = (i % 3) * tile_width, (row_start + i // 3) * row_height
+            with Image.open(io.BytesIO(frame)) as image:
+                sheet.paste(image, (x, y))
+            draw.text((x + 6, y + tile_height + 4), f"{label}  ·  {second:g} s  ·  {caption}",
+                      font=label_font, fill="white")
+    sheet.save(stage / "sheets" / "screenrec-1212.jpg", quality=93)
+    return entries
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path,
@@ -778,6 +834,11 @@ def main():
                              or (not args.only and all(p.is_file() for p in enclosure_sources)))
     reshoot_photo = owner_dir / RESHOOT_PHOTO
     build_reshoot = "reshoot-picks" in (args.only or ()) or (not args.only and reshoot_photo.is_file())
+    screen_sync = json.loads(CONSOLE_SCREEN_SYNC.read_text())
+    console_screens = [Path.home() / "Desktop" / filename for filename in
+                       (screen_sync["screen_source"], "录屏2026-12-12 13.05.01.mov")]
+    build_console_screens = ("screenrec-1212" in (args.only or ())
+                             or (not args.only and all(p.is_file() for p in console_screens)))
     if args.gecko_source:
         shots.append(Shot("gecko-live-20261204", args.gecko_source.resolve(),
                           "Live animal event from the 4 Dec deployment."))
@@ -789,7 +850,7 @@ def main():
     if args.only:
         unknown = (set(args.only) - {shot.name for shot in shots}
                    - {"ev-firstrun-grid", "ev-unittests", "owner-photos", "flicker-photo", "gecko-real", "thermal-pages",
-                      "reshoot-picks", "gecko-real-event"})
+                      "reshoot-picks", "gecko-real-event", "screenrec-1212"})
         if unknown:
             parser.error("unknown proxy stems: " + ", ".join(sorted(unknown)))
         if "ev-unittests" in args.only and not (MEDIA / "ev-unittests.mp4").is_file():
@@ -813,6 +874,8 @@ def main():
         required.extend(enclosure_sources)
     if build_reshoot:
         required.append(reshoot_photo)
+    if build_console_screens:
+        required.extend(console_screens)
     if not args.only:
         required += [*stills, metadata]
     missing = [str(path) for path in required
@@ -842,6 +905,8 @@ def main():
             index.extend(prepare_enclosure_event(enclosure_sources[0], stage))
         if build_reshoot:
             index.append(reshoot_picks(reshoot_photo, stage))
+        if build_console_screens:
+            index.extend(prepare_console_screens(console_screens, screen_sync, stage))
         if build_grid:
             print("ev-firstrun-grid", flush=True)
             index.append(first_run_grid(args.library, stage))
