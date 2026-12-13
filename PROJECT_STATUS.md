@@ -1,7 +1,7 @@
 ---
 phase: 事件录制原型（Project 2 / Video Recording Module）
-updated: 2026-12-12
-next: Add the owner’s remaining Assignment 6 photos and a successful Assignment 5 demo preflight record from the lab LAN. Verify recorder boot recovery in an agreed maintenance window.
+updated: 2026-12-13
+next: Add the owner’s remaining Assignment 6 photos and a successful Assignment 5 demo preflight record from the lab LAN. Verify recorder boot recovery in an agreed maintenance window. The owner empties the Trash only after checking the 13 Dec library tidy-up.
 ---
 
 # 项目现状
@@ -14,6 +14,7 @@ ROCK 4C+ 上的 recorder 0.3 已能在隔离有线实验网中按运动保存事
 
 ## 最近改动
 
+- 2026-12-13：按负责人认可的方案整理文件库：敏感素材移入 `localdata/`，中间文件移入 `localfiles/`，旧版演示成片放进废纸篓，只留 v5.1；A5、演示片和 A6 的可公开产出同步进仓库 [outcomes/](outcomes/)，`project-video/` 脚本改用新位置。清单见 [docs/LIBRARY.md](docs/LIBRARY.md)。
 - 2026-12-12：在 [Assignment 6 IP cam 页面](project-camera/reports/2026-12-15-assignment6-technical-docs/ip-cam/IP-CAM-PAGE.md) 补入三台相机的只读 DVRIP 设置对照表与 MongoDB 事件查询结果。
 - 2026-12-10：三路录制由 systemd 用户服务接管；现场验证见[部署指南](project-camera/deploy/README.md#验证)。
 - 2026-12-09: Added a read-only [camera demo preflight](project-camera/deploy/preflight.py) with stubbed-response tests for the console, three recorders, MongoDB write acknowledgements, disk space and CPU temperature.

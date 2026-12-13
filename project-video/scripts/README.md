@@ -85,7 +85,7 @@ python3 project-video/scripts/prepare_media.py --only gecko-real
 
 ### 11 月 12 日活体桌面测试
 
-三段均来自本机文件库，镜头为 CAM01，拍于白天。触发时间由事件 JSON 的 ROCK 接收时间换算为香港时间。素材位于 `public/media/gecko-real/`，总览接触表为 `sheets/gecko-real-picks.jpg`，可观看副本位于文件库的 `outcomes/final-demo-video/gecko-real/`。[12 月 9 日复验记录第 28–30 行](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ab19f9f8e314dc2f35126c91ee59ab2ac881bec0/project-camera/experiments/2026-12-09-tracker-background-learning/README.md#L28-L30)
+三段均来自本机文件库，镜头为 CAM01，拍于白天。触发时间由事件 JSON 的 ROCK 接收时间换算为香港时间。素材位于 `public/media/gecko-real/`，总览接触表为 `sheets/gecko-real-picks.jpg`，可观看副本位于文件库的 `localfiles/final-demo-video/gecko-real/`。[12 月 9 日复验记录第 28–30 行](https://github.com/OrsonJyu/Lab-Studies-in-Systems-Design/blob/ab19f9f8e314dc2f35126c91ee59ab2ac881bec0/project-camera/experiments/2026-12-09-tracker-background-learning/README.md#L28-L30)
 
 | 本地代理 | 触发时间（HKT） | 画面 | 可用时间（秒） |
 | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ python3 project-video/scripts/prepare_media.py --only thermal-pages
 | `ev-thermal-live-page.mp4` | 2026-12-12 13:03:50–13:04:05 | `/dashboard/page1` 实时热力图，至少观察到 53 个不同帧号。 |
 | `ev-thermal-history-4x.mp4` | 2026-12-12 13:04:19 | `/dashboard/page2` 查询 12 月 11 日 17:20:00–17:25:00 HKT，载入 205 帧，4× 回放游标从第 89 帧推进到第 124 帧。 |
 
-12 月 10 日 21:03:38–21:08:38 的原区间复查返回 215 帧。为拍到清楚的手部热区，录制采用上表的 12 月 11 日时间窗。两张 PNG 见本地 `public/media/images/`，逐秒接触表和稳定区间已写入素材索引。两条 MP4 另存于文件库的 `outcomes/final-demo-video/thermal-pages/`。
+12 月 10 日 21:03:38–21:08:38 的原区间复查返回 215 帧。为拍到清楚的手部热区，录制采用上表的 12 月 11 日时间窗。两张 PNG 见本地 `public/media/images/`，逐秒接触表和稳定区间已写入素材索引。两条 MP4 另存于文件库的 `localfiles/final-demo-video/thermal-pages/`。
 
 ## 12 月 12 日现场补拍
 

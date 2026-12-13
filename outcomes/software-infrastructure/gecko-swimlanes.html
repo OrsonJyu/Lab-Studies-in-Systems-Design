@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gecko System Swimlanes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one wide swimlane figure (lanes = system layers, columns = data streams), then two short reading panels. */
+  :root {
+    --bg:#f3f6f6; --fg:#10202a; --muted:#5a6b71; --lane:#e6eced; --node:#ffffff; --line:#c8d3d6; --box:#edf2f2;
+    --cam:#0a7a85; --th:#b05408; --hd:#6548bd; --ops:#52646a; --accent:#4f7a00;
+    --display:"Manrope", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#080d10; --fg:#eef3f2; --muted:#9db0b4; --lane:#0e191e; --node:#12222a; --line:#25373d; --box:#0c171b;
+    --cam:#60dde5; --th:#f2a43a; --hd:#ab92ff; --ops:#a7b9bd; --accent:#c7f36b; color-scheme:dark } }
+  :root[data-theme="dark"] {
+    --bg:#080d10; --fg:#eef3f2; --muted:#9db0b4; --lane:#0e191e; --node:#12222a; --line:#25373d; --box:#0c171b;
+    --cam:#60dde5; --th:#f2a43a; --hd:#ab92ff; --ops:#a7b9bd; --accent:#c7f36b; color-scheme:dark }
+
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:var(--display); font-size:16px; line-height:1.55; }
+  .wrap { max-width:1240px; margin:0 auto; padding-block:40px 56px;
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+    display:grid; gap:28px; }
+  header { display:grid; gap:10px; max-width:70ch; }
+  .eyebrow { font-family:var(--mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--cam); }
+  h1 { font-size:clamp(30px, 4.6vw, 48px); line-height:1.05; letter-spacing:-0.02em; font-weight:800; margin:0; text-wrap:balance; }
+  .lede { color:var(--muted); margin:0; font-size:17px; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 22px; font-size:13px; color:var(--muted); align-items:center; }
+  .legend span { display:inline-flex; align-items:center; gap:8px; }
+  .legend svg { width:34px; height:10px; }
+
+  figure { margin:0; display:grid; gap:10px; }
+  .scroller { overflow-x:auto; border-radius:14px; background:var(--box); border:1px solid var(--line); }
+  .scroller svg { display:block; width:100%; min-width:1080px; height:auto; }
+  figcaption { font-size:14px; color:var(--muted); max-width:80ch; }
+
+  /* svg parts, styled from the page tokens */
+  .lane { fill:var(--lane); } .lane-alt { fill:transparent; }
+  .lane-rule { stroke:var(--line); stroke-width:1; }
+  .lane-t { font:700 15px var(--display); fill:var(--fg); }
+  .lane-s { font:400 11.5px var(--mono); fill:var(--muted); }
+  .col-t { font:500 11.5px var(--mono); letter-spacing:.08em; }
+  .node { fill:var(--node); stroke-width:1.5; }
+  .n-t { font:700 14px var(--display); fill:var(--fg); }
+  .n-s { font:400 11.5px var(--display); fill:var(--muted); }
+  .mono { font-family:var(--mono); font-size:11px; }
+  .db { fill:var(--node); stroke:var(--line); stroke-width:1.5; }
+  .db-t { font:800 13px var(--display); fill:var(--fg); }
+  .db-s { font:400 11px var(--mono); fill:var(--muted); }
+  .chip { fill:var(--box); stroke-width:1.2; }
+  .chip-t { font:500 11px var(--mono); fill:var(--fg); }
+  .e { fill:none; stroke-width:1.8; }
+  .e-t { font:600 11px var(--display); }
+  .dash { stroke-dasharray:5 4; }
+  .cam { stroke:var(--cam); } .cam-f { fill:var(--cam); }
+  .th { stroke:var(--th); } .th-f { fill:var(--th); }
+  .hd { stroke:var(--hd); } .hd-f { fill:var(--hd); }
+  .ops { stroke:var(--ops); } .ops-f { fill:var(--ops); }
+
+  .panels { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; }
+  .panel { background:var(--node); border:1px solid var(--line); border-radius:14px; padding:20px 22px; min-width:0; }
+  .panel h2 { font-size:18px; letter-spacing:-0.01em; margin:0 0 10px; }
+  .panel ul { margin:0; padding-left:18px; display:grid; gap:8px; }
+  .panel li::marker { color:var(--accent); }
+  code { font-family:var(--mono); font-size:.86em; }
+  .src { font-size:13px; color:var(--muted); margin:0; }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">SD5531 · Team 02 · Gecko Observation System</div>
+    <h1>How data moves through our system</h1>
+    <p class="lede">One ROCK 4C+ runs every service. Read each column from top to bottom: a device produces data, a service on the ROCK handles it, Node-RED connects it, storage keeps it, and a page shows it.</p>
+    <div class="legend" aria-label="Legend">
+      <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="5" x2="34" y2="5" class="e cam"/></svg>running, checked on the ROCK</span>
+      <span><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="0" y1="5" x2="34" y2="5" class="e th dash"/></svg>pending or not yet verified</span>
+      <span><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M5 5 H29" class="e hd"/><path d="M0 5 L6 1.5 V8.5 Z M34 5 L28 1.5 V8.5 Z" class="hd-f"/></svg>two-way</span>
+    </div>
+  </header>
+
+  <figure>
+    <div class="scroller">
+      <svg viewBox="0 0 1490 812" role="img" aria-label="Swimlane diagram. Five lanes from top to bottom: devices, ROCK services, Node-RED, storage, people. Four columns: cameras, thermal, the partner Hiding team, and server care. Camera video goes from three IP cameras over RTSP to recorder.py, which writes event clips to the 2 TB disk and status to webview.py; Node-RED polls webview and writes camera collections to MongoDB. Thermal frames arrive at Node-RED over WebSocket every 250 ms and are written at most once per second. The Hiding board talks to its own Node-RED tab once per second. One MongoDB holds every team's collections and is backed up daily at 04:00.">
+        <defs>
+          <marker id="a-cam" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" class="cam-f"/></marker>
+          <marker id="a-th" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" class="th-f"/></marker>
+          <marker id="a-hd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" class="hd-f"/></marker>
+          <marker id="a-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" class="ops-f"/></marker>
+        </defs>
+
+        <!-- lanes -->
+        <rect x="0" y="50" width="1490" height="140" class="lane"/>
+        <rect x="0" y="190" width="1490" height="140" class="lane-alt"/>
+        <rect x="0" y="330" width="1490" height="140" class="lane"/>
+        <rect x="0" y="470" width="1490" height="180" class="lane-alt"/>
+        <rect x="0" y="650" width="1490" height="150" class="lane"/>
+        <line x1="0" y1="50" x2="1490" y2="50" class="lane-rule"/>
+        <line x1="0" y1="190" x2="1490" y2="190" class="lane-rule"/>
+        <line x1="0" y1="330" x2="1490" y2="330" class="lane-rule"/>
+        <line x1="0" y1="470" x2="1490" y2="470" class="lane-rule"/>
+        <line x1="0" y1="650" x2="1490" y2="650" class="lane-rule"/>
+        <line x1="170" y1="50" x2="170" y2="800" class="lane-rule"/>
+
+        <text x="22" y="116" class="lane-t">Devices</text><text x="22" y="134" class="lane-s">on the team LAN</text>
+        <text x="22" y="256" class="lane-t">ROCK services</text><text x="22" y="274" class="lane-s">Python · systemd</text>
+        <text x="22" y="396" class="lane-t">Node-RED</text><text x="22" y="414" class="lane-s">Docker :1880 · shared</text>
+        <text x="22" y="556" class="lane-t">Storage</text><text x="22" y="574" class="lane-s">2 TB HDD · MongoDB</text>
+        <text x="22" y="721" class="lane-t">People</text><text x="22" y="739" class="lane-s">browsers · laptops</text>
+
+        <!-- column headers -->
+        <text x="190" y="32" class="col-t cam-f">CAMERAS · KECHENG</text>
+        <text x="730" y="32" class="col-t th-f">THERMAL · HAOLIN &amp; ERIC</text>
+        <text x="990" y="32" class="col-t hd-f">HIDING · PARTNER TEAM</text>
+        <text x="1260" y="32" class="col-t ops-f">SERVER CARE · HAOLIN &amp; ERIC</text>
+
+        <!-- MongoDB, shared -->
+        <rect x="450" y="486" width="780" height="154" rx="12" class="db"/>
+        <text x="466" y="624" class="db-t">MongoDB · sd5531</text>
+        <text x="1214" y="624" text-anchor="end" class="db-s">all teams · Docker :27017</text>
+
+        <!-- edges: cameras -->
+        <path d="M295 158 V222" class="e cam" marker-end="url(#a-cam)"/>
+        <text x="305" y="187" class="e-t cam-f">RTSP · main + sub</text><text x="305" y="201" class="e-t cam-f">continuous</text>
+        <path d="M295 298 V522" class="e cam" marker-end="url(#a-cam)"/>
+        <text x="305" y="400" class="e-t cam-f">on motion ≥ 0.5 s</text><text x="305" y="414" class="e-t cam-f">4 s pre-roll</text>
+        <path d="M400 255 H480" class="e cam" marker-end="url(#a-cam)"/>
+        <text x="440" y="246" text-anchor="middle" class="e-t cam-f">state 0.5 s</text>
+        <path d="M580 298 V362" class="e cam" marker-end="url(#a-cam)"/>
+        <text x="590" y="327" class="e-t cam-f">HTTP poll</text><text x="590" y="341" class="e-t cam-f">1 s · 15 s · 60 s</text>
+        <path d="M580 438 V530" class="e cam" marker-end="url(#a-cam)"/>
+        <text x="590" y="466" class="e-t cam-f">writes</text>
+        <path d="M665 690 V438" class="e cam" marker-start="url(#a-cam)" marker-end="url(#a-cam)"/>
+        <text x="672" y="676" class="e-t cam-f">/camera-api</text>
+        <path d="M295 598 V690" class="e cam" marker-end="url(#a-cam)"/>
+        <text x="305" y="676" class="e-t cam-f">HTTP Range</text>
+
+        <!-- edges: thermal -->
+        <path d="M840 158 V362" class="e th" marker-end="url(#a-th)"/>
+        <text x="850" y="254" class="e-t th-f">WebSocket · 768 px</text><text x="850" y="268" class="e-t th-f">every 250 ms</text>
+        <path d="M840 438 V530" class="e th" marker-end="url(#a-th)"/>
+        <text x="850" y="466" class="e-t th-f">≤ 1 write/s, all boards</text>
+        <path d="M765 438 V690" class="e th" marker-end="url(#a-th)"/>
+        <text x="771" y="676" class="e-t th-f">live frames</text>
+        <path d="M890 590 V690" class="e th dash" marker-end="url(#a-th)"/>
+        <text x="898" y="676" class="e-t th-f">history · pending</text>
+
+        <!-- edges: hiding -->
+        <path d="M1100 158 V362" class="e hd" marker-start="url(#a-hd)" marker-end="url(#a-hd)"/>
+        <text x="1110" y="254" class="e-t hd-f">WebSocket · 1/s</text><text x="1110" y="268" class="e-t hd-f">Node-RED dials board</text>
+        <path d="M1100 438 V530" class="e hd" marker-end="url(#a-hd)"/>
+        <text x="1110" y="466" class="e-t hd-f">writes</text>
+        <path d="M1020 690 V438" class="e hd" marker-start="url(#a-hd)" marker-end="url(#a-hd)"/>
+        <text x="1026" y="676" class="e-t hd-f">/hiding-api</text>
+
+        <!-- edges: server care -->
+        <path d="M1230 560 H1260" class="e ops" marker-end="url(#a-ops)"/>
+
+        <!-- collection chips -->
+        <rect x="480" y="530" width="160" height="62" rx="8" class="chip cam"/>
+        <text x="492" y="552" class="chip-t">camera_events</text><text x="492" y="567" class="chip-t">camera_live</text><text x="492" y="582" class="chip-t">camera_system</text>
+        <rect x="790" y="530" width="140" height="60" rx="8" class="chip th"/>
+        <text x="802" y="565" class="chip-t">thermal_frames</text>
+        <rect x="1040" y="530" width="170" height="62" rx="8" class="chip hd"/>
+        <text x="1052" y="552" class="chip-t">hiding_sensor_data</text><text x="1052" y="567" class="chip-t">hiding_events</text><text x="1052" y="582" class="chip-t">_weights · _settings</text>
+
+        <!-- nodes: cameras -->
+        <rect x="190" y="82" width="210" height="76" rx="10" class="node cam"/>
+        <text x="204" y="110" class="n-t">IP cameras ×3</text><text x="204" y="129" class="n-s">PoE · RTSP :554</text><text x="204" y="145" class="n-s mono">2560×1440 · 800×448</text>
+        <rect x="190" y="222" width="210" height="76" rx="10" class="node cam"/>
+        <text x="204" y="250" class="n-t">recorder.py ×3</text><text x="204" y="269" class="n-s">60 s RAM buffer</text><text x="204" y="285" class="n-s">detects motion at 10 fps</text>
+        <rect x="480" y="222" width="200" height="76" rx="10" class="node cam"/>
+        <text x="494" y="250" class="n-t">webview.py ×3</text><text x="494" y="269" class="n-s mono">:8080 · :8081 · :8082</text><text x="494" y="285" class="n-s">live MJPEG · clips</text>
+        <rect x="480" y="362" width="200" height="76" rx="10" class="node cam"/>
+        <text x="494" y="390" class="n-t">Camera flow</text><text x="494" y="409" class="n-s">status 1 s · events 15 s</text><text x="494" y="425" class="n-s">host health 60 s</text>
+        <rect x="190" y="522" width="210" height="76" rx="10" class="node cam"/>
+        <text x="204" y="550" class="n-t">Event clips</text><text x="204" y="569" class="n-s">MP4 + JSON sidecar</text><text x="204" y="585" class="n-s">on the 2 TB disk</text>
+        <rect x="190" y="690" width="210" height="76" rx="10" class="node cam"/>
+        <text x="204" y="718" class="n-t">Recorder pages</text><text x="204" y="737" class="n-s">one per camera</text><text x="204" y="753" class="n-s">live view · timeline · clips</text>
+        <rect x="480" y="690" width="200" height="76" rx="10" class="node cam"/>
+        <text x="494" y="718" class="n-t">Camera console</text><text x="494" y="737" class="n-s mono">/dashboard/camera</text><text x="494" y="753" class="n-s">start · stop · watch area</text>
+
+        <!-- nodes: thermal -->
+        <rect x="730" y="82" width="220" height="76" rx="10" class="node th"/>
+        <text x="744" y="110" class="n-t">Thermal sensor</text><text x="744" y="129" class="n-s">ESP32-C3 + MLX90642</text><text x="744" y="145" class="n-s">32 × 24 heat map</text>
+        <rect x="730" y="362" width="220" height="76" rx="10" class="node th"/>
+        <text x="744" y="390" class="n-t">Thermal flow</text><text x="744" y="409" class="n-s mono">ws /thermal</text><text x="744" y="425" class="n-s">shows live, saves 1/s</text>
+        <rect x="730" y="690" width="220" height="76" rx="10" class="node th"/>
+        <text x="744" y="718" class="n-t">Thermal pages</text><text x="744" y="737" class="n-s">live heat map</text><text x="744" y="753" class="n-s">history page pending</text>
+
+        <!-- nodes: hiding -->
+        <rect x="990" y="82" width="220" height="76" rx="10" class="node hd"/>
+        <text x="1004" y="110" class="n-t">Hiding board</text><text x="1004" y="129" class="n-s">partner team's ESP32</text><text x="1004" y="145" class="n-s">sensors in · heater out</text>
+        <rect x="990" y="362" width="220" height="76" rx="10" class="node hd"/>
+        <text x="1004" y="390" class="n-t">Hiding tab</text><text x="1004" y="409" class="n-s mono">/hiding-api</text><text x="1004" y="425" class="n-s">heater · history</text>
+        <rect x="990" y="690" width="220" height="76" rx="10" class="node hd"/>
+        <text x="1004" y="718" class="n-t">Habitat page</text><text x="1004" y="737" class="n-s mono">/dashboard/habitat</text><text x="1004" y="753" class="n-s">switch heater · history</text>
+
+        <!-- nodes: server care -->
+        <rect x="1260" y="82" width="210" height="76" rx="10" class="node ops"/>
+        <text x="1274" y="110" class="n-t">Clock sync</text><text x="1274" y="129" class="n-s">ROCK ← stdtime.gov.hk</text><text x="1274" y="145" class="n-s">cameras set at deploy</text>
+        <rect x="1260" y="222" width="210" height="76" rx="10" class="node ops"/>
+        <text x="1274" y="250" class="n-t">Health checks</text><text x="1274" y="269" class="n-s">network 60 s · apps 120 s</text><text x="1274" y="285" class="n-s">hardware watchdog 60 s</text>
+        <rect x="1260" y="522" width="210" height="76" rx="10" class="node ops"/>
+        <text x="1274" y="550" class="n-t">Backups · 04:00</text><text x="1274" y="569" class="n-s">database + flows, 7 copies</text><text x="1274" y="585" class="n-s">videos not included</text>
+        <rect x="1260" y="690" width="210" height="76" rx="10" class="node ops"/>
+        <text x="1274" y="718" class="n-t">Maintainers</text><text x="1274" y="737" class="n-s">SSH · Tailscale</text><text x="1274" y="753" class="n-s">editor :1880 · deploy tools</text>
+      </svg>
+    </div>
+    <figcaption>Lanes are layers of the system; columns are the data streams. Every arrow says what moves and how often. MongoDB is drawn once because every team writes into the same database, each into its own collections.</figcaption>
+  </figure>
+
+  <div class="panels">
+    <section class="panel">
+      <h2>What the picture shows</h2>
+      <ul>
+        <li>Recording does not depend on Node-RED. The recorders write clips straight to the disk; Node-RED only reads their status and copies it into the database.</li>
+        <li>Every team shares one Node-RED and one MongoDB. Each team gets its own tab, page and collections, so one team's update does not touch another's.</li>
+        <li>Each source sets its own pace: cameras are checked 10 times a second, thermal frames arrive 4 times a second but are saved once a second, and the Hiding board reports once a second.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Still open</h2>
+      <ul>
+        <li>Recovery after a full ROCK reboot is not yet tested.</li>
+        <li>The thermal history page, more than one thermal board, and the time-sync firmware are still pending.</li>
+        <li>Backups skip the camera videos and have no copy off the ROCK.</li>
+        <li>The control pages have no login; old logs are not rotated.</li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="src">Source: the team repository (branches <code>code/console-v2</code>, <code>code/thermal-handoff-2026-12-03</code>, <code>code/hiding-history</code> and the Assignment 6 technical docs), read on 11 Dec 2026. Other teams' collections such as <code>leds_button</code> and <code>audio</code> also live in the same database.</p>
+</div>
+</body>
+</html>

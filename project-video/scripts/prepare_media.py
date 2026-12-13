@@ -24,6 +24,8 @@ from redaction_tracks import REPLACED, TRACKS
 PROJECT = Path(__file__).resolve().parents[1]
 MEDIA = PROJECT / "public/media"
 NIGHT = "camera01-20261209-202929-28e833-night-hand-19khz"
+# Phone takes and screen recordings from 12 Dec, inside the file library.
+RAW_CLIPS = "localdata/presentation-raw/2026-12/video-clips-raw"
 OWNER_PHOTOS = (
     ("router-disk-spaced-apart-table.jpg", "photo-router-disk-apart.jpg",
      "Router and 2 TB disk dock spaced apart on a table for the Wi-Fi fix."),
@@ -98,8 +100,8 @@ class Shot:
 
 
 def sources(library, archive):
-    phone = library / "Video clips raw"
-    a5 = library / "outcomes/assignment5-presentation-assets"
+    phone = library / RAW_CLIPS
+    a5 = library / "localfiles/assignment5"
     screen = a5 / "video-raw"
     a3 = archive / "project-camera/reports/2026-11-06-assignment3-individual/attachments"
     return [
@@ -130,7 +132,7 @@ def sources(library, archive):
         Shot("a5-server", screen / "V4-server.mp4",
              "Board metrics in the old console, followed by the Node-RED editor.",
              ((73.3, 80.7),)),
-        Shot("a5-hiding", screen / "V6-hiding.mp4",
+        Shot("a5-hiding", library / "localdata/other-teams/hiding/video-raw/V6-hiding.mp4",
              "Hiding dashboard and stored history during a device outage.",
              editorial_use="do not use (other team)"),
         Shot("a3-ring-buffer-timeline", a3 / "21_Video_ring_buffer_timeline.mp4",
@@ -147,6 +149,7 @@ def sources(library, archive):
 
 def evidence_sources(library):
     files = library / "localdata/presentation-raw/Photos-Videos"
+    phone = library / RAW_CLIPS
     return [
         Shot("ev-latency-clock", files / "IMG_1901.MOV",
              "IP camera pointed at a running laptop clock during the home latency test.",
@@ -164,15 +167,15 @@ def evidence_sources(library):
              "On-site hand comparison in the early web view; face blurred in the camera feed.",
              ((0.1, 1.3), (3.5, 7.8), (8.75, 13), (24.3, 27.5), (30.5, 37.6)),
              phone=True, blur=True),
-        Shot("ev-filtering-20261204", Path.home() / "Downloads/IMG_2395.MOV",
+        Shot("ev-filtering-20261204", phone / "IMG_2395.MOV",
              "Hand movement and detection overlays on the early camera console on 4 December.",
              ((0.2, 3.6), (6.7, 7.55), (9.35, 13.3), (15.0, 18.8),
               (19.3, 23.5), (24.1, 26), (30.8, 33.5)),
              phone=True),
-        Shot("ev-gecko-enclosure-20261212", Path.home() / "Downloads/IMG_2525.MOV",
+        Shot("ev-gecko-enclosure-20261212", phone / "IMG_2525.MOV",
              "12 Dec 13:06:39 HKT. Leopard gecko on the enclosure rail, CAM01 dashboard and replay.",
              tuple((start, end) for start, end, _ in RESHOOT_RANGES["ev-gecko-enclosure-20261212"])),
-        Shot("ev-rack-pan-20261212", Path.home() / "Downloads/IMG_2531.MOV",
+        Shot("ev-rack-pan-20261212", phone / "IMG_2531.MOV",
              "12 Dec 13:08:46 HKT. Rack hardware, router, power strip and cabling with privacy masks.",
              tuple((start, end) for start, end, _ in RESHOOT_RANGES["ev-rack-pan-20261212"])),
     ]
@@ -821,7 +824,7 @@ def main():
     parser.add_argument("--only", nargs="+", metavar="NAME", help="Rebuild just these proxy stems")
     args = parser.parse_args()
     shots = sources(args.library, args.archive)
-    owner_dir = args.library / "outcomes/final-demo-video/owner-material-2026-12-12"
+    owner_dir = args.library / "localdata/presentation-raw/2026-12/owner-photos"
     local_recordings = args.library / "localdata/Video_SD5531/recordings"
     gecko_sources = [local_recordings / f"{event}{suffix}" for event, *_ in LOCAL_GECKOS
                      for suffix in (".mp4", ".json")]
@@ -835,7 +838,7 @@ def main():
     reshoot_photo = owner_dir / RESHOOT_PHOTO
     build_reshoot = "reshoot-picks" in (args.only or ()) or (not args.only and reshoot_photo.is_file())
     screen_sync = json.loads(CONSOLE_SCREEN_SYNC.read_text())
-    console_screens = [Path.home() / "Desktop" / filename for filename in
+    console_screens = [args.library / RAW_CLIPS / filename for filename in
                        (screen_sync["screen_source"], "录屏2026-12-12 13.05.01.mov")]
     build_console_screens = ("screenrec-1212" in (args.only or ())
                              or (not args.only and all(p.is_file() for p in console_screens)))
