@@ -87,7 +87,7 @@ export const NODE_RED_TABS = [219, 0, 1176, 480] as const;
 export const PAGE = {console: '#f9f9fb', terminal: '#1e1e1e'} as const;
 
 export const IMAGES = {
-  // From the team's A5 deck (library: outcomes/final-demo-video/owner-material-2026-12-12/figma-a5); copy them into
+  // From the team's A5 deck (library: localfiles/final-demo-video/owner-material-2026-12-12/figma-a5); copy them into
   // public/media/images under the same names. Not every deck image may be used: see README, "约定".
   wifiSetup: 'media/images/photo-rock-disk-board.jpg',
   wifiFixed: 'media/images/43-compute-storage-layout-2.jpg',
